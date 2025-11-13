@@ -1,0 +1,311 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useCurrentAccount } from '@mysten/dapp-kit';
+import { WalletButton } from '@/components/WalletButton';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Spinner } from '@/components/ui/spinner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  TrendingUp,
+  TrendingDown,
+  Wallet,
+  Activity,
+  BarChart3,
+} from 'lucide-react';
+import { useLMSRMarkets } from '@/hooks/useLMSRMarkets';
+import Link from 'next/link';
+
+interface Position {
+  marketId: string;
+  statement: string;
+  yesShares: number;
+  noShares: number;
+  currentProbabilityYes: number;
+  isResolved: boolean;
+  outcome?: boolean;
+  closeTime: number;
+}
+
+export default function PortfolioPage() {
+  const account = useCurrentAccount();
+  const { markets } = useLMSRMarkets();
+  const [positions, setPositions] = useState<Position[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // Calculate total value and P/L
+  const totalValue = positions.reduce((sum, pos) => {
+    const yesValue = (pos.yesShares / 1_000_000_000) * (pos.currentProbabilityYes / 100);
+    const noValue = (pos.noShares / 1_000_000_000) * ((10000 - pos.currentProbabilityYes) / 100);
+    return sum + yesValue + noValue;
+  }, 0);
+
+  const activePositions = positions.filter((p) => !p.isResolved);
+  const resolvedPositions = positions.filter((p) => p.isResolved);
+
+  useEffect(() => {
+    if (!account || markets.length === 0) {
+      setPositions([]);
+      return;
+    }
+
+    async function fetchPositions() {
+      setLoading(true);
+      try {
+        // TODO: Implement actual position fetching from smart contracts
+        // For now, this is a placeholder that shows the structure
+        const userPositions: Position[] = [];
+
+        // In a real implementation, you would:
+        // 1. Query each market for user's YES and NO shares
+        // 2. Calculate current values based on probabilities
+        // 3. Track historical cost basis for P/L calculation
+
+        setPositions(userPositions);
+      } catch (error) {
+        console.error('Error fetching positions:', error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchPositions();
+  }, [account, markets]);
+
+  if (!account) {
+    return (
+      <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
+        <div className="max-w-7xl mx-auto">
+          <div className="flex justify-between items-center mb-8">
+            <div>
+              <h1 className="text-4xl md:text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
+                My Portfolio
+              </h1>
+              <p className="text-lg md:text-xl text-muted-foreground">
+                Track your positions and performance
+              </p>
+            </div>
+            <WalletButton />
+          </div>
+          <Card className="glassmorphic">
+            <CardContent className="text-center py-12">
+              <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <p className="text-muted-foreground mb-4">
+                Please connect your wallet to view your portfolio
+              </p>
+              <WalletButton />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
+      <div className="max-w-7xl mx-auto">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+          <div>
+            <h1 className="text-4xl md:text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
+              My Portfolio
+            </h1>
+            <p className="text-lg md:text-xl text-muted-foreground">
+              Track your positions and performance
+            </p>
+          </div>
+          <WalletButton />
+        </div>
+
+        {loading ? (
+          <Card className="glassmorphic">
+            <CardContent className="flex items-center justify-center py-12">
+              <Spinner size="lg" />
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            {/* Summary Cards */}
+            <div className="grid gap-4 md:grid-cols-4 mb-8">
+              <Card className="glassmorphic">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">
+                    Total Value
+                  </CardTitle>
+                  <Wallet className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">
+                    {totalValue.toFixed(4)} SUI
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Current portfolio value
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="glassmorphic">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">
+                    Active Positions
+                  </CardTitle>
+                  <Activity className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">
+                    {activePositions.length}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Open markets
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="glassmorphic">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">
+                    Resolved
+                  </CardTitle>
+                  <BarChart3 className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">
+                    {resolvedPositions.length}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Completed markets
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="glassmorphic">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">
+                    Total Markets
+                  </CardTitle>
+                  <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{positions.length}</div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    All time
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Active Positions */}
+            {activePositions.length > 0 && (
+              <div className="mb-8">
+                <h2 className="text-2xl font-bold mb-4">Active Positions</h2>
+                <div className="grid gap-4">
+                  {activePositions.map((position) => (
+                    <Card key={position.marketId} className="glassmorphic">
+                      <CardContent className="p-6">
+                        <div className="flex flex-col md:flex-row justify-between gap-4">
+                          <div className="flex-1">
+                            <Link
+                              href={`/graph/${position.marketId}`}
+                              className="text-lg font-semibold hover:text-blue-400 transition-colors"
+                            >
+                              {position.statement}
+                            </Link>
+                            <div className="flex gap-2 mt-2">
+                              <Badge variant="secondary">
+                                YES: {(position.yesShares / 1_000_000_000).toFixed(4)} SUI
+                              </Badge>
+                              <Badge variant="outline">
+                                NO: {(position.noShares / 1_000_000_000).toFixed(4)} SUI
+                              </Badge>
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-end justify-between">
+                            <div className="text-right">
+                              <p className="text-sm text-muted-foreground">
+                                Current Probability
+                              </p>
+                              <p className="text-2xl font-bold">
+                                {(position.currentProbabilityYes / 100).toFixed(1)}%
+                              </p>
+                            </div>
+                            <Link href={`/graph/${position.marketId}`}>
+                              <Button variant="outline" size="sm">
+                                View Market
+                              </Button>
+                            </Link>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Resolved Positions */}
+            {resolvedPositions.length > 0 && (
+              <div className="mb-8">
+                <h2 className="text-2xl font-bold mb-4">Resolved Positions</h2>
+                <div className="grid gap-4">
+                  {resolvedPositions.map((position) => (
+                    <Card
+                      key={position.marketId}
+                      className="glassmorphic opacity-75"
+                    >
+                      <CardContent className="p-6">
+                        <div className="flex flex-col md:flex-row justify-between gap-4">
+                          <div className="flex-1">
+                            <Link
+                              href={`/graph/${position.marketId}`}
+                              className="text-lg font-semibold hover:text-blue-400 transition-colors"
+                            >
+                              {position.statement}
+                            </Link>
+                            <div className="flex gap-2 mt-2">
+                              <Badge
+                                variant={
+                                  position.outcome ? 'default' : 'secondary'
+                                }
+                              >
+                                Resolved: {position.outcome ? 'YES' : 'NO'}
+                              </Badge>
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-end justify-between">
+                            <div className="text-right">
+                              <p className="text-sm text-muted-foreground">
+                                Final Result
+                              </p>
+                              <p className="text-2xl font-bold">
+                                {position.outcome ? 'YES' : 'NO'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Empty State */}
+            {positions.length === 0 && (
+              <Card className="glassmorphic">
+                <CardContent className="text-center py-12">
+                  <Activity className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                  <p className="text-muted-foreground mb-4">
+                    You don't have any positions yet
+                  </p>
+                  <Link href="/lmsr">
+                    <Button>Browse Markets</Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

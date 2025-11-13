@@ -21,7 +21,7 @@ export default function Home() {
   const [showCreateForm, setShowCreateForm] = useState(false);
 
   return (
-    <main className="min-h-screen p-8 ml-64">
+    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
       {/* Navigation - Link back to landing */}
       <nav className="max-w-7xl mx-auto mb-8">
         <Link href="/landing">

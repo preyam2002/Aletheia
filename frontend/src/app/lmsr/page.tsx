@@ -2,31 +2,34 @@
 
 import { WalletButton } from '@/components/WalletButton';
 import { LMSRCreateMarketForm } from '@/components/LMSRCreateMarketForm';
-import { LMSRMarketList } from '@/components/LMSRMarketList';
+import { MarketDiscovery } from '@/components/MarketDiscovery';
+import { useLMSRMarkets } from '@/hooks/useLMSRMarkets';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Spinner } from '@/components/ui/spinner';
 
 export default function LMSRPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const { markets, loading, error, refetch } = useLMSRMarkets();
 
   return (
-    <main className="min-h-screen p-8 ml-64">
+    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
       <div className="max-w-7xl mx-auto">
         <header className="mb-12">
-          <div className="flex justify-between items-center mb-8">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
             <div>
-              <h1 className="text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
-                Aletheia LMSR
+              <h1 className="text-4xl md:text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
+                Aletheia Markets
               </h1>
-              <p className="text-xl text-muted-foreground">
+              <p className="text-lg md:text-xl text-muted-foreground">
                 Prediction Markets with Bounded Loss
               </p>
             </div>
             <WalletButton />
           </div>
 
-          <div className="grid gap-6 md:grid-cols-3 mb-8">
+          <div className="grid gap-4 md:gap-6 md:grid-cols-3 mb-8">
             <Card className="glassmorphic">
               <CardHeader>
                 <CardTitle>Bounded Loss</CardTitle>
@@ -59,6 +62,7 @@ export default function LMSRPage() {
             <Button
               onClick={() => setShowCreateForm(!showCreateForm)}
               size="lg"
+              className="min-h-12"
             >
               {showCreateForm ? 'Hide Form' : 'Create New LMSR Market'}
             </Button>
@@ -71,7 +75,29 @@ export default function LMSRPage() {
           </div>
         )}
 
-        <LMSRMarketList />
+        {loading ? (
+          <Card className="glassmorphic">
+            <CardContent className="flex items-center justify-center py-12">
+              <div className="flex flex-col items-center gap-4">
+                <Spinner size="lg" />
+                <p className="text-muted-foreground">
+                  Loading markets from blockchain...
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        ) : error ? (
+          <Card className="glassmorphic border-destructive/50">
+            <CardContent className="text-center py-12">
+              <p className="text-destructive mb-4">{error}</p>
+              <Button onClick={refetch} variant="outline">
+                Retry
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <MarketDiscovery markets={markets} onRefresh={refetch} />
+        )}
       </div>
     </main>
   );

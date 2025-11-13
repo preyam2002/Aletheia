@@ -76,7 +76,7 @@ export default function EarningsPage() {
 
   if (!account) {
     return (
-      <div className="min-h-screen p-8 ml-64">
+      <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
         <div className="max-w-7xl mx-auto">
           <div className="flex justify-between items-center mb-8">
             <div>
@@ -102,7 +102,7 @@ export default function EarningsPage() {
   }
 
   return (
-    <div className="min-h-screen p-8 ml-64">
+    <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
       <div className="max-w-7xl mx-auto">
         <div className="flex justify-between items-center mb-8">
           <div>

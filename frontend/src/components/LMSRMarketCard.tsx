@@ -404,7 +404,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   <Button
                     onClick={() => setBuyingSide(true)}
                     variant={buyingSide ? 'default' : 'secondary'}
-                    className={`flex-1 ${
+                    className={`flex-1 min-h-12 text-base ${
                       buyingSide ? 'bg-gray-700 hover:bg-gray-600' : ''
                     }`}
                   >
@@ -413,7 +413,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   <Button
                     onClick={() => setBuyingSide(false)}
                     variant={!buyingSide ? 'default' : 'secondary'}
-                    className={`flex-1 ${
+                    className={`flex-1 min-h-12 text-base ${
                       !buyingSide ? 'bg-gray-700 hover:bg-gray-600' : ''
                     }`}
                   >
@@ -427,7 +427,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                     value={buyAmount}
                     onChange={(e) => setBuyAmount(e.target.value)}
                     placeholder="Amount in SUI"
-                    className="flex-1"
+                    className="flex-1 min-h-12 text-base"
                     step="0.1"
                     min="0"
                     disabled={isBuying}
@@ -435,6 +435,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   <Button
                     onClick={handleBuy}
                     disabled={!account || !buyAmount || isBuying}
+                    className="min-h-12 px-6"
                   >
                     {isBuying ? (
                       <span className="flex items-center gap-2">

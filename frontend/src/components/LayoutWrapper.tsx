@@ -1,6 +1,7 @@
 'use client';
 
 import { Sidebar } from '@/components/Sidebar';
+import { BottomNav } from '@/components/BottomNav';
 import { usePathname } from 'next/navigation';
 
 export function LayoutWrapper({ children }: { children: React.ReactNode }) {
@@ -11,6 +12,7 @@ export function LayoutWrapper({ children }: { children: React.ReactNode }) {
     <>
       {showSidebar && <Sidebar />}
       {children}
+      {showSidebar && <BottomNav />}
     </>
   );
 }
