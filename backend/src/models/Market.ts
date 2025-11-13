@@ -17,7 +17,7 @@ export interface IMarket extends Document {
   earlyResolutionRequestedAt?: number;
   earlyResolutionRequester?: string;
   earlyResolutionSealUrl?: string;
-  category?: string; // politics, crypto, sports, entertainment, science, world, other
+  category?: string; // Any category string value
   privacyMode?: string; // public, anonymous, private, tee_compute
   sealEnabled?: boolean; // Use SEAL encryption
   nautilusEnabled?: boolean; // Use Nautilus TEE
@@ -43,7 +43,6 @@ const MarketSchema: Schema = new Schema({
   earlyResolutionSealUrl: { type: String },
   category: {
     type: String,
-    enum: ['politics', 'crypto', 'sports', 'entertainment', 'science', 'world', 'other'],
     default: 'other',
     index: true, // Index for efficient category filtering
   },

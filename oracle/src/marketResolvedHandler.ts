@@ -55,7 +55,9 @@ export class MarketResolvedHandler {
       const marketId = eventData.market_id;
       console.log(`   Market ID: ${marketId}`);
       console.log(`   Outcome: ${eventData.outcome ? "YES" : "NO"}`);
-      console.log(`   Final YES Probability: ${eventData.final_yes_probability} basis points`);
+      console.log(
+        `   Final YES Probability: ${eventData.final_yes_probability} basis points`
+      );
 
       // Skip if we've already processed this market
       if (this.processedMarkets.has(marketId)) {
@@ -85,7 +87,9 @@ export class MarketResolvedHandler {
       const isResolved = fields.is_resolved as boolean;
 
       if (!isResolved) {
-        console.log(`   ⚠️  Market not yet resolved (event may be stale), skipping`);
+        console.log(
+          `   ⚠️  Market not yet resolved (event may be stale), skipping`
+        );
         console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
         return;
       }
@@ -94,15 +98,27 @@ export class MarketResolvedHandler {
       this.processedMarkets.add(marketId);
 
       // Trigger automatic distribution of winnings and liquidity reclamation
-      console.log("\n💰 Starting automatic redemption and liquidity reclamation...");
+      console.log(
+        "\n💰 Starting automatic redemption and liquidity reclamation..."
+      );
       try {
         await this.autoDistribution.distributeWinnings(marketId);
-        console.log(`✅ [MARKET RESOLVED] Automatic redemption and reclamation completed for market ${marketId}`);
+        console.log(
+          `✅ [MARKET RESOLVED] Automatic redemption and reclamation completed for market ${marketId}`
+        );
       } catch (distError) {
         console.error("❌ Error during automatic distribution:", distError);
+        if (distError instanceof Error) {
+          console.error(`   Error message: ${distError.message}`);
+          console.error(`   Error stack: ${distError.stack}`);
+        }
         // Remove from processed set so we can retry later
         this.processedMarkets.delete(marketId);
-        throw distError;
+        // Don't throw - log the error but don't fail the handler
+        // This allows the handler to continue processing other markets
+        console.log(
+          "   ⚠️  Distribution failed, but market is resolved. Users can manually redeem."
+        );
       }
 
       const totalTime = Date.now() - startTime;
@@ -240,7 +256,9 @@ export class MarketResolvedHandler {
       return;
     }
 
-    console.log("👂 [START] Starting market resolved handler (polling mode)...");
+    console.log(
+      "👂 [START] Starting market resolved handler (polling mode)..."
+    );
     console.log(
       `   Event type: ${this.packageId}::lmsr_simple::MarketResolved`
     );
@@ -282,4 +300,3 @@ export class MarketResolvedHandler {
     console.log("✅ [STOP] Market resolved handler stopped successfully");
   }
 }
-

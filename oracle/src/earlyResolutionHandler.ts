@@ -242,10 +242,22 @@ export class EarlyResolutionHandler {
         "\n💰 Starting automatic distribution after early resolution..."
       );
       try {
+        // Wait a moment for the MarketResolved event to be emitted and processed
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+
         await this.autoDistribution.distributeWinnings(eventData.market_id);
+        console.log("✅ Automatic distribution completed successfully");
       } catch (distError) {
         console.error("❌ Error during automatic distribution:", distError);
+        if (distError instanceof Error) {
+          console.error(`   Error message: ${distError.message}`);
+          console.error(`   Error stack: ${distError.stack}`);
+        }
         // Don't throw - resolution was successful, distribution can be retried
+        // The MarketResolvedHandler will also try to distribute as a fallback
+        console.log(
+          "   ℹ️  Distribution will be retried by MarketResolvedHandler"
+        );
       }
     } catch (error) {
       const totalTime = Date.now() - startTime;

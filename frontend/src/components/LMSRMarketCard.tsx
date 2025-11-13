@@ -123,10 +123,10 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
         });
 
         // Add timeout to prevent hanging
-        const timeoutPromise = new Promise((_, reject) => {
+        const timeoutPromise = new Promise<never>((_, reject) => {
           setTimeout(
             () => reject(new Error("Request timeout after 10 seconds")),
-            10000
+            100000
           );
         });
 
@@ -219,9 +219,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     const totalMist = Math.floor(total * 1_000_000_000);
 
     const tx = new Transaction();
-    const [coin] = tx.splitCoins(tx.gas, [
-      tx.pure.u64(totalMist),
-    ]);
+    const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(totalMist)]);
 
     // Calculate approximate quantity (simplified)
     const quantity = Math.floor(amount * 1_000_000_000);
@@ -449,265 +447,264 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
         onClick={handleCardClick}
       >
         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-      <CardHeader className="relative z-10">
-        <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
-          <div className="flex gap-2 flex-wrap">
-            <Badge variant="secondary">Prediction Market</Badge>
-            {categoryInfo && CategoryIcon && (
-              <Badge
-                variant="outline"
-                className={`text-xs ${categoryInfo.bgColor} ${categoryInfo.color}`}
-              >
-                <CategoryIcon className="h-3 w-3 mr-1" />
-                {categoryInfo.label}
+        <CardHeader className="relative z-10">
+          <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
+            <div className="flex gap-2 flex-wrap">
+              <Badge variant="secondary">LMSR Market</Badge>
+              {categoryInfo && CategoryIcon && (
+                <Badge
+                  variant="outline"
+                  className={`text-xs ${categoryInfo.bgColor} ${categoryInfo.color}`}
+                >
+                  <CategoryIcon className="h-3 w-3 mr-1" />
+                  {categoryInfo.label}
+                </Badge>
+              )}
+              {privacyMode !== PrivacyMode.PUBLIC && (
+                <Badge
+                  variant="outline"
+                  className={`text-xs ${privacyBadge.color}`}
+                >
+                  {privacyBadge.label}
+                </Badge>
+              )}
+              <Badge variant="outline" className={`text-xs ${liquidityColor}`}>
+                Liquidity: {liquidityLevel}
               </Badge>
-            )}
-            {privacyMode !== PrivacyMode.PUBLIC && (
-              <Badge
-                variant="outline"
-                className={`text-xs ${privacyBadge.color}`}
-              >
-                {privacyBadge.label}
-              </Badge>
-            )}
-            <Badge variant="outline" className={`text-xs ${liquidityColor}`}>
-              Activity: {liquidityLevel}
+            </div>
+            <Badge variant="outline" className="text-xs">
+              b={market.liquidityParam}
             </Badge>
           </div>
-          <Badge variant="outline" className="text-xs">
-            Size: {market.liquidityParam}
-          </Badge>
-        </div>
-        <h3 className="text-lg font-semibold mb-2">{market.statement}</h3>
-        <div className="text-xs text-muted-foreground flex items-center justify-between">
-          <span>
-            Created by {market.creator.slice(0, 6)}...{market.creator.slice(-4)}
-          </span>
-          <span className="text-xs">{totalShares} total shares</span>
-        </div>
-      </CardHeader>
-      <CardContent className="relative z-10">
-        {market.isResolved ? (
-          <div className="space-y-4">
-            <div className="text-center py-4 px-6 bg-gray-800/50 border border-gray-700/50 rounded-lg">
-              <p className="text-sm text-foreground mb-1">Resolved</p>
-              <p className="text-2xl font-bold">
-                {market.outcome ? "YES" : "NO"}
-              </p>
-              <p className="text-xs text-muted-foreground mt-2">
-                Final probability: {probabilityYes.toFixed(1)}%
-              </p>
-            </div>
-
-            {userWinningShares !== null && userWinningShares > 0 && (
-              <div className="bg-gray-800/50 border border-gray-700/50 rounded-lg p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <p className="text-sm text-foreground font-medium">
-                      Your Winning Shares
-                    </p>
-                    <p className="text-2xl font-bold mt-1">
-                      {(userWinningShares / 1_000_000_000).toFixed(4)} tokens
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  onClick={handleRedeem}
-                  disabled={isRedeeming || !account}
-                  className="w-full bg-gray-700 hover:bg-gray-600"
-                >
-                  {isRedeeming ? (
-                    <span className="flex items-center justify-center gap-2">
-                      <Spinner size="sm" />
-                      Redeeming...
-                    </span>
-                  ) : (
-                    `Redeem ${(userWinningShares / 1_000_000_000).toFixed(
-                      4
-                    )} tokens`
-                  )}
-                </Button>
-              </div>
-            )}
-
-            {userWinningShares === 0 && !isCheckingShares && !sharesError && (
-              <div className="bg-gray-600/20 border border-gray-600/50 rounded-lg p-4 text-center">
-                <p className="text-sm text-muted-foreground">
-                  You don&apos;t have any winning shares in this market
-                </p>
-              </div>
-            )}
-
-            {isCheckingShares && (
-              <div className="bg-gray-600/20 border border-gray-600/50 rounded-lg p-4 text-center">
-                <div className="flex items-center justify-center gap-2">
-                  <Spinner size="sm" />
-                  <p className="text-sm text-muted-foreground">
-                    Checking your shares...
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {sharesError && !isCheckingShares && (
-              <div className="bg-red-900/20 border border-red-700/50 rounded-lg p-4 text-center space-y-2">
-                <p className="text-sm text-red-400">
-                  Error checking shares: {sharesError}
-                </p>
-                <Button
-                  onClick={() => {
-                    setSharesError(null);
-                    setUserWinningShares(null);
-                    setSharesRefetchTrigger((prev) => prev + 1);
-                  }}
-                  variant="outline"
-                  size="sm"
-                  className="mt-2"
-                >
-                  Retry
-                </Button>
-              </div>
-            )}
+          <h3 className="text-lg font-semibold mb-2">{market.statement}</h3>
+          <div className="text-xs text-muted-foreground flex items-center justify-between">
+            <span>Created by {creatorDisplay}</span>
+            <span className="text-xs">{totalShares} total shares</span>
           </div>
-        ) : (
-          <>
-            <div className="mb-4">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-sm text-muted-foreground">
-                  Current Probabilities
-                </span>
-                <div className="flex gap-1">
-                  <Button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleFavorite(market.id);
-                    }}
-                    variant="ghost"
-                    size="sm"
-                    className={`h-auto p-1 text-xs ${
-                      isFavorited
-                        ? "text-yellow-500 hover:text-yellow-400"
-                        : "hover:text-gray-300"
-                    }`}
-                    title={
-                      isFavorited ? "Remove from favorites" : "Add to favorites"
-                    }
-                  >
-                    <Star
-                      className={`w-3 h-3 mr-1 ${
-                        isFavorited ? "fill-current" : ""
-                      }`}
-                    />
-                    {isFavorited ? "Saved" : "Save"}
-                  </Button>
-                  <Button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleShare();
-                    }}
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto p-1 text-xs hover:text-gray-300"
-                  >
-                    <Share2 className="w-3 h-3 mr-1" />
-                    Share
-                  </Button>
-                  <Button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      window.open(`/graph/${market.id}`, "_blank");
-                    }}
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto p-1 text-xs hover:text-gray-300"
-                  >
-                    <ExternalLink className="w-3 h-3 mr-1" />
-                    View Graph
-                  </Button>
-                </div>
+        </CardHeader>
+        <CardContent className="relative z-10">
+          {market.isResolved ? (
+            <div className="space-y-4">
+              <div className="text-center py-4 px-6 bg-gray-800/50 border border-gray-700/50 rounded-lg">
+                <p className="text-sm text-foreground mb-1">Resolved</p>
+                <p className="text-2xl font-bold">
+                  {market.outcome ? "YES" : "NO"}
+                </p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Final probability: {probabilityYes.toFixed(1)}%
+                </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 mb-3">
-                <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50">
-                  <p className="text-xs text-foreground mb-1">YES</p>
-                  <p className="text-2xl font-bold">
-                    {probabilityYes.toFixed(1)}%
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {market.qYes} shares
-                  </p>
-                  <Progress value={probabilityYes} className="mt-2 h-1" />
-                </Card>
-
-                <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50">
-                  <p className="text-xs text-foreground mb-1">NO</p>
-                  <p className="text-2xl font-bold">
-                    {probabilityNo.toFixed(1)}%
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {market.qNo} shares
-                  </p>
-                  <Progress value={probabilityNo} className="mt-2 h-1" />
-                </Card>
-              </div>
-            </div>
-
-            {!isClosed && !market.isResolved && (
-              <div className="mb-4">
-                <Button
-                  onClick={() => setShowEarlyResolution(!showEarlyResolution)}
-                  variant="outline"
-                  className="w-full"
-                  size="sm"
-                >
-                  {showEarlyResolution ? "▼" : "▶"} Submit Early Resolution
-                  Evidence
-                </Button>
-
-                {showEarlyResolution && (
-                  <div className="mt-3">
-                    <EarlyResolutionForm
-                      marketId={market.id}
-                      marketStatement={market.statement}
-                      oraclePublicKey={
-                        process.env.NEXT_PUBLIC_ORACLE_ADDRESS || ""
-                      }
-                    />
+              {userWinningShares !== null && userWinningShares > 0 && (
+                <div className="bg-gray-800/50 border border-gray-700/50 rounded-lg p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <p className="text-sm text-foreground font-medium">
+                        Your Winning Shares
+                      </p>
+                      <p className="text-2xl font-bold mt-1">
+                        {(userWinningShares / 1_000_000_000).toFixed(4)} SUI
+                      </p>
+                    </div>
                   </div>
-                )}
-              </div>
-            )}
-
-            {!isClosed && (
-              <div className="space-y-3">
-                <div className="flex gap-2">
                   <Button
-                    onClick={() => setBuyingSide(true)}
-                    variant={buyingSide ? "default" : "secondary"}
-                    className={`flex-1 min-h-12 text-base ${
-                      buyingSide ? "bg-gray-700 hover:bg-gray-600" : ""
-                    }`}
+                    onClick={handleRedeem}
+                    disabled={isRedeeming || !account}
+                    className="w-full bg-gray-700 hover:bg-gray-600"
                   >
-                    YES
-                  </Button>
-                  <Button
-                    onClick={() => setBuyingSide(false)}
-                    variant={!buyingSide ? "default" : "secondary"}
-                    className={`flex-1 min-h-12 text-base ${
-                      !buyingSide ? "bg-gray-700 hover:bg-gray-600" : ""
-                    }`}
-                  >
-                    NO
+                    {isRedeeming ? (
+                      <span className="flex items-center justify-center gap-2">
+                        <Spinner size="sm" />
+                        Redeeming...
+                      </span>
+                    ) : (
+                      `Redeem ${(userWinningShares / 1_000_000_000).toFixed(
+                        4
+                      )} SUI`
+                    )}
                   </Button>
                 </div>
+              )}
 
+              {userWinningShares === 0 && !isCheckingShares && !sharesError && (
+                <div className="bg-gray-600/20 border border-gray-600/50 rounded-lg p-4 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    You don&apos;t have any winning shares in this market
+                  </p>
+                </div>
+              )}
+
+              {isCheckingShares && (
+                <div className="bg-gray-600/20 border border-gray-600/50 rounded-lg p-4 text-center">
+                  <div className="flex items-center justify-center gap-2">
+                    <Spinner size="sm" />
+                    <p className="text-sm text-muted-foreground">
+                      Checking your shares...
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {sharesError && !isCheckingShares && (
+                <div className="bg-red-900/20 border border-red-700/50 rounded-lg p-4 text-center space-y-2">
+                  <p className="text-sm text-red-400">
+                    Error checking shares: {sharesError}
+                  </p>
+                  <Button
+                    onClick={() => {
+                      setSharesError(null);
+                      setUserWinningShares(null);
+                      setSharesRefetchTrigger((prev) => prev + 1);
+                    }}
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                  >
+                    Retry
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="mb-4">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-sm text-muted-foreground">
+                    Current Probabilities
+                  </span>
+                  <div className="flex gap-1">
+                    <Button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFavorite(market.id);
+                      }}
+                      variant="ghost"
+                      size="sm"
+                      className={`h-auto p-1 text-xs ${
+                        isFavorited
+                          ? "text-yellow-500 hover:text-yellow-400"
+                          : "hover:text-gray-300"
+                      }`}
+                      title={
+                        isFavorited
+                          ? "Remove from favorites"
+                          : "Add to favorites"
+                      }
+                    >
+                      <Star
+                        className={`w-3 h-3 mr-1 ${
+                          isFavorited ? "fill-current" : ""
+                        }`}
+                      />
+                      {isFavorited ? "Saved" : "Save"}
+                    </Button>
+                    <Button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleShare();
+                      }}
+                      variant="ghost"
+                      size="sm"
+                      className="h-auto p-1 text-xs hover:text-gray-300"
+                    >
+                      <Share2 className="w-3 h-3 mr-1" />
+                      Share
+                    </Button>
+                    <Button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        window.open(`/graph/${market.id}`, "_blank");
+                      }}
+                      variant="ghost"
+                      size="sm"
+                      className="h-auto p-1 text-xs hover:text-gray-300"
+                    >
+                      <ExternalLink className="w-3 h-3 mr-1" />
+                      View Graph
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 mb-3">
+                  <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50">
+                    <p className="text-xs text-foreground mb-1">YES</p>
+                    <p className="text-2xl font-bold">
+                      {probabilityYes.toFixed(1)}%
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {market.qYes} shares
+                    </p>
+                    <Progress value={probabilityYes} className="mt-2 h-1" />
+                  </Card>
+
+                  <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50">
+                    <p className="text-xs text-foreground mb-1">NO</p>
+                    <p className="text-2xl font-bold">
+                      {probabilityNo.toFixed(1)}%
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {market.qNo} shares
+                    </p>
+                    <Progress value={probabilityNo} className="mt-2 h-1" />
+                  </Card>
+                </div>
+              </div>
+
+              {!isClosed && !market.isResolved && (
+                <div className="mb-4">
+                  <Button
+                    onClick={() => setShowEarlyResolution(!showEarlyResolution)}
+                    variant="outline"
+                    className="w-full"
+                    size="sm"
+                  >
+                    {showEarlyResolution ? "▼" : "▶"} Submit Early Resolution
+                    Evidence (SEAL)
+                  </Button>
+
+                  {showEarlyResolution && (
+                    <div className="mt-3">
+                      <EarlyResolutionForm
+                        marketId={market.id}
+                        marketStatement={market.statement}
+                        oraclePublicKey={
+                          process.env.NEXT_PUBLIC_ORACLE_ADDRESS || ""
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!isClosed && (
                 <div className="space-y-3">
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => setBuyingSide(true)}
+                      variant={buyingSide ? "default" : "secondary"}
+                      className={`flex-1 min-h-12 text-base ${
+                        buyingSide ? "bg-gray-700 hover:bg-gray-600" : ""
+                      }`}
+                    >
+                      YES
+                    </Button>
+                    <Button
+                      onClick={() => setBuyingSide(false)}
+                      variant={!buyingSide ? "default" : "secondary"}
+                      className={`flex-1 min-h-12 text-base ${
+                        !buyingSide ? "bg-gray-700 hover:bg-gray-600" : ""
+                      }`}
+                    >
+                      NO
+                    </Button>
+                  </div>
+
                   <div className="flex gap-2">
                     <Input
                       type="number"
                       value={buyAmount}
                       onChange={(e) => setBuyAmount(e.target.value)}
-                      placeholder="Amount"
+                      placeholder="Amount in SUI"
                       className="flex-1 min-h-12 text-base"
                       step="0.1"
                       min="0"
@@ -728,51 +725,45 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                       )}
                     </Button>
                   </div>
-
-                  {/* Show fee breakdown when amount is entered */}
-                  {buyAmount && parseFloat(buyAmount) > 0 && (
-                    <FeeBreakdown amount={parseFloat(buyAmount)} />
-                  )}
                 </div>
-              </div>
-            )}
+              )}
 
-            {canRequestResolution && (
-              <Button
-                onClick={handleRequestResolution}
-                disabled={!account || isRequestingResolution}
-                className="w-full mt-3"
-                variant="outline"
-              >
-                {isRequestingResolution ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <Spinner size="sm" />
-                    Requesting...
-                  </span>
-                ) : (
-                  "Request Resolution"
-                )}
-              </Button>
-            )}
+              {canRequestResolution && (
+                <Button
+                  onClick={handleRequestResolution}
+                  disabled={!account || isRequestingResolution}
+                  className="w-full mt-3"
+                  variant="outline"
+                >
+                  {isRequestingResolution ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <Spinner size="sm" />
+                      Requesting...
+                    </span>
+                  ) : (
+                    "Request Resolution"
+                  )}
+                </Button>
+              )}
 
-            {isClosed && !market.isResolved && !canRequestResolution && (
-              <Card className="text-center py-3 px-4 bg-gray-800/50 border-gray-700/50">
-                <p className="text-sm text-foreground">
-                  Market closed - Resolution available{" "}
-                  {formatDate(market.resolveTime)}
-                </p>
-              </Card>
-            )}
+              {isClosed && !market.isResolved && !canRequestResolution && (
+                <Card className="text-center py-3 px-4 bg-gray-800/50 border-gray-700/50">
+                  <p className="text-sm text-foreground">
+                    Market closed - Resolution available{" "}
+                    {formatDate(market.resolveTime)}
+                  </p>
+                </Card>
+              )}
 
-            {!isClosed && (
-              <div className="mt-3 text-xs text-muted-foreground text-center">
-                Closes: {formatTimeRemaining(market.closeTime)}
-              </div>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+              {!isClosed && (
+                <div className="mt-3 text-xs text-muted-foreground text-center">
+                  Closes: {formatTimeRemaining(market.closeTime)}
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
     </motion.div>
   );
 }
