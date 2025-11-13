@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Providers } from '@/lib/providers';
 import { LayoutWrapper } from '@/components/LayoutWrapper';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -16,9 +17,11 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="antialiased">
-        <Providers>
-          <LayoutWrapper>{children}</LayoutWrapper>
-        </Providers>
+        <ErrorBoundary>
+          <Providers>
+            <LayoutWrapper>{children}</LayoutWrapper>
+          </Providers>
+        </ErrorBoundary>
       </body>
     </html>
   );

@@ -8,7 +8,8 @@ import { useLMSRMarkets } from '@/hooks/useLMSRMarkets';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Spinner } from '@/components/ui/spinner';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
 
 export default function LMSRPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -77,25 +78,15 @@ export default function LMSRPage() {
         )}
 
         {loading ? (
-          <Card className="glassmorphic">
-            <CardContent className="flex items-center justify-center py-12">
-              <div className="flex flex-col items-center gap-4">
-                <Spinner size="lg" />
-                <p className="text-muted-foreground">
-                  Loading markets from blockchain...
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          <LoadingState message="Loading markets from blockchain..." size="lg" />
         ) : error ? (
-          <Card className="glassmorphic border-destructive/50">
-            <CardContent className="text-center py-12">
-              <p className="text-destructive mb-4">{error}</p>
-              <Button onClick={refetch} variant="outline">
-                Retry
-              </Button>
-            </CardContent>
-          </Card>
+          <ErrorState
+            title="Failed to Load Markets"
+            message={error}
+            onRetry={refetch}
+            retryLabel="Reload Markets"
+            type={error.includes('network') || error.includes('connection') ? 'network' : 'error'}
+          />
         ) : (
           <div className="grid gap-8 lg:grid-cols-[1fr,380px]">
             <div>

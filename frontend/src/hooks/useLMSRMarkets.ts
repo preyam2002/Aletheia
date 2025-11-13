@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { withRetry, formatErrorMessage } from "@/lib/utils";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
@@ -62,8 +63,18 @@ export function useLMSRMarkets() {
         `${API_URL}/api/markets`
       );
 
-      // Fetch all markets from backend
-      const response = await fetch(`${API_URL}/api/markets`);
+      // Fetch all markets from backend with retry logic
+      const response = await withRetry(
+        () => fetch(`${API_URL}/api/markets`),
+        {
+          maxAttempts: 3,
+          delayMs: 1000,
+          exponentialBackoff: true,
+          onRetry: (attempt, error) => {
+            console.log(`Retry attempt ${attempt} after error:`, error.message);
+          },
+        }
+      );
 
       if (!response.ok) {
         throw new Error(`Failed to fetch markets: ${response.statusText}`);
@@ -154,7 +165,8 @@ export function useLMSRMarkets() {
       setMarkets(validMarkets);
     } catch (err) {
       console.error("Error fetching LMSR markets:", err);
-      setError(err instanceof Error ? err.message : "Failed to fetch markets");
+      const errorMessage = formatErrorMessage(err);
+      setError(errorMessage);
       setMarkets([]);
     } finally {
       setLoading(false);
