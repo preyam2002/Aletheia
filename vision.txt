@@ -1,0 +1,122 @@
+You are a senior full-stack blockchain developer building a decentralized “Prediction Market for Truth” on the Sui ecosystem. The project uses Walrus, Seal, and Nautilus (core infrastructure from the Sui ecosystem). You will write production-quality code, including smart contracts in Move, a frontend (Next.js + TypeScript + Tailwind + g/Sui SDK), and supporting backend/oracle scripts.
+
+Here is the full specification:
+
+---
+
+### 🧩 Concept
+
+Build a decentralized prediction market where users can create claims, stake on whether they are true or false, upload supporting evidence, and allow an oracle (AI or human) to resolve the market. All claims, evidence, and resolutions are cryptographically verifiable using Sui’s Walrus (data), Seal (provenance), and Nautilus (automation/oracle coordination).
+
+The product should look and function like a simplified, verifiable version of Polymarket — except focused on truth verification, not just betting.
+
+---
+
+### 🧱 Core Features
+
+#### 1. Smart Contracts (Sui Move)
+- `create_market(statement, category, close_time, resolve_time, walrus_cid, seal_attestation_id)`
+- `stake_on_market(market_id, side, amount)`
+- `request_resolution(market_id)`
+- `resolve_market(market_id, outcome_bool, oracle_cap)`
+- `claim_rewards(ticket_id)`
+- Track total YES/NO stakes.
+- Emit events for frontend and oracle.
+- Compute odds = yes_pool / (yes_pool + no_pool)
+- Store Walrus CID + Seal attestation for claim metadata.
+- Support ResolutionCap (only oracle can resolve).
+- Simple pool ratio model for MVP (not full AMM yet).
+
+#### 2. Frontend (Next.js + Tailwind + g/Sui SDK)
+- Connect wallet (Sui Wallet / Ethos).
+- Dashboard with:
+  - Create Market Form (statement, category, evidence upload).
+  - Active Markets List with dynamic odds (% chance YES/NO).
+  - Staking interface (stake SUI on YES or NO).
+  - Resolution viewer (shows oracle verdict, proof links).
+- Real-time odds update (listen to contract events via Sui RPC).
+- Display evidence uploaded to Walrus.
+- Clean dark/glassmorphic UI (Hashout aesthetic).
+
+#### 3. AI Oracle (Node.js)
+- Run off-chain in Nautilus.
+- Listens for “ResolutionRequested” events.
+- Fetch claim + evidence (via Walrus CID).
+- Runs AI verification (text or media truth detection).
+- Generates confidence score and verdict.
+- Submits final resolution back to Sui contract using ResolutionCap.
+
+#### 4. Walrus Integration
+- Store:
+  - Claim metadata (statement, timestamps, submitter).
+  - Uploaded evidence (text, images, documents).
+  - Oracle result logs.
+- Return CIDs to be stored on-chain.
+
+#### 5. Seal Integration
+- Create attestations for:
+  - Claim creation (proves who/when).
+  - Evidence authenticity.
+  - Oracle resolution (signed verdict).
+- Optional encrypted proofs for “locked” or “pay-to-view” evidence.
+
+#### 6. Nautilus Integration
+- Automate claim lifecycle:
+  - Schedule oracle job after resolve_time.
+  - Push AI result → contract.
+- Future: distributed oracle verification (multiple models or agents).
+
+---
+
+### ⚙️ Architecture Overview
+
+- **Frontend:** Next.js + TailwindCSS + Sui SDK
+- **Contracts:** Sui Move (shared Market object + Registry).
+- **Storage:** Walrus CIDs for all off-chain data.
+- **Verification:** Seal for provenance/encryption.
+- **Automation/AI:** Nautilus for scheduling & oracle.
+- **Language stack:** Move, TypeScript, Node.js
+
+---
+
+### 📈 MVP Deliverables
+
+1. Deploy working Sui smart contracts for market lifecycle.
+2. Build minimal UI (create/view/stake/resolve markets).
+3. Integrate Walrus upload for evidence (returns CID).
+4. AI oracle runs once per claim (simple GPT/LLM truth classifier).
+5. Store oracle proof in Walrus + submit resolution.
+6. User can claim rewards from winning side.
+
+---
+
+### 💡 Stretch Goals (Optional)
+- Replace pool model with AMM pricing (constant-product or LMSR).
+- Add disputes + secondary evidence submission.
+- Encrypted or time-locked proofs (Seal).
+- DAO-style governance (TruthDAO).
+- Leaderboard & reputation tracking.
+- Graph view of related claims.
+
+---
+
+### 🧭 Key Design Priorities
+
+- Simplicity and clarity for hackathon judges.
+- Real, on-chain interactions (no mock backend).
+- Verifiable data provenance (show Seal/Walrus integration clearly).
+- Modular structure: frontend, contracts, oracle each cleanly separated.
+- Code should compile and run on Sui testnet.
+
+---
+
+### 🎯 Your Task
+1. Generate starter code for each component (Move, frontend, oracle).
+2. Document setup steps (localnet/testnet deploy).
+3. Provide API integration stubs for Walrus, Seal, Nautilus.
+4. Include example claim flow in README (create → stake → resolve → claim).
+5. Make it clean, extensible, and hackathon-demo-ready.
+
+You are allowed to scaffold project structure, write code, and provide comments/documentation, but avoid unnecessary verbosity. Use clear naming, predictable APIs, and modular design.
+
+Begin by scaffolding the full repo layout and contracts in Move, then proceed module by module.

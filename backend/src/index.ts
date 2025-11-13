@@ -1,0 +1,96 @@
+import express from "express";
+import cors from "cors";
+import mongoose from "mongoose";
+import dotenv from "dotenv";
+import { SuiClient } from "@mysten/sui/client";
+import marketsRouter from "./routes/markets";
+import usersRouter from "./routes/users";
+import commentsRouter from "./routes/comments";
+import { EventIndexer } from "./services/EventIndexer";
+
+dotenv.config();
+
+const app = express();
+const PORT = process.env.PORT || 4001;
+const MONGODB_URI =
+  process.env.MONGODB_URI || "mongodb://localhost:27017/aletheia";
+const SUI_RPC_URL =
+  process.env.SUI_RPC_URL || "https://fullnode.testnet.sui.io:443";
+const PACKAGE_ID = process.env.PACKAGE_ID || "";
+const POLLING_INTERVAL_MS = parseInt(process.env.POLLING_INTERVAL_MS || "5000");
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// Routes
+app.use("/api/markets", marketsRouter);
+app.use("/api/users", usersRouter);
+app.use("/api/comments", commentsRouter);
+
+// Health check
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", timestamp: Date.now() });
+});
+
+// Store indexer instance for graceful shutdown
+let indexer: EventIndexer | null = null;
+
+// MongoDB connection
+console.log("\n🔧 [BACKEND] Initializing backend service...");
+console.log(`   MongoDB URI: ${MONGODB_URI}`);
+console.log(`   Sui RPC URL: ${SUI_RPC_URL}`);
+console.log(`   Package ID: ${PACKAGE_ID || "NOT SET"}`);
+console.log(`   Polling Interval: ${POLLING_INTERVAL_MS}ms`);
+console.log(`   Port: ${PORT}`);
+
+mongoose
+  .connect(MONGODB_URI)
+  .then(() => {
+    const connectTime = Date.now();
+    console.log("✅ [BACKEND] MongoDB connected");
+    console.log(`   Connection time: ${Date.now() - connectTime}ms`);
+
+    // Start Express server
+    console.log("🚀 [BACKEND] Starting Express server...");
+    app.listen(PORT, () => {
+      console.log(`✅ [BACKEND] Backend API server running on port ${PORT}`);
+      console.log(`   Health check: http://localhost:${PORT}/health`);
+      console.log(`   Markets API: http://localhost:${PORT}/api/markets`);
+    });
+
+    // Start event indexer
+    if (PACKAGE_ID) {
+      console.log("📡 [BACKEND] Starting event indexer...");
+      const suiClient = new SuiClient({ url: SUI_RPC_URL });
+      indexer = new EventIndexer(suiClient, PACKAGE_ID, POLLING_INTERVAL_MS);
+      indexer.start();
+    } else {
+      console.warn("⚠️  [BACKEND] PACKAGE_ID not set, event indexer will not start");
+    }
+  })
+  .catch((error) => {
+    console.error("❌ [BACKEND] MongoDB connection error:");
+    if (error instanceof Error) {
+      console.error(`   Error message: ${error.message}`);
+      console.error(`   Error stack: ${error.stack}`);
+    } else {
+      console.error(`   Error: ${JSON.stringify(error)}`);
+    }
+    process.exit(1);
+  });
+
+// Graceful shutdown
+process.on("SIGINT", async () => {
+  console.log("\n🛑 [BACKEND] Shutting down gracefully...");
+  if (indexer) {
+    console.log("   Stopping event indexer...");
+    indexer.stop();
+  }
+  console.log("   Closing MongoDB connection...");
+  await mongoose.connection.close();
+  console.log("✅ [BACKEND] Shutdown complete");
+  process.exit(0);
+});
+
+export default app;

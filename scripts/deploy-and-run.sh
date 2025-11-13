@@ -1,0 +1,493 @@
+#!/bin/bash
+
+# Aletheia Complete Deployment and Run Script
+# Deploys contracts, updates environment files, and starts all services
+
+set -e
+
+echo "🚀 Aletheia Complete Deployment & Run"
+echo "====================================="
+echo ""
+
+# Colors for output
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+# Function to print status
+print_status() {
+    echo -e "${GREEN}✅${NC} $1"
+}
+
+print_warning() {
+    echo -e "${YELLOW}⚠️${NC} $1"
+}
+
+print_error() {
+    echo -e "${RED}❌${NC} $1"
+}
+
+print_info() {
+    echo -e "${BLUE}ℹ️${NC} $1"
+}
+
+# Function to update or add env variable in a file
+update_env_var() {
+    local file=$1
+    local key=$2
+    local value=$3
+    
+    # Create file if it doesn't exist
+    if [ ! -f "$file" ]; then
+        touch "$file"
+    fi
+    
+    if grep -q "^${key}=" "$file" 2>/dev/null; then
+        # Update existing variable
+        if [[ "$OSTYPE" == "darwin"* ]]; then
+            # macOS
+            sed -i '' "s|^${key}=.*|${key}=${value}|" "$file"
+        else
+            # Linux
+            sed -i "s|^${key}=.*|${key}=${value}|" "$file"
+        fi
+    else
+        # Add new variable
+        echo "${key}=${value}" >> "$file"
+    fi
+}
+
+# Function to get value from env file
+get_env_var() {
+    local file=$1
+    local key=$2
+    
+    if [ -f "$file" ]; then
+        grep "^${key}=" "$file" 2>/dev/null | cut -d'=' -f2- | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || echo ""
+    else
+        echo ""
+    fi
+}
+
+# Function to cleanup background processes on exit
+cleanup() {
+    echo ""
+    print_warning "Stopping all services..."
+    if [ ! -z "$BACKEND_PID" ]; then
+        kill -TERM $BACKEND_PID 2>/dev/null || true
+    fi
+    if [ ! -z "$ORACLE_PID" ]; then
+        kill -TERM $ORACLE_PID 2>/dev/null || true
+    fi
+    if [ ! -z "$FRONTEND_PID" ]; then
+        kill -TERM $FRONTEND_PID 2>/dev/null || true
+    fi
+    # Wait a moment for graceful shutdown
+    sleep 1
+    # Force kill any remaining processes
+    if [ ! -z "$BACKEND_PID" ]; then
+        kill -KILL $BACKEND_PID 2>/dev/null || true
+    fi
+    if [ ! -z "$ORACLE_PID" ]; then
+        kill -KILL $ORACLE_PID 2>/dev/null || true
+    fi
+    if [ ! -z "$FRONTEND_PID" ]; then
+        kill -KILL $FRONTEND_PID 2>/dev/null || true
+    fi
+    print_status "Services stopped"
+}
+
+# Set trap to cleanup on exit
+trap cleanup EXIT INT TERM
+
+# Step 1: Check prerequisites
+echo "📋 Step 1: Checking prerequisites..."
+echo ""
+
+if ! command -v node &> /dev/null; then
+    print_error "Node.js not found. Please install Node.js 18+"
+    exit 1
+fi
+print_status "Node.js found: $(node --version)"
+
+if ! command -v sui &> /dev/null; then
+    print_error "Sui CLI not found. Please install Sui CLI"
+    exit 1
+fi
+print_status "Sui CLI found: $(sui --version | head -1)"
+
+if ! command -v jq &> /dev/null; then
+    print_error "jq not found. Please install jq (brew install jq)"
+    exit 1
+fi
+print_status "jq found"
+
+echo ""
+
+# Step 2: Detect network and build/deploy contracts
+echo "📋 Step 2: Building and deploying contracts..."
+echo ""
+
+# Detect network from active Sui client config
+ACTIVE_ENV=$(sui client active-env 2>/dev/null || echo "testnet")
+if [[ "$ACTIVE_ENV" == *"mainnet"* ]]; then
+    SUI_NETWORK="mainnet"
+    SUI_RPC_URL="https://fullnode.mainnet.sui.io:443"
+    WALRUS_PUBLISHER="https://publisher.walrus-mainnet.walrus.space"
+    WALRUS_AGGREGATOR="https://aggregator.walrus-mainnet.walrus.space"
+else
+    SUI_NETWORK="testnet"
+    SUI_RPC_URL="https://fullnode.testnet.sui.io:443"
+    WALRUS_PUBLISHER="https://publisher.walrus-testnet.walrus.space"
+    WALRUS_AGGREGATOR="https://aggregator.walrus-testnet.walrus.space"
+fi
+
+print_info "Detected network: $SUI_NETWORK"
+print_info "RPC URL: $SUI_RPC_URL"
+echo ""
+
+print_info "Building contracts..."
+cd contracts
+sui move build
+
+print_info "Deploying to Sui $SUI_NETWORK..."
+print_warning "This will use your active Sui address and consume gas coins"
+echo ""
+
+DEPLOY_OUTPUT=$(sui client publish --gas-budget 100000000 --json)
+
+# Extract Package ID
+PACKAGE_ID=$(echo $DEPLOY_OUTPUT | jq -r '.objectChanges[] | select(.type == "published") | .packageId')
+
+if [ -z "$PACKAGE_ID" ] || [ "$PACKAGE_ID" = "null" ]; then
+    print_error "Failed to extract Package ID from deployment output"
+    echo "Deployment output:"
+    echo $DEPLOY_OUTPUT
+    exit 1
+fi
+
+# Try to extract ORACLE_CAP_ID from deployment
+# Look for shared objects first (oracle capabilities are often shared)
+ORACLE_CAP_ID=$(echo $DEPLOY_OUTPUT | jq -r '.objectChanges[] | select(.type == "shared") | .objectId' | head -1)
+
+# If not found, look for created objects with capability-related types
+if [ -z "$ORACLE_CAP_ID" ] || [ "$ORACLE_CAP_ID" = "null" ]; then
+    ORACLE_CAP_ID=$(echo $DEPLOY_OUTPUT | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)(cap|oracle)")) | .objectId' | head -1)
+fi
+
+# If still not found, list all created objects for manual identification
+if [ -z "$ORACLE_CAP_ID" ] || [ "$ORACLE_CAP_ID" = "null" ]; then
+    CREATED_OBJECTS=$(echo $DEPLOY_OUTPUT | jq -r '.objectChanges[] | select(.type == "created") | "\(.objectId) (\(.objectType))"' 2>/dev/null || echo "")
+    if [ ! -z "$CREATED_OBJECTS" ]; then
+        print_info "Created objects (check for Oracle Capability):"
+        echo "$CREATED_OBJECTS" | while read line; do
+            echo "  - $line"
+        done
+    fi
+fi
+
+cd ..
+print_status "Contract deployed successfully!"
+print_info "Package ID: $PACKAGE_ID"
+if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
+    print_info "Oracle Cap ID: $ORACLE_CAP_ID"
+else
+    print_warning "Oracle Cap ID not found in deployment - you may need to set it manually"
+fi
+echo ""
+
+# Step 3: Update environment files
+echo "📋 Step 3: Updating environment files..."
+echo ""
+
+# Update root .env
+if [ ! -f .env ]; then
+    touch .env
+    echo "# Aletheia Root Configuration" >> .env
+    print_status "Created root .env"
+fi
+update_env_var .env "PACKAGE_ID" "$PACKAGE_ID"
+print_status "Updated root .env with PACKAGE_ID"
+
+# Update backend/.env
+if [ ! -f backend/.env ]; then
+    touch backend/.env
+    echo "# Backend API Configuration" >> backend/.env
+    print_status "Created backend/.env"
+fi
+
+# Get existing values or use defaults
+EXISTING_BACKEND_PORT=$(get_env_var backend/.env "PORT")
+EXISTING_BACKEND_MONGODB=$(get_env_var backend/.env "MONGODB_URI")
+BACKEND_PORT=${EXISTING_BACKEND_PORT:-"4001"}
+BACKEND_MONGODB=${EXISTING_BACKEND_MONGODB:-"mongodb://localhost:27017/aletheia"}
+
+update_env_var backend/.env "PORT" "$BACKEND_PORT"
+update_env_var backend/.env "MONGODB_URI" "$BACKEND_MONGODB"
+update_env_var backend/.env "SUI_RPC_URL" "$SUI_RPC_URL"
+update_env_var backend/.env "PACKAGE_ID" "$PACKAGE_ID"
+print_status "Updated backend/.env with all required variables"
+
+# Update frontend/.env.local (Next.js uses .env.local)
+if [ ! -f frontend/.env.local ]; then
+    touch frontend/.env.local
+    echo "# Frontend Configuration" >> frontend/.env.local
+    print_status "Created frontend/.env.local"
+fi
+
+# Get existing values or use defaults
+EXISTING_FRONTEND_API_URL=$(get_env_var frontend/.env.local "NEXT_PUBLIC_API_URL")
+FRONTEND_API_URL=${EXISTING_FRONTEND_API_URL:-"http://localhost:${BACKEND_PORT}"}
+
+update_env_var frontend/.env.local "NEXT_PUBLIC_PACKAGE_ID" "$PACKAGE_ID"
+update_env_var frontend/.env.local "NEXT_PUBLIC_SUI_NETWORK" "$SUI_NETWORK"
+update_env_var frontend/.env.local "NEXT_PUBLIC_SUI_RPC_URL" "$SUI_RPC_URL"
+update_env_var frontend/.env.local "NEXT_PUBLIC_API_URL" "$FRONTEND_API_URL"
+update_env_var frontend/.env.local "NEXT_PUBLIC_WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
+update_env_var frontend/.env.local "NEXT_PUBLIC_WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
+
+# Try to derive ORACLE_ADDRESS from ORACLE_PRIVATE_KEY if available
+ORACLE_PRIVATE_KEY=$(get_env_var oracle/.env "ORACLE_PRIVATE_KEY")
+if [ ! -z "$ORACLE_PRIVATE_KEY" ]; then
+    # Try multiple methods to extract address from private key
+    ORACLE_ADDRESS=""
+    
+    # Method 1: Try sui keytool extract-address (if available)
+    if command -v sui &> /dev/null; then
+        ORACLE_ADDRESS=$(sui keytool extract-address "$ORACLE_PRIVATE_KEY" 2>/dev/null || echo "")
+    fi
+    
+    # Method 2: If sui keytool doesn't work, try using Node.js to derive it
+    if [ -z "$ORACLE_ADDRESS" ] && command -v node &> /dev/null; then
+        ORACLE_ADDRESS=$(node -e "
+            const { Ed25519Keypair } = require('@mysten/sui/keypairs/ed25519');
+            try {
+                const keypair = Ed25519Keypair.fromSecretKey('$ORACLE_PRIVATE_KEY');
+                console.log(keypair.toSuiAddress());
+            } catch(e) {
+                process.exit(1);
+            }
+        " 2>/dev/null || echo "")
+    fi
+    
+    if [ ! -z "$ORACLE_ADDRESS" ]; then
+        update_env_var frontend/.env.local "NEXT_PUBLIC_ORACLE_ADDRESS" "$ORACLE_ADDRESS"
+        print_info "Derived ORACLE_ADDRESS from private key: $ORACLE_ADDRESS"
+    else
+        print_warning "Could not derive ORACLE_ADDRESS from private key - you may need to set NEXT_PUBLIC_ORACLE_ADDRESS manually"
+    fi
+fi
+
+print_status "Updated frontend/.env.local with all required variables"
+
+# Update oracle/.env
+if [ ! -f oracle/.env ]; then
+    touch oracle/.env
+    echo "# Oracle Configuration" >> oracle/.env
+    print_status "Created oracle/.env"
+fi
+
+# Get existing values or use defaults
+EXISTING_ORACLE_MONGODB=$(get_env_var oracle/.env "MONGODB_URI")
+ORACLE_MONGODB=${EXISTING_ORACLE_MONGODB:-"mongodb://localhost:27017/aletheia"}
+
+update_env_var oracle/.env "PACKAGE_ID" "$PACKAGE_ID"
+update_env_var oracle/.env "SUI_RPC_URL" "$SUI_RPC_URL"
+update_env_var oracle/.env "MONGODB_URI" "$ORACLE_MONGODB"
+update_env_var oracle/.env "WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
+update_env_var oracle/.env "WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
+
+# Update ORACLE_CAP_ID if we found it
+if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
+    update_env_var oracle/.env "ORACLE_CAP_ID" "$ORACLE_CAP_ID"
+    print_status "Updated oracle/.env with ORACLE_CAP_ID"
+fi
+
+print_status "Updated oracle/.env with all required variables"
+
+echo ""
+
+# Step 4: Install dependencies
+echo "📋 Step 4: Installing dependencies..."
+echo ""
+
+if [ ! -d backend/node_modules ]; then
+    print_info "Installing backend dependencies..."
+    cd backend && npm install && cd ..
+    print_status "Backend dependencies installed"
+else
+    print_status "Backend dependencies already installed"
+fi
+
+if [ ! -d oracle/node_modules ]; then
+    print_info "Installing oracle dependencies..."
+    cd oracle && npm install && cd ..
+    print_status "Oracle dependencies installed"
+else
+    print_status "Oracle dependencies already installed"
+fi
+
+if [ ! -d frontend/node_modules ]; then
+    print_info "Installing frontend dependencies..."
+    cd frontend && npm install && cd ..
+    print_status "Frontend dependencies installed"
+else
+    print_status "Frontend dependencies already installed"
+fi
+
+echo ""
+
+# Step 5: Build services
+echo "📋 Step 5: Building services..."
+echo ""
+
+if [ ! -d backend/dist ]; then
+    print_info "Building backend..."
+    cd backend && npm run build && cd ..
+    print_status "Backend built"
+else
+    print_status "Backend already built"
+fi
+
+if [ ! -d oracle/dist ]; then
+    print_info "Building oracle..."
+    cd oracle && npm run build && cd ..
+    print_status "Oracle built"
+else
+    print_status "Oracle already built"
+fi
+
+echo ""
+
+# Step 6: Check MongoDB
+echo "📋 Step 6: Checking MongoDB..."
+echo ""
+
+MONGODB_RUNNING=false
+
+# Check if MongoDB is running locally
+if pgrep -x "mongod" > /dev/null; then
+    print_status "MongoDB process is running"
+    MONGODB_RUNNING=true
+else
+    print_warning "MongoDB is not running"
+    echo ""
+    echo "Options to start MongoDB:"
+    echo "  1. Local: mongod --dbpath /data/db"
+    echo "  2. MongoDB Atlas: Update MONGODB_URI in backend/.env"
+    echo ""
+    read -p "Continue anyway? (y/n) " -n 1 -r
+    echo
+    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+        exit 1
+    fi
+fi
+
+echo ""
+
+# Step 7: Check required environment variables for oracle
+echo "📋 Step 7: Checking oracle environment variables..."
+echo ""
+
+ORACLE_ENABLED=true
+MISSING_VARS=()
+
+if [ ! -f oracle/.env ]; then
+    MISSING_VARS+=("oracle/.env file")
+else
+    if ! grep -q "ORACLE_PRIVATE_KEY=" oracle/.env 2>/dev/null || [ -z "$(grep ORACLE_PRIVATE_KEY oracle/.env | cut -d'=' -f2)" ]; then
+        MISSING_VARS+=("ORACLE_PRIVATE_KEY in oracle/.env")
+    fi
+
+    if ! grep -q "OPENAI_API_KEY=" oracle/.env 2>/dev/null || [ -z "$(grep OPENAI_API_KEY oracle/.env | cut -d'=' -f2)" ]; then
+        print_warning "OPENAI_API_KEY not set in oracle/.env - Oracle service will be disabled"
+        ORACLE_ENABLED=false
+    fi
+fi
+
+if [ ${#MISSING_VARS[@]} -gt 0 ]; then
+    print_error "Missing required environment variables:"
+    for var in "${MISSING_VARS[@]}"; do
+        echo "  - $var"
+    done
+    echo ""
+    echo "Please configure these before starting services."
+    echo ""
+    echo "To generate oracle key:"
+    echo "  sui client new-address ed25519"
+    echo "  sui keytool export <oracle-address>"
+    echo ""
+    exit 1
+fi
+
+if [ "$ORACLE_ENABLED" = true ]; then
+    print_status "All oracle environment variables are set"
+else
+    print_warning "Oracle service will be disabled (missing OPENAI_API_KEY)"
+fi
+echo ""
+
+# Step 8: Start all services
+echo "📋 Step 8: Starting all services..."
+echo ""
+
+# Get the actual backend port from env file
+ACTUAL_BACKEND_PORT=$(get_env_var backend/.env "PORT")
+ACTUAL_BACKEND_PORT=${ACTUAL_BACKEND_PORT:-"4001"}
+
+print_info "Starting backend service..."
+cd backend
+npm run dev &
+BACKEND_PID=$!
+cd ..
+print_status "Backend started (PID: $BACKEND_PID, Port: $ACTUAL_BACKEND_PORT)"
+
+sleep 2
+
+if [ "$ORACLE_ENABLED" = true ]; then
+    print_info "Starting oracle service..."
+    cd oracle
+    npm run start &
+    ORACLE_PID=$!
+    cd ..
+    print_status "Oracle started (PID: $ORACLE_PID)"
+else
+    print_warning "Oracle service disabled (missing OPENAI_API_KEY)"
+fi
+
+sleep 2
+
+print_info "Starting frontend service..."
+cd frontend
+npm run dev &
+FRONTEND_PID=$!
+cd ..
+print_status "Frontend started (PID: $FRONTEND_PID, Port: 3000)"
+
+echo ""
+echo "🎉 Services started successfully!"
+echo ""
+echo "📊 Service Status:"
+echo "  ✅ Backend API:    http://localhost:${ACTUAL_BACKEND_PORT}"
+if [ "$ORACLE_ENABLED" = true ]; then
+    echo "  ✅ Oracle Service: Running"
+else
+    echo "  ⚠️  Oracle Service: Disabled (add OPENAI_API_KEY to enable)"
+fi
+echo "  ✅ Frontend:       http://localhost:3000"
+echo ""
+echo "📝 Package Information:"
+echo "  📦 Package ID: $PACKAGE_ID"
+echo "  🌐 Network: $SUI_NETWORK"
+if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
+    echo "  🔑 Oracle Cap ID: $ORACLE_CAP_ID"
+fi
+echo "  🔍 SuiScan: https://suiscan.xyz/${SUI_NETWORK}/object/$PACKAGE_ID"
+echo ""
+echo "⚠️  Press Ctrl+C to stop all services"
+echo ""
+
+# Wait for all background processes
+wait

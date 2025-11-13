@@ -1,0 +1,488 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import {
+  useSignAndExecuteTransaction,
+  useCurrentAccount,
+  useSuiClient,
+} from '@mysten/dapp-kit';
+import { Transaction } from '@mysten/sui/transactions';
+import { PACKAGE_ID } from '@/lib/suiClient';
+import { LMSRMarket } from '@/hooks/useLMSRMarkets';
+import { useToast } from '@/hooks/useToast';
+import { extractTransactionError } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
+import { Spinner } from '@/components/ui/spinner';
+import { EarlyResolutionForm } from './EarlyResolutionForm';
+import { ExternalLink } from 'lucide-react';
+
+interface LMSRMarketCardProps {
+  market: LMSRMarket;
+  onRefresh?: () => void;
+}
+
+export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
+  const account = useCurrentAccount();
+  const suiClient = useSuiClient();
+  const { mutate: signAndExecute } = useSignAndExecuteTransaction();
+  const { showToast } = useToast();
+
+  const [buyAmount, setBuyAmount] = useState('');
+  const [buyingSide, setBuyingSide] = useState<boolean>(true); // true = YES
+  const [isBuying, setIsBuying] = useState(false);
+  const [isRequestingResolution, setIsRequestingResolution] = useState(false);
+  const [isRedeeming, setIsRedeeming] = useState(false);
+  const [userWinningShares, setUserWinningShares] = useState<number | null>(null);
+  const [showEarlyResolution, setShowEarlyResolution] = useState(false);
+
+  const probabilityYes = market.probabilityYes / 100; // Convert to percentage
+  const probabilityNo = (10000 - market.probabilityYes) / 100;
+
+  const isClosed = Date.now() > market.closeTime;
+  const canRequestResolution =
+    isClosed && !market.isResolved && Date.now() >= market.resolveTime;
+
+  // Fetch user shares when market is resolved
+  useEffect(() => {
+    if (!account || !market.isResolved || market.outcome === undefined) {
+      setUserWinningShares(null);
+      return;
+    }
+
+    async function fetchUserShares() {
+      try {
+        // Call the view function to get user shares
+        const functionName = market.outcome
+          ? 'get_user_yes_shares'
+          : 'get_user_no_shares';
+
+        // Build transaction to call view function
+        const tx = new Transaction();
+        tx.moveCall({
+          target: `${PACKAGE_ID}::lmsr_simple::${functionName}`,
+          arguments: [tx.object(market.id), tx.pure.address(account.address)],
+        });
+
+        // Use devInspectTransactionBlock to simulate the call
+        const result = await suiClient.devInspectTransactionBlock({
+          sender: account.address,
+          transactionBlock: await tx.build({ client: suiClient }),
+        });
+
+        // Extract return value
+        if (result.results?.[0]?.returnValues?.[0]) {
+          const [bytes, type] = result.results[0].returnValues[0];
+          // Decode u64 from base64 bytes (little-endian)
+          // Convert base64 to Uint8Array and decode as little-endian u64
+          const binaryString = atob(bytes);
+          const uint8Array = new Uint8Array(binaryString.length);
+          for (let i = 0; i < binaryString.length; i++) {
+            uint8Array[i] = binaryString.charCodeAt(i);
+          }
+          // Read as little-endian u64 (8 bytes)
+          let shares = 0n;
+          for (let i = 0; i < Math.min(8, uint8Array.length); i++) {
+            shares += BigInt(uint8Array[i]) << (BigInt(i) * 8n);
+          }
+          const sharesNumber = Number(shares);
+          setUserWinningShares(sharesNumber > 0 ? sharesNumber : null);
+        } else {
+          setUserWinningShares(null);
+        }
+      } catch (error) {
+        console.error('Error fetching user shares:', error);
+        setUserWinningShares(null);
+      }
+    }
+
+    fetchUserShares();
+  }, [account, market.id, market.isResolved, market.outcome, suiClient]);
+
+  const handleBuy = () => {
+    if (!account || !buyAmount) {
+      showToast('Please connect wallet and enter amount', 'error');
+      return;
+    }
+
+    const amount = parseFloat(buyAmount);
+    if (amount <= 0) {
+      showToast('Please enter a valid amount', 'error');
+      return;
+    }
+
+    setIsBuying(true);
+
+    const tx = new Transaction();
+    const [coin] = tx.splitCoins(tx.gas, [
+      tx.pure.u64(Math.floor(amount * 1_000_000_000)),
+    ]);
+
+    // Calculate approximate quantity (simplified)
+    const quantity = Math.floor(amount * 1_000_000_000);
+
+    if (buyingSide) {
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_simple::buy_yes`,
+        arguments: [tx.object(market.id), tx.pure.u64(quantity), coin],
+      });
+    } else {
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_simple::buy_no`,
+        arguments: [tx.object(market.id), tx.pure.u64(quantity), coin],
+      });
+    }
+
+    signAndExecute(
+      { transaction: tx },
+      {
+        onSuccess: () => {
+          showToast(
+            `${buyingSide ? 'YES' : 'NO'} shares purchased!`,
+            'success'
+          );
+          setBuyAmount('');
+          onRefresh?.();
+        },
+        onError: (error) => {
+          console.error('Error buying shares:', error);
+          const errorMessage = extractTransactionError(error);
+          showToast(errorMessage, 'error');
+        },
+        onSettled: () => {
+          setIsBuying(false);
+        },
+      }
+    );
+  };
+
+  const handleRequestResolution = () => {
+    if (!account) {
+      showToast('Please connect your wallet', 'error');
+      return;
+    }
+
+    setIsRequestingResolution(true);
+
+    const tx = new Transaction();
+    tx.moveCall({
+      target: `${PACKAGE_ID}::lmsr_simple::request_resolution`,
+      arguments: [tx.object(market.id)],
+    });
+
+    signAndExecute(
+      { transaction: tx },
+      {
+        onSuccess: () => {
+          showToast('Resolution requested! Oracle will process shortly.', 'success');
+          onRefresh?.();
+        },
+        onError: (error) => {
+          console.error('Error requesting resolution:', error);
+          const errorMessage = extractTransactionError(error);
+          showToast(errorMessage, 'error');
+        },
+        onSettled: () => {
+          setIsRequestingResolution(false);
+        },
+      }
+    );
+  };
+
+  const handleRedeem = () => {
+    if (!account) {
+      showToast('Please connect your wallet', 'error');
+      return;
+    }
+
+    if (!market.isResolved || market.outcome === undefined) {
+      showToast('Market is not resolved yet', 'error');
+      return;
+    }
+
+    if (userWinningShares === null || userWinningShares === 0) {
+      showToast('You have no winning shares to redeem', 'error');
+      return;
+    }
+
+    setIsRedeeming(true);
+
+    const tx = new Transaction();
+    tx.moveCall({
+      target: `${PACKAGE_ID}::lmsr_simple::redeem`,
+      arguments: [tx.object(market.id)],
+    });
+
+    signAndExecute(
+      { transaction: tx },
+      {
+        onSuccess: () => {
+          const sharesSui = (userWinningShares / 1_000_000_000).toFixed(4);
+          showToast(
+            `Successfully redeemed ${sharesSui} SUI!`,
+            'success'
+          );
+          setUserWinningShares(null);
+          onRefresh?.();
+        },
+        onError: (error) => {
+          console.error('Error redeeming shares:', error);
+          const errorMessage = extractTransactionError(error);
+          showToast(errorMessage, 'error');
+        },
+        onSettled: () => {
+          setIsRedeeming(false);
+        },
+      }
+    );
+  };
+
+  function formatDate(timestamp: number): string {
+    const date = new Date(timestamp);
+    return (
+      date.toLocaleDateString() +
+      ' ' +
+      date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    );
+  }
+
+  function formatTimeRemaining(timestamp: number): string {
+    const now = Date.now();
+    const diff = timestamp - now;
+    if (diff <= 0) return 'Closed';
+
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+
+    if (days > 0) return `${days}d ${hours}h`;
+    if (hours > 0) return `${hours}h ${minutes}m`;
+    return `${minutes}m`;
+  }
+
+  return (
+    <Card className="glassmorphic hover:border-border/50 transition-colors">
+      <CardHeader>
+        <div className="flex items-start justify-between mb-2">
+          <Badge variant="secondary">LMSR Market</Badge>
+          <Badge variant="outline" className="text-xs">
+            b={market.liquidityParam}
+          </Badge>
+        </div>
+        <h3 className="text-lg font-semibold mb-2">{market.statement}</h3>
+        <div className="text-xs text-muted-foreground">
+          Created by {market.creator.slice(0, 6)}...{market.creator.slice(-4)}
+        </div>
+      </CardHeader>
+      <CardContent>
+        {market.isResolved ? (
+          <div className="space-y-4">
+            <div className="text-center py-4 px-6 bg-gray-800/50 border border-gray-700/50 rounded-lg">
+              <p className="text-sm text-foreground mb-1">Resolved</p>
+              <p className="text-2xl font-bold">
+                {market.outcome ? 'YES' : 'NO'}
+              </p>
+              <p className="text-xs text-muted-foreground mt-2">
+                Final probability: {probabilityYes.toFixed(1)}%
+              </p>
+            </div>
+
+            {userWinningShares !== null && userWinningShares > 0 && (
+              <div className="bg-gray-800/50 border border-gray-700/50 rounded-lg p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <p className="text-sm text-foreground font-medium">
+                      Your Winning Shares
+                    </p>
+                    <p className="text-2xl font-bold mt-1">
+                      {(userWinningShares / 1_000_000_000).toFixed(4)} SUI
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  onClick={handleRedeem}
+                  disabled={isRedeeming || !account}
+                  className="w-full bg-gray-700 hover:bg-gray-600"
+                >
+                  {isRedeeming ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <Spinner size="sm" />
+                      Redeeming...
+                    </span>
+                  ) : (
+                    `Redeem ${(userWinningShares / 1_000_000_000).toFixed(4)} SUI`
+                  )}
+                </Button>
+              </div>
+            )}
+
+            {userWinningShares === 0 && (
+              <div className="bg-gray-600/20 border border-gray-600/50 rounded-lg p-4 text-center">
+                <p className="text-sm text-muted-foreground">
+                  You don't have any winning shares in this market
+                </p>
+              </div>
+            )}
+
+            {userWinningShares === null && account && (
+              <div className="bg-gray-600/20 border border-gray-600/50 rounded-lg p-4 text-center">
+                <p className="text-sm text-muted-foreground">
+                  Checking your shares...
+                </p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="mb-4">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-sm text-muted-foreground">
+                  Current Probabilities
+                </span>
+                <Button
+                  onClick={() => window.open(`/graph/${market.id}`, '_blank')}
+                  variant="ghost"
+                  size="sm"
+                  className="h-auto p-1 text-xs hover:text-gray-300"
+                >
+                  <ExternalLink className="w-3 h-3 mr-1" />
+                  View Graph & Comments
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 mb-3">
+                <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50">
+                  <p className="text-xs text-foreground mb-1">YES</p>
+                  <p className="text-2xl font-bold">{probabilityYes.toFixed(1)}%</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {market.qYes} shares
+                  </p>
+                  <Progress value={probabilityYes} className="mt-2 h-1" />
+                </Card>
+
+                <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50">
+                  <p className="text-xs text-foreground mb-1">NO</p>
+                  <p className="text-2xl font-bold">{probabilityNo.toFixed(1)}%</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {market.qNo} shares
+                  </p>
+                  <Progress value={probabilityNo} className="mt-2 h-1" />
+                </Card>
+              </div>
+
+            </div>
+
+            {!isClosed && !market.isResolved && (
+              <div className="mb-4">
+                <Button
+                  onClick={() => setShowEarlyResolution(!showEarlyResolution)}
+                  variant="outline"
+                  className="w-full"
+                  size="sm"
+                >
+                  {showEarlyResolution ? '▼' : '▶'} Submit Early Resolution Evidence (SEAL)
+                </Button>
+
+                {showEarlyResolution && (
+                  <div className="mt-3">
+                    <EarlyResolutionForm
+                      marketId={market.id}
+                      marketStatement={market.statement}
+                      oraclePublicKey={process.env.NEXT_PUBLIC_ORACLE_ADDRESS || ''}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!isClosed && (
+              <div className="space-y-3">
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => setBuyingSide(true)}
+                    variant={buyingSide ? 'default' : 'secondary'}
+                    className={`flex-1 ${
+                      buyingSide ? 'bg-gray-700 hover:bg-gray-600' : ''
+                    }`}
+                  >
+                    YES
+                  </Button>
+                  <Button
+                    onClick={() => setBuyingSide(false)}
+                    variant={!buyingSide ? 'default' : 'secondary'}
+                    className={`flex-1 ${
+                      !buyingSide ? 'bg-gray-700 hover:bg-gray-600' : ''
+                    }`}
+                  >
+                    NO
+                  </Button>
+                </div>
+
+                <div className="flex gap-2">
+                  <Input
+                    type="number"
+                    value={buyAmount}
+                    onChange={(e) => setBuyAmount(e.target.value)}
+                    placeholder="Amount in SUI"
+                    className="flex-1"
+                    step="0.1"
+                    min="0"
+                    disabled={isBuying}
+                  />
+                  <Button
+                    onClick={handleBuy}
+                    disabled={!account || !buyAmount || isBuying}
+                  >
+                    {isBuying ? (
+                      <span className="flex items-center gap-2">
+                        <Spinner size="sm" />
+                        Buying...
+                      </span>
+                    ) : (
+                      'Buy'
+                    )}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {canRequestResolution && (
+              <Button
+                onClick={handleRequestResolution}
+                disabled={!account || isRequestingResolution}
+                className="w-full mt-3"
+                variant="outline"
+              >
+                {isRequestingResolution ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <Spinner size="sm" />
+                    Requesting...
+                  </span>
+                ) : (
+                  'Request Resolution'
+                )}
+              </Button>
+            )}
+
+            {isClosed && !market.isResolved && !canRequestResolution && (
+              <Card className="text-center py-3 px-4 bg-gray-800/50 border-gray-700/50">
+                <p className="text-sm text-foreground">
+                  Market closed - Resolution available {formatDate(market.resolveTime)}
+                </p>
+              </Card>
+            )}
+
+            {!isClosed && (
+              <div className="mt-3 text-xs text-muted-foreground text-center">
+                Closes: {formatTimeRemaining(market.closeTime)}
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

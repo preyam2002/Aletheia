@@ -1,0 +1,522 @@
+import { SuiEvent, SuiClient } from "@mysten/sui/client";
+import Market from "../models/Market";
+import Trade from "../models/Trade";
+import ProbabilitySnapshot from "../models/ProbabilitySnapshot";
+import Comment from "../models/Comment";
+
+interface MarketCreatedEvent {
+  market_id: string;
+  statement: string;
+  liquidity_param: number;
+  max_loss: number;
+}
+
+interface SharesPurchasedEvent {
+  market_id: string;
+  buyer: string;
+  side: boolean;
+  quantity: number;
+  cost: number;
+  new_probability: number;
+}
+
+interface MarketResolvedEvent {
+  market_id: string;
+  outcome: boolean;
+  final_yes_probability: number;
+}
+
+interface SuiObjectContent {
+  fields: {
+    close_time: string;
+    resolve_time: string;
+    walrus_cid: string;
+    q_yes?: string;
+    q_no?: string;
+  };
+}
+
+export async function handleMarketCreatedEvents(
+  events: SuiEvent[],
+  client: SuiClient
+): Promise<void> {
+  console.log(
+    `📋 [EVENT HANDLER] Processing ${events.length} MarketCreated event(s)...`
+  );
+
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i];
+    const handlerStart = Date.now();
+    console.log(
+      `\n[${i + 1}/${events.length}] Processing MarketCreated event...`
+    );
+    console.log(`   Event ID: ${event.id.eventSeq}`);
+    console.log(`   Transaction: ${event.id.txDigest}`);
+    console.log(`   Timestamp: ${event.timestampMs}`);
+
+    try {
+      const parsedEvent = event.parsedJson as MarketCreatedEvent;
+      console.log(`   Market ID: ${parsedEvent.market_id}`);
+      console.log(
+        `   Statement: ${parsedEvent.statement.substring(0, 100)}${
+          parsedEvent.statement.length > 100 ? "..." : ""
+        }`
+      );
+      console.log(`   Liquidity Param: ${parsedEvent.liquidity_param}`);
+      console.log(`   Max Loss: ${parsedEvent.max_loss}`);
+
+      // Check if market already exists
+      console.log("   🔍 Checking if market already exists...");
+      const checkStart = Date.now();
+      const existingMarket = await Market.findOne({
+        marketId: parsedEvent.market_id,
+      });
+      const checkTime = Date.now() - checkStart;
+      console.log(`   ✅ Check completed in ${checkTime}ms`);
+
+      if (existingMarket) {
+        console.log(`   ⏭️  Market already indexed: ${parsedEvent.market_id}`);
+        continue;
+      }
+
+      console.log("   📝 Creating market record...");
+      const market = new Market({
+        marketId: parsedEvent.market_id,
+        statement: parsedEvent.statement,
+        creator: event.sender || "",
+        createdAt: parseInt(event.timestampMs || "0"),
+        closeTime: 0, // Will be fetched from market object
+        resolveTime: 0, // Will be fetched from market object
+        walrusCid: "",
+        liquidityParam: parsedEvent.liquidity_param,
+        maxLoss: parsedEvent.max_loss,
+        isResolved: false,
+      });
+
+      // Fetch full market object to get remaining details
+      console.log("   📥 Fetching market object from chain...");
+      try {
+        const fetchStart = Date.now();
+        const marketObject = await client.getObject({
+          id: parsedEvent.market_id,
+          options: { showContent: true },
+        });
+        const fetchTime = Date.now() - fetchStart;
+        console.log(`   ✅ Market object fetched in ${fetchTime}ms`);
+
+        if (marketObject.data && "content" in marketObject.data) {
+          const content = marketObject.data
+            .content as unknown as SuiObjectContent;
+          const fields = content.fields;
+
+          market.closeTime = parseInt(fields.close_time);
+          market.resolveTime = parseInt(fields.resolve_time);
+          market.walrusCid = fields.walrus_cid;
+          console.log(
+            `   Close Time: ${new Date(market.closeTime).toISOString()}`
+          );
+          console.log(
+            `   Resolve Time: ${new Date(market.resolveTime).toISOString()}`
+          );
+          console.log(`   Walrus CID: ${market.walrusCid}`);
+        }
+      } catch (error) {
+        console.error(
+          `   ❌ Error fetching market object ${parsedEvent.market_id}:`
+        );
+        if (error instanceof Error) {
+          console.error(`      Error message: ${error.message}`);
+        } else {
+          console.error(`      Error: ${JSON.stringify(error)}`);
+        }
+      }
+
+      console.log("   💾 Saving market to database...");
+      const saveStart = Date.now();
+      await market.save();
+      const saveTime = Date.now() - saveStart;
+      console.log(`   ✅ Market saved in ${saveTime}ms`);
+
+      // Create initial probability snapshot (50/50)
+      console.log("   📊 Creating initial probability snapshot...");
+      const snapshotStart = Date.now();
+      await new ProbabilitySnapshot({
+        marketId: parsedEvent.market_id,
+        timestamp: parseInt(event.timestampMs || "0"),
+        probabilityYes: 5000, // 50%
+        qYes: 0,
+        qNo: 0,
+      }).save();
+      const snapshotTime = Date.now() - snapshotStart;
+      console.log(`   ✅ Snapshot created in ${snapshotTime}ms`);
+
+      const totalTime = Date.now() - handlerStart;
+      console.log(
+        `✅ [EVENT HANDLER] Market created: ${parsedEvent.market_id}`
+      );
+      console.log(`   Total processing time: ${totalTime}ms`);
+    } catch (error) {
+      const totalTime = Date.now() - handlerStart;
+      console.error(`❌ [EVENT HANDLER] Error handling MarketCreated event:`);
+      console.error(`   Processing time before error: ${totalTime}ms`);
+      if (error instanceof Error) {
+        console.error(`   Error message: ${error.message}`);
+        console.error(`   Error stack: ${error.stack}`);
+      } else {
+        console.error(`   Error: ${JSON.stringify(error)}`);
+      }
+    }
+  }
+
+  console.log(
+    `✅ [EVENT HANDLER] Finished processing ${events.length} MarketCreated event(s)`
+  );
+}
+
+export async function handleSharesPurchasedEvents(
+  events: SuiEvent[],
+  client: SuiClient
+): Promise<void> {
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as SharesPurchasedEvent;
+
+      // Check if trade already exists
+      const existingTrade = await Trade.findOne({
+        marketId: parsedEvent.market_id,
+        txDigest: event.id.txDigest,
+      });
+      if (existingTrade) {
+        console.log(`⏭️  Trade already indexed: ${event.id.txDigest}`);
+        continue;
+      }
+
+      // Create trade record
+      await new Trade({
+        marketId: parsedEvent.market_id,
+        trader: parsedEvent.buyer,
+        side: parsedEvent.side,
+        quantity: parsedEvent.quantity,
+        cost: parsedEvent.cost,
+        timestamp: parseInt(event.timestampMs || "0"),
+        txDigest: event.id.txDigest,
+        probabilityAfter: parsedEvent.new_probability,
+      }).save();
+
+      // Fetch current market state for qYes and qNo
+      try {
+        const marketObject = await client.getObject({
+          id: parsedEvent.market_id,
+          options: { showContent: true },
+        });
+
+        if (marketObject.data && "content" in marketObject.data) {
+          const content = marketObject.data
+            .content as unknown as SuiObjectContent;
+          const fields = content.fields;
+
+          // Create probability snapshot
+          await new ProbabilitySnapshot({
+            marketId: parsedEvent.market_id,
+            timestamp: parseInt(event.timestampMs || "0"),
+            probabilityYes: parsedEvent.new_probability,
+            qYes: parseInt(fields.q_yes || "0"),
+            qNo: parseInt(fields.q_no || "0"),
+          }).save();
+        }
+      } catch (error) {
+        console.error(
+          `Error fetching market object for trade ${parsedEvent.market_id}:`,
+          error
+        );
+      }
+
+      console.log(
+        "✅ Trade indexed:",
+        parsedEvent.side ? "YES" : "NO",
+        "quantity:",
+        parsedEvent.quantity
+      );
+    } catch (error) {
+      console.error("Error handling SharesPurchased event:", error);
+    }
+  }
+}
+
+export async function handleMarketResolvedEvents(
+  events: SuiEvent[]
+): Promise<void> {
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as MarketResolvedEvent;
+
+      await Market.updateOne(
+        { marketId: parsedEvent.market_id },
+        {
+          isResolved: true,
+          outcome: parsedEvent.outcome,
+          finalProbability: parsedEvent.final_yes_probability,
+        }
+      );
+
+      console.log(
+        "✅ Market resolved:",
+        parsedEvent.market_id,
+        "Outcome:",
+        parsedEvent.outcome ? "YES" : "NO"
+      );
+    } catch (error) {
+      console.error("Error handling MarketResolved event:", error);
+    }
+  }
+}
+
+interface EarlyResolutionRequestedEvent {
+  market_id: string;
+  requester: string;
+  seal_blob_id: string;
+  timestamp: number;
+}
+
+interface EarlyResolutionCompletedEvent {
+  market_id: string;
+  outcome: boolean;
+  evidence_summary: string;
+  resolved_at: number;
+  early: boolean;
+}
+
+export async function handleEarlyResolutionRequestedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as EarlyResolutionRequestedEvent;
+
+      // Update market to track early resolution request
+      await Market.updateOne(
+        { marketId: parsedEvent.market_id },
+        {
+          hasEarlyResolutionRequest: true,
+          earlyResolutionRequestedAt: parsedEvent.timestamp,
+          earlyResolutionRequester: parsedEvent.requester,
+          earlyResolutionSealUrl: parsedEvent.seal_blob_id,
+        }
+      );
+
+      console.log(
+        "🔔 Early resolution requested:",
+        parsedEvent.market_id,
+        "Requester:",
+        parsedEvent.requester,
+        "SEAL URL:",
+        parsedEvent.seal_blob_id
+      );
+    } catch (error) {
+      console.error("Error handling EarlyResolutionRequested event:", error);
+    }
+  }
+}
+
+export async function handleEarlyResolutionCompletedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as EarlyResolutionCompletedEvent;
+
+      // Update market as resolved (early resolution also resolves the market)
+      // Note: EarlyResolutionCompleted is emitted along with MarketResolved
+      // but we handle it separately to track that it was an early resolution
+      await Market.updateOne(
+        { marketId: parsedEvent.market_id },
+        {
+          isResolved: true,
+          outcome: parsedEvent.outcome,
+          // Note: finalProbability might not be in this event,
+          // but MarketResolved event will also be emitted with it
+        }
+      );
+
+      console.log(
+        "✅ Market resolved early:",
+        parsedEvent.market_id,
+        "Outcome:",
+        parsedEvent.outcome ? "YES" : "NO",
+        "Evidence summary:",
+        parsedEvent.evidence_summary.substring(0, 50) + "..."
+      );
+    } catch (error) {
+      console.error("Error handling EarlyResolutionCompleted event:", error);
+    }
+  }
+}
+
+// Comment event interfaces
+interface CommentPostedEvent {
+  comment_id: number;
+  market_id: string;
+  author: string;
+  walrus_cid: string;
+  timestamp: number;
+  parent_id?: number;
+  is_encrypted: boolean;
+  unlock_price: number;
+}
+
+interface CommentUpvotedEvent {
+  comment_id: number;
+  market_id: string;
+  voter: string;
+  new_total: number;
+}
+
+interface CommentPurchasedEvent {
+  comment_id: number;
+  market_id: string;
+  purchaser: string;
+  price_paid: number;
+  author: string;
+}
+
+interface CommentDeletedEvent {
+  comment_id: number;
+  market_id: string;
+  author: string;
+}
+
+// Comment event handlers
+export async function handleCommentPostedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `💬 [EVENT HANDLER] Processing ${events.length} CommentPosted event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as CommentPostedEvent;
+      console.log(`   Comment ID: ${parsedEvent.comment_id}`);
+      console.log(`   Market ID: ${parsedEvent.market_id}`);
+      console.log(`   Author: ${parsedEvent.author}`);
+
+      // Check if comment already exists
+      const existingComment = await Comment.findOne({
+        commentId: parsedEvent.comment_id,
+      });
+
+      if (existingComment) {
+        console.log(`   ⏭️  Comment already indexed: ${parsedEvent.comment_id}`);
+        continue;
+      }
+
+      // Create new comment
+      const comment = new Comment({
+        commentId: parsedEvent.comment_id,
+        marketId: parsedEvent.market_id,
+        author: parsedEvent.author,
+        walrusCid: parsedEvent.walrus_cid,
+        timestamp: parsedEvent.timestamp,
+        parentId: parsedEvent.parent_id,
+        isEncrypted: parsedEvent.is_encrypted,
+        unlockPrice: parsedEvent.unlock_price,
+        upvotes: 0,
+        upvoters: [],
+        purchasers: [],
+        earningsAmount: 0,
+      });
+
+      await comment.save();
+      console.log(
+        `   ✅ Comment indexed: ${parsedEvent.comment_id} on market ${parsedEvent.market_id}`
+      );
+    } catch (error) {
+      console.error("Error handling CommentPosted event:", error);
+    }
+  }
+}
+
+export async function handleCommentUpvotedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `👍 [EVENT HANDLER] Processing ${events.length} CommentUpvoted event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as CommentUpvotedEvent;
+
+      // Update comment upvote count and add voter
+      await Comment.updateOne(
+        { commentId: parsedEvent.comment_id },
+        {
+          upvotes: parsedEvent.new_total,
+          $addToSet: { upvoters: parsedEvent.voter },
+        }
+      );
+
+      console.log(
+        `   ✅ Comment ${parsedEvent.comment_id} upvoted by ${parsedEvent.voter}, total: ${parsedEvent.new_total}`
+      );
+    } catch (error) {
+      console.error("Error handling CommentUpvoted event:", error);
+    }
+  }
+}
+
+export async function handleCommentPurchasedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `💰 [EVENT HANDLER] Processing ${events.length} CommentPurchased event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as CommentPurchasedEvent;
+
+      // Update comment with new purchaser and earnings
+      await Comment.updateOne(
+        { commentId: parsedEvent.comment_id },
+        {
+          $addToSet: { purchasers: parsedEvent.purchaser },
+          $inc: { earningsAmount: parsedEvent.price_paid },
+        }
+      );
+
+      console.log(
+        `   ✅ Comment ${parsedEvent.comment_id} purchased by ${parsedEvent.purchaser} for ${parsedEvent.price_paid}`
+      );
+    } catch (error) {
+      console.error("Error handling CommentPurchased event:", error);
+    }
+  }
+}
+
+export async function handleCommentDeletedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `🗑️ [EVENT HANDLER] Processing ${events.length} CommentDeleted event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as CommentDeletedEvent;
+
+      // Delete comment from database
+      await Comment.deleteOne({ commentId: parsedEvent.comment_id });
+
+      console.log(`   ✅ Comment ${parsedEvent.comment_id} deleted`);
+    } catch (error) {
+      console.error("Error handling CommentDeleted event:", error);
+    }
+  }
+}

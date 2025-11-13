@@ -1,0 +1,31 @@
+{
+  "name": "aletheia-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsx src/multi-user.e2e.test.ts",
+    "test:market": "tsx src/market.e2e.test.ts",
+    "test:multi": "tsx src/multi-user.e2e.test.ts",
+    "setup": "tsx src/setup.ts",
+    "recover-funds": "tsx src/recover-funds.ts",
+    "auto-redeem-all": "tsx src/auto-redeem-all.ts",
+    "auto-redeem-loop": "tsx src/auto-redeem-loop.ts",
+    "lint": "eslint src/**/*.ts",
+    "lint:fix": "eslint src/**/*.ts --fix",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mysten/sui": "^1.24.0",
+    "@scure/base": "^2.0.0",
+    "dotenv": "^16.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@typescript-eslint/eslint-plugin": "^8.46.4",
+    "@typescript-eslint/parser": "^8.46.4",
+    "eslint": "^9.39.1",
+    "tsx": "^4.7.0",
+    "typescript": "^5"
+  }
+}

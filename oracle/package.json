@@ -1,0 +1,32 @@
+{
+  "name": "aletheia-oracle",
+  "version": "0.1.0",
+  "description": "AI oracle service for Aletheia prediction markets",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "ts-node src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "watch": "ts-node-dev --respawn src/index.ts",
+    "lint": "eslint src/**/*.ts",
+    "lint:fix": "eslint src/**/*.ts --fix",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mysten/seal": "^0.1.0",
+    "@mysten/sui": "^1.15.0",
+    "axios": "^1.13.2",
+    "dotenv": "^16.4.0",
+    "mongodb": "^6.3.0",
+    "openai": "^4.68.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@typescript-eslint/eslint-plugin": "^8.46.4",
+    "@typescript-eslint/parser": "^8.46.4",
+    "eslint": "^9.39.1",
+    "ts-node": "^10.9.0",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.0.0"
+  }
+}

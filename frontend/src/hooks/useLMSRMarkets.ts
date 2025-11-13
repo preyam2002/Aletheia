@@ -1,0 +1,149 @@
+import { useState, useEffect, useCallback } from "react";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
+
+export interface LMSRMarket {
+  id: string;
+  statement: string;
+  creator: string;
+  createdAt: number;
+  closeTime: number;
+  resolveTime: number;
+  walrusCid: string;
+  liquidityParam: number;
+  qYes: number;
+  qNo: number;
+  isResolved: boolean;
+  outcome?: boolean;
+  probabilityYes: number; // in basis points (0-10000)
+}
+
+interface BackendMarket {
+  marketId: string;
+  statement: string;
+  creator: string;
+  createdAt: number;
+  closeTime: number;
+  resolveTime: number;
+  walrusCid: string;
+  liquidityParam: number;
+  isResolved: boolean;
+  outcome?: boolean;
+}
+
+interface ProbabilityData {
+  probabilityYes: number;
+  qYes: number;
+  qNo: number;
+}
+
+export function useLMSRMarkets() {
+  const [markets, setMarkets] = useState<LMSRMarket[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchMarkets = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      console.log(
+        "Fetching LMSR markets from backend API:",
+        `${API_URL}/api/markets`
+      );
+
+      // Fetch all markets from backend
+      const response = await fetch(`${API_URL}/api/markets`);
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch markets: ${response.statusText}`);
+      }
+
+      const backendMarkets: BackendMarket[] = await response.json();
+      console.log(`Fetched ${backendMarkets.length} markets from backend`);
+
+      // Fetch current probability for each market
+      const marketsWithProbability = await Promise.all(
+        backendMarkets.map(async (market): Promise<LMSRMarket | null> => {
+          try {
+            // Fetch current probability
+            const probResponse = await fetch(
+              `${API_URL}/api/markets/${market.marketId}/probability/current`
+            );
+
+            let probabilityData: ProbabilityData;
+            if (probResponse.ok) {
+              probabilityData = await probResponse.json();
+            } else {
+              // Fallback to 50/50 if no probability data yet
+              probabilityData = {
+                probabilityYes: 5000,
+                qYes: 0,
+                qNo: 0,
+              };
+            }
+
+            return {
+              id: market.marketId,
+              statement: market.statement,
+              creator: market.creator,
+              createdAt: market.createdAt,
+              closeTime: market.closeTime,
+              resolveTime: market.resolveTime,
+              walrusCid: market.walrusCid,
+              liquidityParam: market.liquidityParam,
+              qYes: probabilityData.qYes,
+              qNo: probabilityData.qNo,
+              isResolved: market.isResolved,
+              outcome: market.outcome,
+              probabilityYes: probabilityData.probabilityYes,
+            };
+          } catch (err) {
+            console.warn(
+              `Failed to fetch probability for market ${market.marketId}:`,
+              err
+            );
+            // Return market with default probability
+            return {
+              id: market.marketId,
+              statement: market.statement,
+              creator: market.creator,
+              createdAt: market.createdAt,
+              closeTime: market.closeTime,
+              resolveTime: market.resolveTime,
+              walrusCid: market.walrusCid,
+              liquidityParam: market.liquidityParam,
+              qYes: 0,
+              qNo: 0,
+              isResolved: market.isResolved,
+              outcome: market.outcome,
+              probabilityYes: 5000, // 50% default
+            };
+          }
+        })
+      );
+
+      const validMarkets = marketsWithProbability.filter(
+        (m): m is LMSRMarket => m !== null
+      );
+
+      // Sort by creation time (newest first)
+      validMarkets.sort((a, b) => b.createdAt - a.createdAt);
+
+      console.log(`Successfully loaded ${validMarkets.length} markets`);
+      setMarkets(validMarkets);
+    } catch (err) {
+      console.error("Error fetching LMSR markets:", err);
+      setError(err instanceof Error ? err.message : "Failed to fetch markets");
+      setMarkets([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchMarkets();
+  }, [fetchMarkets]);
+
+  return { markets, loading, error, refetch: fetchMarkets };
+}

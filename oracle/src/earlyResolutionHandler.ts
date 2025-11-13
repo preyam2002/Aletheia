@@ -1,0 +1,539 @@
+import { SuiClient, SuiEvent, EventId } from "@mysten/sui/client";
+import { Transaction } from "@mysten/sui/transactions";
+import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
+import { SealDecryptionService } from "./sealDecryption";
+import { AIOracleService } from "./aiOracle";
+import { ResolutionService } from "./resolution";
+import { AutoDistributionService } from "./autoDistribution";
+import cursorDbClient from "./mongodb/cursorDbClient";
+
+interface EventExecutionResult {
+  cursor: EventId | null | undefined;
+  hasNextPage: boolean;
+}
+
+export class EarlyResolutionHandler {
+  private client: SuiClient;
+  private keypair: Ed25519Keypair;
+  private sealDecryption: SealDecryptionService;
+  private aiOracle: AIOracleService;
+  private resolutionService: ResolutionService;
+  private autoDistribution: AutoDistributionService;
+  private packageId: string;
+  private oracleCapId: string;
+  private pollingIntervalMs: number;
+  private isRunning: boolean = false;
+  private pollTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    client: SuiClient,
+    keypair: Ed25519Keypair,
+    packageId: string,
+    oracleCapId: string,
+    autoDistribution: AutoDistributionService,
+    pollingIntervalMs: number = 5000
+  ) {
+    console.log("🔧 Initializing EarlyResolutionHandler...");
+    console.log(`   Package ID: ${packageId}`);
+    console.log(`   Oracle Cap ID: ${oracleCapId || "NOT SET"}`);
+    console.log(`   Polling Interval: ${pollingIntervalMs}ms`);
+
+    this.client = client;
+    this.keypair = keypair;
+    this.packageId = packageId;
+    this.oracleCapId = oracleCapId;
+    this.pollingIntervalMs = pollingIntervalMs;
+    this.sealDecryption = new SealDecryptionService(keypair, client);
+    this.aiOracle = new AIOracleService(client);
+    this.resolutionService = new ResolutionService(client);
+    this.autoDistribution = autoDistribution;
+
+    console.log("✅ EarlyResolutionHandler initialized");
+  }
+
+  /**
+   * Handle early resolution request event
+   */
+  async handleEarlyResolutionRequest(event: SuiEvent) {
+    const startTime = Date.now();
+    console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    console.log("🔔 [EARLY RESOLUTION] Processing early resolution request");
+    console.log(`   Event ID: ${event.id.eventSeq}`);
+    console.log(`   Transaction: ${event.id.txDigest}`);
+    console.log(`   Timestamp: ${event.timestampMs}`);
+
+    try {
+      const eventData = event.parsedJson as {
+        market_id: string;
+        requester: string;
+        seal_blob_id: string;
+        timestamp: string;
+      };
+
+      console.log(`   Market ID: ${eventData.market_id}`);
+      console.log(`   Requester: ${eventData.requester}`);
+      console.log(`   SEAL Blob ID: ${eventData.seal_blob_id}`);
+      console.log(`   Request Timestamp: ${eventData.timestamp}`);
+
+      // Fetch market details
+      console.log("📥 [STEP 0] Fetching market object from chain...");
+      const marketFetchStart = Date.now();
+      const marketObject = await this.client.getObject({
+        id: eventData.market_id,
+        options: { showContent: true },
+      });
+      const marketFetchTime = Date.now() - marketFetchStart;
+      console.log(`   ✅ Market fetched in ${marketFetchTime}ms`);
+
+      if (!marketObject.data || !("content" in marketObject.data)) {
+        throw new Error("Market not found");
+      }
+
+      const marketContent = marketObject.data.content as {
+        fields: Record<string, unknown>;
+      };
+      const fields = marketContent.fields;
+      const statement = fields.statement as string;
+      console.log(
+        `   Market Statement: ${statement.substring(0, 100)}${
+          statement.length > 100 ? "..." : ""
+        }`
+      );
+
+      // Step 1: Decrypt SEAL encrypted evidence
+      console.log("🔓 [STEP 1] Decrypting SEAL encrypted evidence...");
+      const decryptStart = Date.now();
+      const decryptedEvidence = await this.sealDecryption.decryptEvidence(
+        eventData.seal_blob_id
+      );
+      const decryptTime = Date.now() - decryptStart;
+      console.log(`   ✅ Evidence decrypted in ${decryptTime}ms`);
+      console.log(
+        `   Evidence length: ${
+          decryptedEvidence.evidence?.length || 0
+        } characters`
+      );
+      console.log(
+        `   Evidence preview: ${(decryptedEvidence.evidence || "").substring(
+          0,
+          100
+        )}${(decryptedEvidence.evidence || "").length > 100 ? "..." : ""}`
+      );
+
+      // Step 2: Verify if we can resolve early
+      console.log("🔍 [STEP 2] Verifying if early resolution is possible...");
+      const verifyStart = Date.now();
+      const canResolve = this.sealDecryption.canResolveEarly(
+        decryptedEvidence,
+        statement
+      );
+      const verifyTime = Date.now() - verifyStart;
+      console.log(`   ✅ Verification completed in ${verifyTime}ms`);
+      console.log(`   Can resolve early: ${canResolve}`);
+
+      if (!canResolve) {
+        console.log(
+          "⏸️  [RESULT] Early resolution not possible - evidence insufficient"
+        );
+        console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        return;
+      }
+
+      // Step 3: Use AI to verify the decrypted evidence
+      console.log(
+        "🤖 [STEP 3] Sending evidence to AI oracle for verification..."
+      );
+      const aiStart = Date.now();
+      const verdict = await this.aiOracle.verifyClaimWithEvidence(
+        statement,
+        "", // We already have decrypted evidence
+        decryptedEvidence.evidence // Pass decrypted evidence directly
+      );
+      const aiTime = Date.now() - aiStart;
+      console.log(`   ✅ AI verification completed in ${aiTime}ms`);
+      console.log(`   Outcome: ${verdict.outcome ? "YES" : "NO"}`);
+      console.log(`   Confidence: ${(verdict.confidence * 100).toFixed(2)}%`);
+      console.log(
+        `   Reasoning: ${verdict.reasoning.substring(0, 150)}${
+          verdict.reasoning.length > 150 ? "..." : ""
+        }`
+      );
+
+      // Step 4: Check confidence threshold for early resolution
+      console.log(
+        "📊 [STEP 4] Checking confidence threshold (required: ≥90%)..."
+      );
+      const confidenceThreshold = 0.9;
+      console.log(
+        `   Current confidence: ${(verdict.confidence * 100).toFixed(2)}%`
+      );
+      console.log(
+        `   Required confidence: ${(confidenceThreshold * 100).toFixed(2)}%`
+      );
+
+      if (verdict.confidence < confidenceThreshold) {
+        console.log(
+          `   ⏸️  [RESULT] Confidence too low (${(
+            verdict.confidence * 100
+          ).toFixed(2)}% < ${(confidenceThreshold * 100).toFixed(2)}%)`
+        );
+        console.log(
+          "   Waiting for resolve_time or higher confidence evidence"
+        );
+        console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        return;
+      }
+      console.log(`   ✅ Confidence threshold met`);
+
+      // Step 5: Submit early resolution
+      console.log("📝 [STEP 5] Preparing early resolution transaction...");
+
+      if (!this.oracleCapId) {
+        throw new Error(
+          "ORACLE_CAP_ID not set - cannot submit early resolution"
+        );
+      }
+
+      const evidenceSummary = `Early resolution based on encrypted evidence. ${verdict.reasoning}`;
+      console.log(
+        `   Evidence summary length: ${evidenceSummary.length} characters`
+      );
+      console.log(
+        `   Target function: ${this.packageId}::early_resolution::resolve_early`
+      );
+
+      const tx = new Transaction();
+
+      tx.moveCall({
+        target: `${this.packageId}::early_resolution::resolve_early`,
+        arguments: [
+          tx.object(eventData.market_id),
+          tx.pure.bool(verdict.outcome),
+          tx.pure.string(evidenceSummary),
+          tx.object(this.oracleCapId),
+        ],
+      });
+
+      console.log("📤 [STEP 6] Signing and executing transaction...");
+      const txStart = Date.now();
+      const result = await this.client.signAndExecuteTransaction({
+        signer: this.keypair,
+        transaction: tx,
+      });
+      const txTime = Date.now() - txStart;
+      console.log(`   ✅ Transaction executed in ${txTime}ms`);
+      console.log(`   Transaction digest: ${result.digest}`);
+      console.log(
+        `   Effects status: ${result.effects?.status?.status || "unknown"}`
+      );
+
+      const totalTime = Date.now() - startTime;
+      console.log(
+        `✅ [SUCCESS] Market resolved early: ${
+          verdict.outcome ? "YES" : "NO"
+        } (${(verdict.confidence * 100).toFixed(1)}% confidence)`
+      );
+      console.log(`   Total processing time: ${totalTime}ms`);
+      console.log(`   Transaction: ${result.digest.substring(0, 16)}...`);
+      console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+
+      // Trigger automatic distribution of winnings after early resolution
+      console.log(
+        "\n💰 Starting automatic distribution after early resolution..."
+      );
+      try {
+        await this.autoDistribution.distributeWinnings(eventData.market_id);
+      } catch (distError) {
+        console.error("❌ Error during automatic distribution:", distError);
+        // Don't throw - resolution was successful, distribution can be retried
+      }
+    } catch (error) {
+      const totalTime = Date.now() - startTime;
+      console.error("❌ [ERROR] Error handling early resolution:");
+      console.error(`   Processing time before error: ${totalTime}ms`);
+      if (error instanceof Error) {
+        console.error(`   Error message: ${error.message}`);
+        console.error(`   Error stack: ${error.stack}`);
+      } else {
+        console.error(`   Error: ${JSON.stringify(error)}`);
+      }
+      console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    }
+  }
+
+  /**
+   * Handle regular resolution request event (from request_resolution)
+   */
+  async handleRegularResolutionRequest(event: SuiEvent) {
+    const startTime = Date.now();
+    console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    console.log(
+      "📢 [REGULAR RESOLUTION] Processing regular resolution request"
+    );
+    console.log(`   Event ID: ${event.id.eventSeq}`);
+    console.log(`   Transaction: ${event.id.txDigest}`);
+    console.log(`   Timestamp: ${event.timestampMs}`);
+
+    try {
+      const eventData = event.parsedJson as {
+        market_id: string;
+        statement: string;
+        walrus_cid: string;
+      };
+
+      console.log(`   Market ID: ${eventData.market_id}`);
+      console.log(
+        `   Statement: ${eventData.statement.substring(0, 100)}${
+          eventData.statement.length > 100 ? "..." : ""
+        }`
+      );
+      console.log(`   Walrus CID: ${eventData.walrus_cid}`);
+
+      // Fetch market details
+      console.log("📥 [STEP 0] Fetching market object from chain...");
+      const marketFetchStart = Date.now();
+      const marketObject = await this.client.getObject({
+        id: eventData.market_id,
+        options: { showContent: true },
+      });
+      const marketFetchTime = Date.now() - marketFetchStart;
+      console.log(`   ✅ Market fetched in ${marketFetchTime}ms`);
+
+      if (!marketObject.data || !("content" in marketObject.data)) {
+        throw new Error("Market not found");
+      }
+
+      // Use AI oracle to verify claims
+      console.log("🤖 [STEP 1] Sending claim to AI oracle for verification...");
+      const aiStart = Date.now();
+      const verdict = await this.aiOracle.verifyClaimWithEvidence(
+        eventData.statement,
+        eventData.walrus_cid
+      );
+      const aiTime = Date.now() - aiStart;
+      console.log(`   ✅ AI verification completed in ${aiTime}ms`);
+      console.log(`   Outcome: ${verdict.outcome ? "YES" : "NO"}`);
+      console.log(`   Confidence: ${(verdict.confidence * 100).toFixed(2)}%`);
+      console.log(
+        `   Reasoning: ${verdict.reasoning.substring(0, 150)}${
+          verdict.reasoning.length > 150 ? "..." : ""
+        }`
+      );
+
+      console.log("📤 [STEP 2] Submitting resolution to chain...");
+      const submitStart = Date.now();
+      await this.resolutionService.submitResolution(
+        eventData.market_id,
+        verdict.outcome,
+        verdict.confidence
+      );
+      const submitTime = Date.now() - submitStart;
+      console.log(`   ✅ Resolution submitted in ${submitTime}ms`);
+
+      const totalTime = Date.now() - startTime;
+      console.log(
+        `✅ [SUCCESS] Market resolved: ${verdict.outcome ? "YES" : "NO"} (${(
+          verdict.confidence * 100
+        ).toFixed(1)}% confidence)`
+      );
+      console.log(`   Total processing time: ${totalTime}ms`);
+      console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    } catch (error) {
+      const totalTime = Date.now() - startTime;
+      console.error("❌ [ERROR] Error handling regular resolution:");
+      console.error(`   Processing time before error: ${totalTime}ms`);
+      if (error instanceof Error) {
+        console.error(`   Error message: ${error.message}`);
+        console.error(`   Error stack: ${error.stack}`);
+      } else {
+        console.error(`   Error: ${JSON.stringify(error)}`);
+      }
+      console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    }
+  }
+
+  private async executeEventJob(
+    eventType: string,
+    cursor: EventId | null | undefined
+  ): Promise<EventExecutionResult> {
+    const jobStart = Date.now();
+
+    try {
+      const { data, hasNextPage, nextCursor } = await this.client.queryEvents({
+        query: {
+          MoveEventType: eventType,
+        },
+        cursor: cursor || undefined,
+        order: "ascending",
+        limit: 50, // Process up to 50 events per poll
+      });
+
+      if (data.length > 0) {
+        console.log(`🔍 [EVENT JOB] Executing event job for: ${eventType}`);
+        console.log(`   Events found: ${data.length}`);
+        console.log(`   📋 Processing ${data.length} event(s)...`);
+        // Process events in sequence
+        for (let i = 0; i < data.length; i++) {
+          const event = data[i];
+          console.log(`   [${i + 1}/${data.length}] Processing event...`);
+
+          if (eventType.includes("EarlyResolutionRequested")) {
+            await this.handleEarlyResolutionRequest(event);
+          } else if (eventType.includes("ResolutionRequested")) {
+            await this.handleRegularResolutionRequest(event);
+          } else {
+            console.warn(`   ⚠️  Unknown event type, skipping: ${eventType}`);
+          }
+        }
+        console.log(`   ✅ Finished processing ${data.length} event(s)`);
+
+        if (nextCursor) {
+          await cursorDbClient.saveLatestCursor(eventType, nextCursor);
+        }
+
+        const jobTime = Date.now() - jobStart;
+        console.log(`✅ [EVENT JOB] Completed in ${jobTime}ms`);
+        return {
+          cursor: nextCursor,
+          hasNextPage: hasNextPage || false,
+        };
+      }
+
+      // No events found - return silently
+      return {
+        cursor: cursor,
+        hasNextPage: hasNextPage || false,
+      };
+    } catch (error) {
+      const jobTime = Date.now() - jobStart;
+      console.error(
+        `❌ [EVENT JOB] Error executing event job for ${eventType}:`
+      );
+      console.error(`   Processing time before error: ${jobTime}ms`);
+      if (error instanceof Error) {
+        console.error(`   Error message: ${error.message}`);
+        console.error(`   Error stack: ${error.stack}`);
+      } else {
+        console.error(`   Error: ${JSON.stringify(error)}`);
+      }
+      return {
+        cursor: cursor,
+        hasNextPage: false,
+      };
+    }
+  }
+
+  private async runEventJob(): Promise<void> {
+    if (!this.isRunning) {
+      return;
+    }
+
+    const pollStart = Date.now();
+
+    try {
+      // Poll for both early resolution and regular resolution events
+      const earlyEventType = `${this.packageId}::early_resolution::EarlyResolutionRequested`;
+      const regularEventType = `${this.packageId}::lmsr_simple::ResolutionRequested`;
+
+      const earlyCursor = await cursorDbClient.getLatestCursor(earlyEventType);
+      const earlyResult = await this.executeEventJob(
+        earlyEventType,
+        earlyCursor
+      );
+
+      const regularCursor = await cursorDbClient.getLatestCursor(
+        regularEventType
+      );
+      const regularResult = await this.executeEventJob(
+        regularEventType,
+        regularCursor
+      );
+
+      // Schedule next poll - use shorter delay if either has more pages
+      const hasMorePages = earlyResult.hasNextPage || regularResult.hasNextPage;
+      const delay = hasMorePages ? 0 : this.pollingIntervalMs;
+
+      this.pollTimeout = global.setTimeout(() => {
+        this.runEventJob();
+      }, delay);
+    } catch (error) {
+      const pollTime = Date.now() - pollStart;
+      console.error("❌ [POLL CYCLE] Error in resolution event job:");
+      console.error(`   Processing time before error: ${pollTime}ms`);
+      if (error instanceof Error) {
+        console.error(`   Error message: ${error.message}`);
+        console.error(`   Error stack: ${error.stack}`);
+      } else {
+        console.error(`   Error: ${JSON.stringify(error)}`);
+      }
+      console.error(`   Retrying after ${this.pollingIntervalMs}ms...`);
+      // Retry after polling interval even on error
+      this.pollTimeout = global.setTimeout(() => {
+        this.runEventJob();
+      }, this.pollingIntervalMs);
+    }
+  }
+
+  /**
+   * Start listening for resolution events (both early and regular) using polling
+   */
+  async start() {
+    console.log("\n🚀 [START] Starting EarlyResolutionHandler...");
+
+    if (this.isRunning) {
+      console.log("⚠️  [START] Resolution handler already running");
+      return;
+    }
+
+    if (!this.oracleCapId) {
+      console.error(
+        "❌ [START] ORACLE_CAP_ID not set - early resolution handler cannot start"
+      );
+      console.error("   Please set ORACLE_CAP_ID in oracle/.env file");
+      return;
+    }
+
+    console.log("👂 [START] Starting resolution handler (polling mode)...");
+    console.log(
+      `   Event types:` +
+        `\n     - ${this.packageId}::early_resolution::EarlyResolutionRequested` +
+        `\n     - ${this.packageId}::lmsr_simple::ResolutionRequested`
+    );
+    console.log(`   Polling interval: ${this.pollingIntervalMs}ms`);
+    console.log(`   Oracle Cap ID: ${this.oracleCapId}`);
+    console.log(`   Package ID: ${this.packageId}`);
+
+    this.isRunning = true;
+    console.log("   ✅ Handler marked as running");
+    console.log("   🔄 Starting first poll cycle...");
+    this.runEventJob();
+
+    console.log("✅ [START] Resolution handler started successfully");
+  }
+
+  /**
+   * Stop listening for resolution events
+   */
+  async stop() {
+    console.log("\n🛑 [STOP] Stopping EarlyResolutionHandler...");
+
+    if (!this.isRunning) {
+      console.log("⚠️  [STOP] Handler was not running");
+      return;
+    }
+
+    console.log("   Marking handler as stopped...");
+    this.isRunning = false;
+
+    if (this.pollTimeout) {
+      console.log("   Clearing poll timeout...");
+      clearTimeout(this.pollTimeout);
+      this.pollTimeout = null;
+      console.log("   ✅ Poll timeout cleared");
+    } else {
+      console.log("   ℹ️  No active poll timeout to clear");
+    }
+
+    console.log("✅ [STOP] Resolution handler stopped successfully");
+  }
+}
