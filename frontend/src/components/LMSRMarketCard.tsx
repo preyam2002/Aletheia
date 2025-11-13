@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   useSignAndExecuteTransaction,
   useCurrentAccount,
@@ -29,6 +30,7 @@ interface LMSRMarketCardProps {
 }
 
 export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
+  const router = useRouter();
   const account = useCurrentAccount();
   const suiClient = useSuiClient();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
@@ -109,6 +111,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
 
         // Build transaction to call view function
         const tx = new Transaction();
+        tx.setSender(account.address);
         tx.moveCall({
           target: `${PACKAGE_ID}::lmsr_simple::${functionName}`,
           arguments: [tx.object(market.id), tx.pure.address(account.address)],
@@ -391,8 +394,28 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     account?.address
   );
 
+  const handleCardClick = (e: React.MouseEvent) => {
+    // Don't navigate if clicking on interactive elements
+    const target = e.target as HTMLElement;
+    if (
+      target.tagName === "BUTTON" ||
+      target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.closest("button") ||
+      target.closest("input") ||
+      target.closest("textarea") ||
+      target.closest('[role="button"]')
+    ) {
+      return;
+    }
+    router.push(`/graph/${market.id}`);
+  };
+
   return (
-    <Card className="glassmorphic hover:border-border/50 transition-colors">
+    <Card
+      className="glassmorphic hover:border-border/50 transition-colors cursor-pointer"
+      onClick={handleCardClick}
+    >
       <CardHeader>
         <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
           <div className="flex gap-2 flex-wrap">
@@ -522,7 +545,10 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                 </span>
                 <div className="flex gap-1">
                   <Button
-                    onClick={() => toggleFavorite(market.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleFavorite(market.id);
+                    }}
                     variant="ghost"
                     size="sm"
                     className={`h-auto p-1 text-xs ${
@@ -542,7 +568,10 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                     {isFavorited ? "Saved" : "Save"}
                   </Button>
                   <Button
-                    onClick={handleShare}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleShare();
+                    }}
                     variant="ghost"
                     size="sm"
                     className="h-auto p-1 text-xs hover:text-gray-300"
@@ -551,7 +580,10 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                     Share
                   </Button>
                   <Button
-                    onClick={() => window.open(`/graph/${market.id}`, "_blank")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      window.open(`/graph/${market.id}`, "_blank");
+                    }}
                     variant="ghost"
                     size="sm"
                     className="h-auto p-1 text-xs hover:text-gray-300"

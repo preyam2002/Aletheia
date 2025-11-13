@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   LineChart,
   Line,
@@ -13,18 +13,21 @@ import {
   ResponsiveContainer,
   Area,
   AreaChart,
-} from 'recharts';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { ArrowLeft, MessageSquare, TrendingUp, BarChart3 } from 'lucide-react';
-import { useProbabilityHistory } from '@/hooks/useProbabilityHistory';
-import { CommentSection } from '@/components/CommentSection';
+} from "recharts";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, MessageSquare, TrendingUp, BarChart3 } from "lucide-react";
+import { useProbabilityHistory } from "@/hooks/useProbabilityHistory";
+import { CommentSection } from "@/components/CommentSection";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
 interface Market {
   id: string;
+  marketId: string;
   statement: string;
+  creator: string;
+  createdAt: number;
   probabilityYes: number;
   qYes: number;
   qNo: number;
@@ -38,18 +41,21 @@ export default function GraphPage() {
   const marketId = params.marketId as string;
   const [market, setMarket] = useState<Market | null>(null);
   const [loading, setLoading] = useState(true);
-  const [chartType, setChartType] = useState<'line' | 'area'>('area');
-  const { data, loading: historyLoading } = useProbabilityHistory(marketId, 500);
+  const [chartType, setChartType] = useState<"line" | "area">("area");
+  const { data, loading: historyLoading } = useProbabilityHistory(
+    marketId,
+    500
+  );
 
   useEffect(() => {
     const fetchMarket = async () => {
       try {
         const response = await fetch(`${API_URL}/api/markets/${marketId}`);
-        if (!response.ok) throw new Error('Failed to fetch market');
+        if (!response.ok) throw new Error("Failed to fetch market");
         const data = await response.json();
         setMarket(data);
       } catch (error) {
-        console.error('Error fetching market:', error);
+        console.error("Error fetching market:", error);
       } finally {
         setLoading(false);
       }
@@ -61,21 +67,22 @@ export default function GraphPage() {
   }, [marketId]);
 
   const chartData = data.map((snapshot) => ({
-    time: new Date(snapshot.timestamp).toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
+    time: new Date(snapshot.timestamp).toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     }),
     timestamp: snapshot.timestamp,
     yes: snapshot.probabilityYes / 100,
     no: (10000 - snapshot.probabilityYes) / 100,
   }));
 
-  const currentYes = chartData.length > 0 ? chartData[chartData.length - 1].yes : 50;
-  const currentNo = chartData.length > 0 ? chartData[chartData.length - 1].no : 50;
-  const change24h =
-    chartData.length > 1 ? currentYes - chartData[0].yes : 0;
+  const currentYes =
+    chartData.length > 0 ? chartData[chartData.length - 1].yes : 50;
+  const currentNo =
+    chartData.length > 0 ? chartData[chartData.length - 1].no : 50;
+  const change24h = chartData.length > 1 ? currentYes - chartData[0].yes : 0;
 
   if (loading || !market) {
     return (
@@ -116,6 +123,15 @@ export default function GraphPage() {
             <CardTitle className="text-2xl font-bold text-gray-200">
               {market.statement}
             </CardTitle>
+            <div className="text-sm text-gray-400 mt-2">
+              Created by {market.creator?.slice(0, 6)}...
+              {market.creator?.slice(-4)} •{" "}
+              {new Date(market.createdAt).toLocaleDateString()}{" "}
+              {new Date(market.createdAt).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </div>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -130,10 +146,10 @@ export default function GraphPage() {
                 {change24h !== 0 && (
                   <div
                     className={`text-sm mt-1 ${
-                      change24h > 0 ? 'text-gray-300' : 'text-gray-500'
+                      change24h > 0 ? "text-gray-300" : "text-gray-500"
                     }`}
                   >
-                    {change24h > 0 ? '+' : ''}
+                    {change24h > 0 ? "+" : ""}
                     {change24h.toFixed(1)}% change
                   </div>
                 )}
@@ -168,18 +184,22 @@ export default function GraphPage() {
         {/* Chart Controls */}
         <div className="flex gap-2 mb-4">
           <Button
-            variant={chartType === 'area' ? 'default' : 'outline'}
+            variant={chartType === "area" ? "default" : "outline"}
             size="sm"
-            onClick={() => setChartType('area')}
-            className={chartType === 'area' ? 'bg-gray-700 hover:bg-gray-600' : ''}
+            onClick={() => setChartType("area")}
+            className={
+              chartType === "area" ? "bg-gray-700 hover:bg-gray-600" : ""
+            }
           >
             Area Chart
           </Button>
           <Button
-            variant={chartType === 'line' ? 'default' : 'outline'}
+            variant={chartType === "line" ? "default" : "outline"}
             size="sm"
-            onClick={() => setChartType('line')}
-            className={chartType === 'line' ? 'bg-gray-700 hover:bg-gray-600' : ''}
+            onClick={() => setChartType("line")}
+            className={
+              chartType === "line" ? "bg-gray-700 hover:bg-gray-600" : ""
+            }
           >
             Line Chart
           </Button>
@@ -204,38 +224,57 @@ export default function GraphPage() {
               </div>
             ) : (
               <ResponsiveContainer width="100%" height={500}>
-                {chartType === 'area' ? (
+                {chartType === "area" ? (
                   <AreaChart data={chartData}>
                     <defs>
                       <linearGradient id="colorYes" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#9ca3af" stopOpacity={0.8} />
-                        <stop offset="95%" stopColor="#9ca3af" stopOpacity={0.1} />
+                        <stop
+                          offset="5%"
+                          stopColor="#9ca3af"
+                          stopOpacity={0.8}
+                        />
+                        <stop
+                          offset="95%"
+                          stopColor="#9ca3af"
+                          stopOpacity={0.1}
+                        />
                       </linearGradient>
                       <linearGradient id="colorNo" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#6b7280" stopOpacity={0.8} />
-                        <stop offset="95%" stopColor="#6b7280" stopOpacity={0.1} />
+                        <stop
+                          offset="5%"
+                          stopColor="#6b7280"
+                          stopOpacity={0.8}
+                        />
+                        <stop
+                          offset="95%"
+                          stopColor="#6b7280"
+                          stopOpacity={0.1}
+                        />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                     <XAxis
                       dataKey="time"
                       stroke="#9ca3af"
-                      style={{ fontSize: '12px' }}
+                      style={{ fontSize: "12px" }}
                     />
                     <YAxis
                       domain={[0, 100]}
                       stroke="#9ca3af"
-                      style={{ fontSize: '12px' }}
+                      style={{ fontSize: "12px" }}
                       tickFormatter={(value) => `${value}%`}
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#111827',
-                        border: '1px solid #374151',
-                        borderRadius: '8px',
+                        backgroundColor: "#111827",
+                        border: "1px solid #374151",
+                        borderRadius: "8px",
                       }}
-                      labelStyle={{ color: '#f3f4f6' }}
-                      formatter={(value: number) => [`${value.toFixed(2)}%`, '']}
+                      labelStyle={{ color: "#f3f4f6" }}
+                      formatter={(value: number) => [
+                        `${value.toFixed(2)}%`,
+                        "",
+                      ]}
                     />
                     <Legend />
                     <Area
@@ -263,22 +302,25 @@ export default function GraphPage() {
                     <XAxis
                       dataKey="time"
                       stroke="#9ca3af"
-                      style={{ fontSize: '12px' }}
+                      style={{ fontSize: "12px" }}
                     />
                     <YAxis
                       domain={[0, 100]}
                       stroke="#9ca3af"
-                      style={{ fontSize: '12px' }}
+                      style={{ fontSize: "12px" }}
                       tickFormatter={(value) => `${value}%`}
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#111827',
-                        border: '1px solid #374151',
-                        borderRadius: '8px',
+                        backgroundColor: "#111827",
+                        border: "1px solid #374151",
+                        borderRadius: "8px",
                       }}
-                      labelStyle={{ color: '#f3f4f6' }}
-                      formatter={(value: number) => [`${value.toFixed(2)}%`, '']}
+                      labelStyle={{ color: "#f3f4f6" }}
+                      formatter={(value: number) => [
+                        `${value.toFixed(2)}%`,
+                        "",
+                      ]}
                     />
                     <Legend />
                     <Line

@@ -51,6 +51,7 @@ export function useUserPositions(markets: LMSRMarket[]): UseUserPositionsReturn 
         try {
           // Query YES shares
           const txYes = new Transaction();
+          txYes.setSender(account.address);
           txYes.moveCall({
             target: `${PACKAGE_ID}::lmsr_simple::get_user_yes_shares`,
             arguments: [
@@ -66,6 +67,7 @@ export function useUserPositions(markets: LMSRMarket[]): UseUserPositionsReturn 
 
           // Query NO shares
           const txNo = new Transaction();
+          txNo.setSender(account.address);
           txNo.moveCall({
             target: `${PACKAGE_ID}::lmsr_simple::get_user_no_shares`,
             arguments: [

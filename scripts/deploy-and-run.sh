@@ -271,6 +271,14 @@ else
             done
         fi
     fi
+
+    # Extract CommentRegistry ID (created as shared object by init function)
+    COMMENT_REGISTRY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)CommentRegistry")) | .objectId' | head -1)
+
+    # If not found, try looking in created objects
+    if [ -z "$COMMENT_REGISTRY_ID" ] || [ "$COMMENT_REGISTRY_ID" = "null" ]; then
+        COMMENT_REGISTRY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)CommentRegistry")) | .objectId' | head -1)
+    fi
 fi
 
 cd ..
@@ -280,6 +288,11 @@ if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
     print_info "Oracle Cap ID: $ORACLE_CAP_ID"
 else
     print_warning "Oracle Cap ID not found in deployment - you may need to set it manually"
+fi
+if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+    print_info "Comment Registry ID: $COMMENT_REGISTRY_ID"
+else
+    print_warning "Comment Registry ID not found in deployment - you may need to set it manually"
 fi
 echo ""
 
@@ -332,6 +345,10 @@ update_env_var frontend/.env.local "NEXT_PUBLIC_SUI_RPC_URL" "$SUI_RPC_URL"
 update_env_var frontend/.env.local "NEXT_PUBLIC_API_URL" "$FRONTEND_API_URL"
 update_env_var frontend/.env.local "NEXT_PUBLIC_WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
 update_env_var frontend/.env.local "NEXT_PUBLIC_WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
+if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+    update_env_var frontend/.env.local "NEXT_PUBLIC_COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
+    print_status "Updated frontend/.env.local with COMMENT_REGISTRY_ID"
+fi
 
 # Try to derive ORACLE_ADDRESS from ORACLE_PRIVATE_KEY if available
 ORACLE_PRIVATE_KEY=$(get_env_var oracle/.env "ORACLE_PRIVATE_KEY")

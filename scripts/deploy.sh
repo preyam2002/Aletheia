@@ -31,22 +31,42 @@ DEPLOY_OUTPUT=$(sui client publish --gas-budget 100000000 --json)
 # Extract Package ID
 PACKAGE_ID=$(echo $DEPLOY_OUTPUT | jq -r '.objectChanges[] | select(.type == "published") | .packageId')
 
+# Extract CommentRegistry ID (created as shared object by init function)
+COMMENT_REGISTRY_ID=$(echo $DEPLOY_OUTPUT | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)CommentRegistry")) | .objectId' | head -1)
+
+# If not found, try looking in created objects
+if [ -z "$COMMENT_REGISTRY_ID" ] || [ "$COMMENT_REGISTRY_ID" = "null" ]; then
+    COMMENT_REGISTRY_ID=$(echo $DEPLOY_OUTPUT | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)CommentRegistry")) | .objectId' | head -1)
+fi
+
 echo ""
 echo "✅ Deployment successful!"
 echo ""
 echo "📝 Package ID: $PACKAGE_ID"
+if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+    echo "📝 Comment Registry ID: $COMMENT_REGISTRY_ID"
+else
+    echo "⚠️  Comment Registry ID not found in deployment output"
+    echo "   Please check the deployment output manually for CommentRegistry object"
+fi
 echo ""
-echo "⚠️  IMPORTANT: Update your .env files with this Package ID:"
+echo "⚠️  IMPORTANT: Update your .env files with these values:"
 echo ""
 echo "  Root .env:"
 echo "    PACKAGE_ID=$PACKAGE_ID"
 echo ""
-echo "  frontend/.env:"
+echo "  frontend/.env.local:"
 echo "    NEXT_PUBLIC_PACKAGE_ID=$PACKAGE_ID"
+if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+    echo "    NEXT_PUBLIC_COMMENT_REGISTRY_ID=$COMMENT_REGISTRY_ID"
+fi
 echo ""
 echo "  oracle/.env:"
 echo "    PACKAGE_ID=$PACKAGE_ID"
 echo ""
 echo "🔍 View on Sui Explorer:"
-echo "  https://suiscan.xyz/testnet/object/$PACKAGE_ID"
+echo "  Package: https://suiscan.xyz/testnet/object/$PACKAGE_ID"
+if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+    echo "  Comment Registry: https://suiscan.xyz/testnet/object/$COMMENT_REGISTRY_ID"
+fi
 echo ""
