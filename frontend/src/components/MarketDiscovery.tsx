@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useEffect } from 'react';
 import { LMSRMarketCard } from './LMSRMarketCard';
 import { LMSRMarket } from '@/hooks/useLMSRMarkets';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp, Clock, Sparkles } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useWebSocket } from '@/hooks/useWebSocket';
+import { useToast } from '@/hooks/useToast';
 
 interface MarketDiscoveryProps {
   markets: LMSRMarket[];
@@ -13,6 +15,32 @@ interface MarketDiscoveryProps {
 }
 
 export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
+  const { onMarketCreated, onMarketResolved } = useWebSocket();
+  const { showToast } = useToast();
+
+  // Listen for new markets and resolutions
+  useEffect(() => {
+    const unsubscribeCreated = onMarketCreated((event) => {
+      showToast(`New market created!`, 'success');
+      // Refresh market list
+      setTimeout(() => onRefresh(), 1000);
+    });
+
+    const unsubscribeResolved = onMarketResolved((event) => {
+      showToast(
+        `Market resolved as ${event.data.outcome ? 'YES' : 'NO'}`,
+        'info'
+      );
+      // Refresh market list
+      setTimeout(() => onRefresh(), 1000);
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeResolved();
+    };
+  }, [onMarketCreated, onMarketResolved, onRefresh, showToast]);
+
   // Calculate trending markets (those with recent activity and high probability changes)
   const trendingMarkets = useMemo(() => {
     return markets

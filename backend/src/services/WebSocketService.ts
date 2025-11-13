@@ -1,0 +1,225 @@
+import { Server as SocketIOServer } from 'socket.io';
+import { Server as HttpServer } from 'http';
+
+// Event types for real-time updates
+export interface MarketEvent {
+  type: 'market_created' | 'market_resolved' | 'market_updated';
+  marketId: string;
+  timestamp: number;
+  data: any;
+}
+
+export interface TradeEvent {
+  type: 'trade_executed';
+  marketId: string;
+  trader: string;
+  side: 'yes' | 'no';
+  amount: number;
+  newProbability: number;
+  timestamp: number;
+}
+
+export interface ProbabilityUpdate {
+  type: 'probability_update';
+  marketId: string;
+  probabilityYes: number;
+  qYes: number;
+  qNo: number;
+  timestamp: number;
+}
+
+export interface ActivityEvent {
+  type: 'activity';
+  id: string;
+  message: string;
+  marketId?: string;
+  marketStatement?: string;
+  timestamp: number;
+  icon: 'trade' | 'market' | 'resolution';
+}
+
+export type WebSocketEvent = MarketEvent | TradeEvent | ProbabilityUpdate | ActivityEvent;
+
+export class WebSocketService {
+  private io: SocketIOServer;
+  private connectedClients: number = 0;
+
+  constructor(httpServer: HttpServer) {
+    this.io = new SocketIOServer(httpServer, {
+      cors: {
+        origin: process.env.FRONTEND_URL || 'http://localhost:4000',
+        methods: ['GET', 'POST'],
+      },
+      transports: ['websocket', 'polling'],
+    });
+
+    this.setupEventHandlers();
+  }
+
+  private setupEventHandlers() {
+    this.io.on('connection', (socket) => {
+      this.connectedClients++;
+      console.log(`🔌 [WebSocket] Client connected (${this.connectedClients} total)`);
+      console.log(`   Socket ID: ${socket.id}`);
+
+      // Send connection success
+      socket.emit('connected', {
+        message: 'Connected to Aletheia real-time updates',
+        timestamp: Date.now(),
+      });
+
+      // Handle market subscription
+      socket.on('subscribe_market', (marketId: string) => {
+        console.log(`📡 [WebSocket] Client ${socket.id} subscribed to market: ${marketId}`);
+        socket.join(`market:${marketId}`);
+      });
+
+      // Handle market unsubscription
+      socket.on('unsubscribe_market', (marketId: string) => {
+        console.log(`📡 [WebSocket] Client ${socket.id} unsubscribed from market: ${marketId}`);
+        socket.leave(`market:${marketId}`);
+      });
+
+      // Handle disconnection
+      socket.on('disconnect', () => {
+        this.connectedClients--;
+        console.log(`🔌 [WebSocket] Client disconnected (${this.connectedClients} remaining)`);
+      });
+    });
+  }
+
+  // Broadcast new market creation
+  public broadcastMarketCreated(marketId: string, statement: string, creator: string) {
+    const event: MarketEvent = {
+      type: 'market_created',
+      marketId,
+      timestamp: Date.now(),
+      data: { statement, creator },
+    };
+
+    const activityEvent: ActivityEvent = {
+      type: 'activity',
+      id: `market_${marketId}_${Date.now()}`,
+      message: `New market created: ${statement.substring(0, 80)}${statement.length > 80 ? '...' : ''}`,
+      marketId,
+      marketStatement: statement,
+      timestamp: Date.now(),
+      icon: 'market',
+    };
+
+    this.io.emit('market_created', event);
+    this.io.emit('activity_feed', activityEvent);
+    console.log(`📢 [WebSocket] Broadcasted market_created: ${marketId}`);
+  }
+
+  // Broadcast market resolution
+  public broadcastMarketResolved(marketId: string, outcome: boolean, statement: string) {
+    const event: MarketEvent = {
+      type: 'market_resolved',
+      marketId,
+      timestamp: Date.now(),
+      data: { outcome },
+    };
+
+    const activityEvent: ActivityEvent = {
+      type: 'activity',
+      id: `resolved_${marketId}_${Date.now()}`,
+      message: `Market resolved as ${outcome ? 'YES' : 'NO'}: ${statement.substring(0, 60)}${statement.length > 60 ? '...' : ''}`,
+      marketId,
+      marketStatement: statement,
+      timestamp: Date.now(),
+      icon: 'resolution',
+    };
+
+    this.io.emit('market_resolved', event);
+    this.io.to(`market:${marketId}`).emit('market_resolved', event);
+    this.io.emit('activity_feed', activityEvent);
+    console.log(`📢 [WebSocket] Broadcasted market_resolved: ${marketId} -> ${outcome ? 'YES' : 'NO'}`);
+  }
+
+  // Broadcast trade execution
+  public broadcastTrade(
+    marketId: string,
+    trader: string,
+    side: 'yes' | 'no',
+    amount: number,
+    newProbability: number,
+    statement: string
+  ) {
+    const event: TradeEvent = {
+      type: 'trade_executed',
+      marketId,
+      trader,
+      side,
+      amount,
+      newProbability,
+      timestamp: Date.now(),
+    };
+
+    const activityEvent: ActivityEvent = {
+      type: 'activity',
+      id: `trade_${marketId}_${Date.now()}`,
+      message: `${side.toUpperCase()} trade: ${(amount / 1_000_000_000).toFixed(2)} SUI on "${statement.substring(0, 50)}${statement.length > 50 ? '...' : ''}"`,
+      marketId,
+      marketStatement: statement,
+      timestamp: Date.now(),
+      icon: 'trade',
+    };
+
+    this.io.emit('trade_executed', event);
+    this.io.to(`market:${marketId}`).emit('trade_executed', event);
+    this.io.emit('activity_feed', activityEvent);
+    console.log(`📢 [WebSocket] Broadcasted trade: ${marketId} - ${side.toUpperCase()} ${(amount / 1_000_000_000).toFixed(2)} SUI`);
+  }
+
+  // Broadcast probability update (for specific market subscribers)
+  public broadcastProbabilityUpdate(
+    marketId: string,
+    probabilityYes: number,
+    qYes: number,
+    qNo: number
+  ) {
+    const event: ProbabilityUpdate = {
+      type: 'probability_update',
+      marketId,
+      probabilityYes,
+      qYes,
+      qNo,
+      timestamp: Date.now(),
+    };
+
+    // Only send to subscribers of this specific market
+    this.io.to(`market:${marketId}`).emit('probability_update', event);
+    // Also broadcast to all clients for market list updates
+    this.io.emit('market_update', event);
+  }
+
+  // Get connection stats
+  public getStats() {
+    return {
+      connectedClients: this.connectedClients,
+      timestamp: Date.now(),
+    };
+  }
+
+  // Graceful shutdown
+  public close() {
+    console.log('🛑 [WebSocket] Closing WebSocket server...');
+    this.io.close();
+  }
+}
+
+// Singleton instance
+let wsService: WebSocketService | null = null;
+
+export function initializeWebSocketService(httpServer: HttpServer): WebSocketService {
+  if (!wsService) {
+    wsService = new WebSocketService(httpServer);
+    console.log('✅ [WebSocket] WebSocket service initialized');
+  }
+  return wsService;
+}
+
+export function getWebSocketService(): WebSocketService | null {
+  return wsService;
+}

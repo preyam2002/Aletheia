@@ -2,15 +2,18 @@ import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
 import dotenv from "dotenv";
+import { createServer } from "http";
 import { SuiClient } from "@mysten/sui/client";
 import marketsRouter from "./routes/markets";
 import usersRouter from "./routes/users";
 import commentsRouter from "./routes/comments";
 import { EventIndexer } from "./services/EventIndexer";
+import { initializeWebSocketService } from "./services/WebSocketService";
 
 dotenv.config();
 
 const app = express();
+const httpServer = createServer(app);
 const PORT = process.env.PORT || 4001;
 const MONGODB_URI =
   process.env.MONGODB_URI || "mongodb://localhost:27017/aletheia";
@@ -51,13 +54,18 @@ mongoose
     console.log("✅ [BACKEND] MongoDB connected");
     console.log(`   Connection time: ${Date.now() - connectTime}ms`);
 
-    // Start Express server
-    console.log("🚀 [BACKEND] Starting Express server...");
-    app.listen(PORT, () => {
+    // Start HTTP server with WebSocket support
+    console.log("🚀 [BACKEND] Starting HTTP server...");
+    httpServer.listen(PORT, () => {
       console.log(`✅ [BACKEND] Backend API server running on port ${PORT}`);
       console.log(`   Health check: http://localhost:${PORT}/health`);
       console.log(`   Markets API: http://localhost:${PORT}/api/markets`);
+      console.log(`   WebSocket: ws://localhost:${PORT}`);
     });
+
+    // Initialize WebSocket service
+    console.log("🔌 [BACKEND] Initializing WebSocket service...");
+    initializeWebSocketService(httpServer);
 
     // Start event indexer
     if (PACKAGE_ID) {

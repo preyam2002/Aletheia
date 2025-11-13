@@ -3,6 +3,7 @@ import Market from "../models/Market";
 import Trade from "../models/Trade";
 import ProbabilitySnapshot from "../models/ProbabilitySnapshot";
 import Comment from "../models/Comment";
+import { getWebSocketService } from "./WebSocketService";
 
 interface MarketCreatedEvent {
   market_id: string;
@@ -150,6 +151,16 @@ export async function handleMarketCreatedEvents(
       const snapshotTime = Date.now() - snapshotStart;
       console.log(`   ✅ Snapshot created in ${snapshotTime}ms`);
 
+      // Broadcast market creation via WebSocket
+      const wsService = getWebSocketService();
+      if (wsService) {
+        wsService.broadcastMarketCreated(
+          parsedEvent.market_id,
+          parsedEvent.statement,
+          event.sender || ""
+        );
+      }
+
       const totalTime = Date.now() - handlerStart;
       console.log(
         `✅ [EVENT HANDLER] Market created: ${parsedEvent.market_id}`
@@ -215,14 +226,41 @@ export async function handleSharesPurchasedEvents(
             .content as unknown as SuiObjectContent;
           const fields = content.fields;
 
+          const qYes = parseInt(fields.q_yes || "0");
+          const qNo = parseInt(fields.q_no || "0");
+
           // Create probability snapshot
           await new ProbabilitySnapshot({
             marketId: parsedEvent.market_id,
             timestamp: parseInt(event.timestampMs || "0"),
             probabilityYes: parsedEvent.new_probability,
-            qYes: parseInt(fields.q_yes || "0"),
-            qNo: parseInt(fields.q_no || "0"),
+            qYes,
+            qNo,
           }).save();
+
+          // Broadcast trade and probability update via WebSocket
+          const wsService = getWebSocketService();
+          if (wsService) {
+            // Get market statement for activity feed
+            const market = await Market.findOne({ marketId: parsedEvent.market_id });
+            const statement = market?.statement || "Unknown market";
+
+            wsService.broadcastTrade(
+              parsedEvent.market_id,
+              parsedEvent.buyer,
+              parsedEvent.side ? "yes" : "no",
+              parsedEvent.cost,
+              parsedEvent.new_probability,
+              statement
+            );
+
+            wsService.broadcastProbabilityUpdate(
+              parsedEvent.market_id,
+              parsedEvent.new_probability,
+              qYes,
+              qNo
+            );
+          }
         }
       } catch (error) {
         console.error(
@@ -250,14 +288,27 @@ export async function handleMarketResolvedEvents(
     try {
       const parsedEvent = event.parsedJson as MarketResolvedEvent;
 
-      await Market.updateOne(
+      const market = await Market.findOneAndUpdate(
         { marketId: parsedEvent.market_id },
         {
           isResolved: true,
           outcome: parsedEvent.outcome,
           finalProbability: parsedEvent.final_yes_probability,
-        }
+        },
+        { new: true }
       );
+
+      // Broadcast market resolution via WebSocket
+      if (market) {
+        const wsService = getWebSocketService();
+        if (wsService) {
+          wsService.broadcastMarketResolved(
+            parsedEvent.market_id,
+            parsedEvent.outcome,
+            market.statement
+          );
+        }
+      }
 
       console.log(
         "✅ Market resolved:",
