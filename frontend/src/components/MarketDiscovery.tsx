@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useEffect } from 'react';
+import { useMemo, useEffect, useState } from 'react';
 import { LMSRMarketCard } from './LMSRMarketCard';
 import { LMSRMarket } from '@/hooks/useLMSRMarkets';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,6 +8,8 @@ import { TrendingUp, Clock, Sparkles } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useToast } from '@/hooks/useToast';
+import { MARKET_CATEGORIES } from '@/lib/categories';
+import { Badge } from '@/components/ui/badge';
 
 interface MarketDiscoveryProps {
   markets: LMSRMarket[];
@@ -17,6 +19,13 @@ interface MarketDiscoveryProps {
 export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
   const { onMarketCreated, onMarketResolved } = useWebSocket();
   const { showToast } = useToast();
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+
+  // Filter markets by selected category
+  const filteredMarkets = useMemo(() => {
+    if (selectedCategory === 'all') return markets;
+    return markets.filter((m) => m.category === selectedCategory);
+  }, [markets, selectedCategory]);
 
   // Listen for new markets and resolutions
   useEffect(() => {
@@ -43,16 +52,16 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
 
   // Calculate trending markets (those with recent activity and high probability changes)
   const trendingMarkets = useMemo(() => {
-    return markets
+    return filteredMarkets
       .filter((m) => !m.isResolved && Date.now() < m.closeTime)
       .slice(0, 6); // For now, just show first 6 active markets
-  }, [markets]);
+  }, [filteredMarkets]);
 
   // Markets ending soon (within 24 hours)
   const endingSoonMarkets = useMemo(() => {
     const now = Date.now();
     const oneDayMs = 24 * 60 * 60 * 1000;
-    return markets
+    return filteredMarkets
       .filter(
         (m) =>
           !m.isResolved &&
@@ -61,21 +70,21 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
       )
       .sort((a, b) => a.closeTime - b.closeTime)
       .slice(0, 6);
-  }, [markets]);
+  }, [filteredMarkets]);
 
   // New markets (created in last 7 days)
   const newMarkets = useMemo(() => {
     const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    return markets
+    return filteredMarkets
       .filter((m) => m.createdAt && m.createdAt > sevenDaysAgo)
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
       .slice(0, 6);
-  }, [markets]);
+  }, [filteredMarkets]);
 
   // Active markets
   const activeMarkets = useMemo(() => {
-    return markets.filter((m) => !m.isResolved && Date.now() < m.closeTime);
-  }, [markets]);
+    return filteredMarkets.filter((m) => !m.isResolved && Date.now() < m.closeTime);
+  }, [filteredMarkets]);
 
   return (
     <div className="space-y-8">
@@ -114,6 +123,37 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
           </CardContent>
         </Card>
       </div>
+
+      {/* Category Filters */}
+      <Card className="glassmorphic">
+        <CardContent className="pt-6">
+          <div className="flex flex-wrap gap-2">
+            <Badge
+              variant={selectedCategory === 'all' ? 'default' : 'outline'}
+              className="cursor-pointer"
+              onClick={() => setSelectedCategory('all')}
+            >
+              All Categories
+            </Badge>
+            {MARKET_CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              return (
+                <Badge
+                  key={cat.id}
+                  variant={selectedCategory === cat.id ? 'default' : 'outline'}
+                  className={`cursor-pointer ${
+                    selectedCategory === cat.id ? cat.bgColor + ' ' + cat.color : ''
+                  }`}
+                  onClick={() => setSelectedCategory(cat.id)}
+                >
+                  <Icon className="h-3 w-3 mr-1" />
+                  {cat.label}
+                </Badge>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Market Categories */}
       <Tabs defaultValue="trending" className="w-full">

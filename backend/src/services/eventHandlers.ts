@@ -4,6 +4,7 @@ import Trade from "../models/Trade";
 import ProbabilitySnapshot from "../models/ProbabilitySnapshot";
 import Comment from "../models/Comment";
 import { getWebSocketService } from "./WebSocketService";
+import { getMarketCategory } from "../lib/walrus";
 
 interface MarketCreatedEvent {
   market_id: string;
@@ -120,6 +121,31 @@ export async function handleMarketCreatedEvents(
             `   Resolve Time: ${new Date(market.resolveTime).toISOString()}`
           );
           console.log(`   Walrus CID: ${market.walrusCid}`);
+
+          // Fetch category from Walrus evidence
+          if (fields.walrus_cid) {
+            console.log("   📥 Fetching category from Walrus evidence...");
+            try {
+              const categoryStart = Date.now();
+              const category = await getMarketCategory(fields.walrus_cid);
+              const categoryTime = Date.now() - categoryStart;
+              if (category) {
+                market.category = category;
+                console.log(
+                  `   ✅ Category fetched in ${categoryTime}ms: ${category}`
+                );
+              } else {
+                console.log(
+                  `   ⚠️  Category not found in evidence (${categoryTime}ms), using default: other`
+                );
+              }
+            } catch (error) {
+              console.error("   ⚠️  Error fetching category from Walrus:");
+              if (error instanceof Error) {
+                console.error(`      Error message: ${error.message}`);
+              }
+            }
+          }
         }
       } catch (error) {
         console.error(

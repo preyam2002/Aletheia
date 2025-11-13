@@ -16,6 +16,7 @@ export interface LMSRMarket {
   isResolved: boolean;
   outcome?: boolean;
   probabilityYes: number; // in basis points (0-10000)
+  category?: string;
 }
 
 interface BackendMarket {
@@ -29,6 +30,7 @@ interface BackendMarket {
   liquidityParam: number;
   isResolved: boolean;
   outcome?: boolean;
+  category?: string;
 }
 
 interface ProbabilityData {
@@ -97,6 +99,7 @@ export function useLMSRMarkets() {
               isResolved: market.isResolved,
               outcome: market.outcome,
               probabilityYes: probabilityData.probabilityYes,
+              category: market.category,
             };
           } catch (err) {
             console.warn(
@@ -118,6 +121,7 @@ export function useLMSRMarkets() {
               isResolved: market.isResolved,
               outcome: market.outcome,
               probabilityYes: 5000, // 50% default
+              category: market.category,
             };
           }
         })

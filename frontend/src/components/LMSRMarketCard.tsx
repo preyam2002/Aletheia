@@ -19,6 +19,7 @@ import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
 import { EarlyResolutionForm } from './EarlyResolutionForm';
 import { ExternalLink, Share2 } from 'lucide-react';
+import { MARKET_CATEGORIES } from '@/lib/categories';
 
 interface LMSRMarketCardProps {
   market: LMSRMarket;
@@ -309,12 +310,27 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       ? 'text-orange-500'
       : 'text-red-500';
 
+  // Get category info
+  const categoryInfo = market.category
+    ? MARKET_CATEGORIES.find((cat) => cat.id === market.category)
+    : undefined;
+  const CategoryIcon = categoryInfo?.icon;
+
   return (
     <Card className="glassmorphic hover:border-border/50 transition-colors">
       <CardHeader>
         <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             <Badge variant="secondary">LMSR Market</Badge>
+            {categoryInfo && CategoryIcon && (
+              <Badge
+                variant="outline"
+                className={`text-xs ${categoryInfo.bgColor} ${categoryInfo.color}`}
+              >
+                <CategoryIcon className="h-3 w-3 mr-1" />
+                {categoryInfo.label}
+              </Badge>
+            )}
             <Badge variant="outline" className={`text-xs ${liquidityColor}`}>
               Liquidity: {liquidityLevel}
             </Badge>

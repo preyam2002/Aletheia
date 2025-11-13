@@ -19,6 +19,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MARKET_CATEGORIES } from "@/lib/categories";
 
 export function LMSRCreateMarketForm() {
   const account = useCurrentAccount();
@@ -32,6 +34,7 @@ export function LMSRCreateMarketForm() {
     evidence: "",
     liquidityParam: "1000", // Default b=1000
     initialFunding: "1", // Default 1 SUI for b=1000
+    category: "other", // Default category
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -103,6 +106,7 @@ export function LMSRCreateMarketForm() {
         creator: account.address,
         timestamp: Date.now(),
         marketType: "LMSR",
+        category: formData.category,
       });
 
       // Upload evidence to Walrus
@@ -155,6 +159,7 @@ export function LMSRCreateMarketForm() {
               evidence: "",
               liquidityParam: "1000",
               initialFunding: "1",
+              category: "other",
             });
             setTimeout(() => {
               setIsSubmitting(false);
@@ -209,6 +214,34 @@ export function LMSRCreateMarketForm() {
               required
               disabled={isSubmitting}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="category">Category</Label>
+            <Select
+              value={formData.category}
+              onValueChange={(value) =>
+                setFormData({ ...formData, category: value })
+              }
+              disabled={isSubmitting}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select a category" />
+              </SelectTrigger>
+              <SelectContent>
+                {MARKET_CATEGORIES.map((cat) => {
+                  const Icon = cat.icon;
+                  return (
+                    <SelectItem key={cat.id} value={cat.id}>
+                      <div className="flex items-center gap-2">
+                        <Icon className={`h-4 w-4 ${cat.color}`} />
+                        <span>{cat.label}</span>
+                      </div>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="grid grid-cols-2 gap-4">

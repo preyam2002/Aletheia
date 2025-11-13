@@ -17,6 +17,7 @@ export interface IMarket extends Document {
   earlyResolutionRequestedAt?: number;
   earlyResolutionRequester?: string;
   earlyResolutionSealUrl?: string;
+  category?: string; // politics, crypto, sports, entertainment, science, world, other
 }
 
 const MarketSchema: Schema = new Schema({
@@ -36,6 +37,12 @@ const MarketSchema: Schema = new Schema({
   earlyResolutionRequestedAt: { type: Number },
   earlyResolutionRequester: { type: String },
   earlyResolutionSealUrl: { type: String },
+  category: {
+    type: String,
+    enum: ['politics', 'crypto', 'sports', 'entertainment', 'science', 'world', 'other'],
+    default: 'other',
+    index: true, // Index for efficient category filtering
+  },
 });
 
 export default mongoose.model<IMarket>('Market', MarketSchema);

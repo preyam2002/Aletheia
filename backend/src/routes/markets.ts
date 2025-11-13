@@ -5,10 +5,18 @@ import ProbabilitySnapshot from '../models/ProbabilitySnapshot';
 
 const router = express.Router();
 
-// Get all markets
+// Get all markets (with optional category filter)
 router.get('/', async (req, res) => {
   try {
-    const markets = await Market.find().sort({ createdAt: -1 });
+    const { category } = req.query;
+
+    // Build query
+    const query: any = {};
+    if (category && category !== 'all') {
+      query.category = category;
+    }
+
+    const markets = await Market.find(query).sort({ createdAt: -1 });
     res.json(markets);
   } catch {
     res.status(500).json({ error: 'Failed to fetch markets' });
