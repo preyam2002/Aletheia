@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { useCurrentAccount } from '@mysten/dapp-kit';
 import { WalletButton } from '@/components/WalletButton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Spinner } from '@/components/ui/spinner';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
 import {
   LineChart,
   Line,
@@ -15,7 +16,9 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Wallet } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { withRetry, formatErrorMessage } from '@/lib/utils';
 
 interface EarningsData {
   address: string;
@@ -53,8 +56,13 @@ export default function EarningsPage() {
       setLoading(true);
       setError(null);
       try {
-        const response = await fetch(
-          `${API_URL}/api/users/${account.address}/earnings`
+        const response = await withRetry(
+          () => fetch(`${API_URL}/api/users/${account.address}/earnings`),
+          {
+            maxAttempts: 3,
+            delayMs: 1000,
+            exponentialBackoff: true,
+          }
         );
         if (!response.ok) {
           throw new Error('Failed to fetch earnings');
@@ -63,7 +71,7 @@ export default function EarningsPage() {
         setEarningsData(data);
       } catch (err) {
         console.error('Error fetching earnings:', err);
-        setError(err instanceof Error ? err.message : 'Failed to load earnings');
+        setError(formatErrorMessage(err));
       } finally {
         setLoading(false);
       }
@@ -92,9 +100,11 @@ export default function EarningsPage() {
           </div>
           <Card className="glassmorphic">
             <CardContent className="text-center py-12">
-              <p className="text-muted-foreground">
+              <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <p className="text-muted-foreground mb-4">
                 Please connect your wallet to view your earnings
               </p>
+              <WalletButton />
             </CardContent>
           </Card>
         </div>
@@ -117,91 +127,77 @@ export default function EarningsPage() {
           <WalletButton />
         </div>
 
-        {loading && (
-          <Card className="glassmorphic">
-            <CardContent className="flex items-center justify-center py-12">
-              <Spinner size="lg" />
-            </CardContent>
-          </Card>
-        )}
-
-        {error && (
-          <Card className="glassmorphic border-destructive/50">
-            <CardContent className="text-center py-8 text-destructive">
-              <p>Failed to load earnings</p>
-              <p className="text-sm mt-2">{error}</p>
-            </CardContent>
-          </Card>
-        )}
-
-        {earningsData && !loading && (
+        {loading ? (
+          <LoadingState message="Loading your earnings data..." size="lg" />
+        ) : error ? (
+          <ErrorState
+            title="Failed to Load Earnings"
+            message={error}
+            onRetry={() => window.location.reload()}
+            type={error.includes('network') ? 'network' : 'error'}
+          />
+        ) : earningsData ? (
           <>
             {/* Summary Cards */}
             <div className="grid gap-6 md:grid-cols-3 mb-8">
-              <Card className="glassmorphic">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <DollarSign className="h-5 w-5" />
-                    Total Invested
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-3xl font-bold">
-                    {earningsData.totalCost.toFixed(4)} SUI
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    Across {earningsData.totalTrades} trades
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="glassmorphic">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="h-5 w-5 text-green-500" />
-                    Total Earnings
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-3xl font-bold text-green-500">
-                    {earningsData.totalEarnings.toFixed(4)} SUI
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    From resolved markets
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="glassmorphic">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    {earningsData.netProfit >= 0 ? (
-                      <TrendingUp className="h-5 w-5 text-green-500" />
-                    ) : (
-                      <TrendingDown className="h-5 w-5 text-red-500" />
-                    )}
-                    Net Profit/Loss
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p
-                    className={`text-3xl font-bold ${
-                      earningsData.netProfit >= 0
-                        ? 'text-green-500'
-                        : 'text-red-500'
-                    }`}
+              {[
+                {
+                  title: 'Total Invested',
+                  value: `${earningsData.totalCost.toFixed(4)} SUI`,
+                  subtitle: `Across ${earningsData.totalTrades} trades`,
+                  icon: DollarSign,
+                  iconClass: 'h-5 w-5',
+                },
+                {
+                  title: 'Total Earnings',
+                  value: `${earningsData.totalEarnings.toFixed(4)} SUI`,
+                  subtitle: 'From resolved markets',
+                  icon: TrendingUp,
+                  iconClass: 'h-5 w-5 text-green-500',
+                  valueClass: 'text-green-500',
+                },
+                {
+                  title: 'Net Profit/Loss',
+                  value: `${earningsData.netProfit >= 0 ? '+' : ''}${earningsData.netProfit.toFixed(4)} SUI`,
+                  subtitle: earningsData.netProfit >= 0 ? 'Total profit' : 'Total loss',
+                  icon: earningsData.netProfit >= 0 ? TrendingUp : TrendingDown,
+                  iconClass: `h-5 w-5 ${earningsData.netProfit >= 0 ? 'text-green-500' : 'text-red-500'}`,
+                  valueClass: earningsData.netProfit >= 0 ? 'text-green-500' : 'text-red-500',
+                },
+              ].map((stat, index) => {
+                const Icon = stat.icon;
+                return (
+                  <motion.div
+                    key={stat.title}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.4,
+                      delay: index * 0.1,
+                      ease: [0.22, 1, 0.36, 1] as any,
+                    }}
                   >
-                    {earningsData.netProfit >= 0 ? '+' : ''}
-                    {earningsData.netProfit.toFixed(4)} SUI
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    {earningsData.netProfit >= 0
-                      ? 'Profit'
-                      : 'Loss'}
-                  </p>
-                </CardContent>
-              </Card>
+                    <Card className="glassmorphic hover:shadow-lg transition-shadow duration-300">
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <Icon className={stat.iconClass} />
+                          {stat.title}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className={`text-3xl font-bold ${stat.valueClass || ''}`}>
+                          {stat.value}
+                        </p>
+                        <p className="text-sm text-muted-foreground mt-2">
+                          {stat.subtitle}
+                        </p>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                );
+              })}
             </div>
+
 
             {/* Earnings Graph */}
             {earningsData.earningsHistory.length > 0 && (
@@ -351,7 +347,7 @@ export default function EarningsPage() {
               </Card>
             )}
           </>
-        )}
+        ) : null}
       </div>
     </div>
   );
