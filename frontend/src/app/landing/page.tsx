@@ -18,6 +18,7 @@ import {
   Sparkles,
   CheckCircle2,
   XCircle,
+  Wallet,
 } from "lucide-react";
 import { useRef } from "react";
 
@@ -712,6 +713,346 @@ export default function LandingPage() {
                 </motion.div>
               ))}
             </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* How Trading Works Section */}
+      <section className="py-24 px-6 lg:px-8 relative bg-gradient-to-b from-transparent via-primary/5 to-transparent">
+        <div className="max-w-6xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8 }}
+          >
+            <div className="text-center mb-20">
+              <motion.h2
+                className="text-5xl md:text-6xl font-bold mb-6 gradient-text"
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.8 }}
+              >
+                How YES/NO Trading Works
+              </motion.h2>
+              <motion.p
+                className="text-xl text-muted-foreground max-w-3xl mx-auto"
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.8, delay: 0.2 }}
+              >
+                Trade on the future by buying YES or NO shares. Prices reflect market probability.
+              </motion.p>
+            </div>
+
+            {/* Trading Example */}
+            <motion.div
+              className="glassmorphic-glow p-10 rounded-3xl mb-12"
+              initial={{ opacity: 0, y: 40 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-100px" }}
+              transition={{ duration: 0.8 }}
+            >
+              <div className="grid md:grid-cols-2 gap-8 mb-8">
+                <motion.div
+                  className="glassmorphic p-8 rounded-2xl border-2 border-success/30"
+                  whileHover={{ scale: 1.03, borderColor: "rgba(34, 197, 94, 0.5)" }}
+                  transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                >
+                  <div className="flex items-center justify-between mb-6">
+                    <h3 className="text-3xl font-bold text-success">YES</h3>
+                    <div className="text-right">
+                      <div className="text-4xl font-bold text-success">68%</div>
+                      <div className="text-sm text-muted-foreground">Current Price</div>
+                    </div>
+                  </div>
+                  <p className="text-foreground/80 mb-4">
+                    Buy YES shares if you believe the statement will come true.
+                  </p>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Cost per share:</span>
+                      <span className="text-foreground font-semibold">0.68 SUI</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">If correct:</span>
+                      <span className="text-success font-semibold">1.00 SUI</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Potential profit:</span>
+                      <span className="text-success font-semibold">+47% (0.32 SUI)</span>
+                    </div>
+                  </div>
+                </motion.div>
+
+                <motion.div
+                  className="glassmorphic p-8 rounded-2xl border-2 border-destructive/30"
+                  whileHover={{ scale: 1.03, borderColor: "rgba(239, 68, 68, 0.5)" }}
+                  transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                >
+                  <div className="flex items-center justify-between mb-6">
+                    <h3 className="text-3xl font-bold text-destructive">NO</h3>
+                    <div className="text-right">
+                      <div className="text-4xl font-bold text-destructive">32%</div>
+                      <div className="text-sm text-muted-foreground">Current Price</div>
+                    </div>
+                  </div>
+                  <p className="text-foreground/80 mb-4">
+                    Buy NO shares if you believe the statement will NOT come true.
+                  </p>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Cost per share:</span>
+                      <span className="text-foreground font-semibold">0.32 SUI</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">If correct:</span>
+                      <span className="text-success font-semibold">1.00 SUI</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Potential profit:</span>
+                      <span className="text-success font-semibold">+213% (0.68 SUI)</span>
+                    </div>
+                  </div>
+                </motion.div>
+              </div>
+
+              <motion.div
+                className="text-center p-6 glassmorphic rounded-xl"
+                initial={{ opacity: 0 }}
+                whileInView={{ opacity: 1 }}
+                viewport={{ once: true }}
+                transition={{ delay: 0.3 }}
+              >
+                <p className="text-lg text-foreground/90 mb-2">
+                  <span className="font-semibold text-primary">Key Insight:</span> Prices always add up to 100%
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  The market automatically adjusts prices based on supply and demand. Early traders get better prices!
+                </p>
+              </motion.div>
+            </motion.div>
+
+            {/* Market Mechanics */}
+            <div className="grid md:grid-cols-2 gap-8">
+              {[
+                {
+                  title: "Dynamic Pricing (LMSR)",
+                  description: "Prices automatically adjust based on trades. More YES buyers = higher YES price. The Logarithmic Market Scoring Rule ensures fair pricing for all.",
+                  icon: TrendingUp,
+                },
+                {
+                  title: "Instant Settlement",
+                  description: "When markets resolve, winning shares automatically redeem for 1 SUI each. Losing shares become worthless. All on-chain, no intermediaries.",
+                  icon: Zap,
+                },
+              ].map((item, i) => (
+                <motion.div
+                  key={i}
+                  className="glassmorphic p-8 rounded-2xl"
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-100px" }}
+                  transition={{ duration: 0.6, delay: i * 0.2 }}
+                  whileHover={{ scale: 1.03, y: -5 }}
+                >
+                  <item.icon className="h-12 w-12 text-primary mb-4" />
+                  <h3 className="text-2xl font-bold text-foreground mb-3">{item.title}</h3>
+                  <p className="text-muted-foreground">{item.description}</p>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Market Examples Section */}
+      <section className="py-24 px-6 lg:px-8 relative">
+        <div className="max-w-6xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8 }}
+          >
+            <div className="text-center mb-20">
+              <motion.h2
+                className="text-5xl md:text-6xl font-bold mb-6 gradient-text"
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.8 }}
+              >
+                What Can You Predict?
+              </motion.h2>
+              <motion.p
+                className="text-xl text-muted-foreground max-w-3xl mx-auto"
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.8, delay: 0.2 }}
+              >
+                Create markets on any future event that can be objectively verified
+              </motion.p>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-6">
+              {[
+                {
+                  category: "Technology",
+                  examples: [
+                    "Will GPT-5 be released in 2025?",
+                    "Will Bitcoin reach $100k in Q1 2025?",
+                    "Will Apple announce AR glasses?",
+                  ],
+                  icon: Zap,
+                  color: "primary",
+                },
+                {
+                  category: "Sports",
+                  examples: [
+                    "Will Team X win the championship?",
+                    "Will Player Y score 30+ goals?",
+                    "Will the Olympics break attendance records?",
+                  ],
+                  icon: TrendingUp,
+                  color: "accent",
+                },
+                {
+                  category: "Science",
+                  examples: [
+                    "Will a major breakthrough in fusion be announced?",
+                    "Will climate targets be met?",
+                    "Will a new COVID variant emerge?",
+                  ],
+                  icon: Brain,
+                  color: "success",
+                },
+              ].map((category, i) => (
+                <motion.div
+                  key={i}
+                  className="glassmorphic p-8 rounded-2xl"
+                  initial={{ opacity: 0, y: 40 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-100px" }}
+                  transition={{ duration: 0.6, delay: i * 0.15 }}
+                  whileHover={{ scale: 1.05, y: -8 }}
+                >
+                  <div className="flex items-center gap-3 mb-6">
+                    <category.icon className={`h-8 w-8 text-${category.color}`} />
+                    <h3 className="text-2xl font-bold text-foreground">{category.category}</h3>
+                  </div>
+                  <ul className="space-y-3">
+                    {category.examples.map((example, j) => (
+                      <motion.li
+                        key={j}
+                        className="flex items-start gap-2 text-muted-foreground"
+                        initial={{ opacity: 0, x: -20 }}
+                        whileInView={{ opacity: 1, x: 0 }}
+                        viewport={{ once: true }}
+                        transition={{ delay: i * 0.15 + j * 0.1 }}
+                      >
+                        <span className="text-primary mt-1">•</span>
+                        <span>{example}</span>
+                      </motion.li>
+                    ))}
+                  </ul>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* How to Participate Section */}
+      <section className="py-24 px-6 lg:px-8 relative bg-gradient-to-b from-transparent via-accent/5 to-transparent">
+        <div className="max-w-6xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8 }}
+          >
+            <div className="text-center mb-20">
+              <motion.h2
+                className="text-5xl md:text-6xl font-bold mb-6 gradient-text"
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.8 }}
+              >
+                Get Started in 3 Steps
+              </motion.h2>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-8">
+              {[
+                {
+                  step: "1",
+                  title: "Connect Wallet",
+                  description: "Connect your Sui wallet (like Sui Wallet or Martian). No account creation needed - it's all on-chain.",
+                  icon: Wallet,
+                },
+                {
+                  step: "2",
+                  title: "Browse Markets",
+                  description: "Explore active prediction markets. Check probabilities, trading volume, and resolution dates.",
+                  icon: TrendingUp,
+                },
+                {
+                  step: "3",
+                  title: "Trade & Earn",
+                  description: "Buy YES or NO shares with SUI. When the market resolves, winning shares redeem for 1 SUI each.",
+                  icon: Zap,
+                },
+              ].map((step, i) => (
+                <motion.div
+                  key={i}
+                  className="relative"
+                  initial={{ opacity: 0, y: 40 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-100px" }}
+                  transition={{ duration: 0.6, delay: i * 0.2 }}
+                >
+                  <motion.div
+                    className="glassmorphic-glow p-8 rounded-2xl h-full"
+                    whileHover={{ scale: 1.05, y: -8 }}
+                  >
+                    <div className="flex items-center gap-4 mb-6">
+                      <div className="w-16 h-16 rounded-full glassmorphic flex items-center justify-center border-2 border-primary/30">
+                        <span className="text-3xl font-bold text-primary">{step.step}</span>
+                      </div>
+                      <step.icon className="h-10 w-10 text-primary" />
+                    </div>
+                    <h3 className="text-2xl font-bold text-foreground mb-4">{step.title}</h3>
+                    <p className="text-muted-foreground text-lg">{step.description}</p>
+                  </motion.div>
+                </motion.div>
+              ))}
+            </div>
+
+            <motion.div
+              className="mt-16 glassmorphic p-8 rounded-2xl text-center"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-100px" }}
+              transition={{ duration: 0.8, delay: 0.6 }}
+            >
+              <h3 className="text-2xl font-bold text-foreground mb-4">
+                Need SUI tokens?
+              </h3>
+              <p className="text-muted-foreground mb-6">
+                Get SUI from exchanges like Binance, Coinbase, or KuCoin. Transfer to your Sui wallet to start trading.
+              </p>
+              <Link href="/buy-sui">
+                <Button variant="outline" size="lg" className="gap-2">
+                  View Exchange Guide
+                  <ArrowRight className="h-5 w-5" />
+                </Button>
+              </Link>
+            </motion.div>
           </motion.div>
         </div>
       </section>
