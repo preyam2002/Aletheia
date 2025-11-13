@@ -3,6 +3,8 @@
 import { useCurrentAccount } from '@mysten/dapp-kit';
 import { WalletButton } from '@/components/WalletButton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { LoadingState } from '@/components/ui/loading-state';
+import { ErrorState } from '@/components/ui/error-state';
 import { Spinner } from '@/components/ui/spinner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +20,7 @@ import { useLMSRMarkets } from '@/hooks/useLMSRMarkets';
 import { useUserPositions } from '@/hooks/useUserPositions';
 import Link from 'next/link';
 import { useState } from 'react';
+import { motion } from 'framer-motion';
 
 export default function PortfolioPage() {
   const account = useCurrentAccount();
@@ -79,80 +82,87 @@ export default function PortfolioPage() {
         </div>
 
         {loading ? (
+          <LoadingState message="Loading your portfolio..." size="lg" />
+        ) : error ? (
+          <ErrorState
+            title="Failed to Load Portfolio"
+            message={error}
+            onRetry={handleRefresh}
+            type="error"
+          />
+        ) : positions.length === 0 ? (
           <Card className="glassmorphic">
-            <CardContent className="flex items-center justify-center py-12">
-              <Spinner size="lg" />
+            <CardContent className="text-center py-12">
+              <Activity className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <h3 className="text-lg font-semibold mb-2">No Positions Yet</h3>
+              <p className="text-muted-foreground mb-4">
+                Start trading on prediction markets to build your portfolio
+              </p>
+              <Link href="/lmsr">
+                <Button>Browse Markets</Button>
+              </Link>
             </CardContent>
           </Card>
         ) : (
           <>
             {/* Summary Cards */}
             <div className="grid gap-4 md:grid-cols-4 mb-8">
-              <Card className="glassmorphic">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    Total Value
-                  </CardTitle>
-                  <Wallet className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">
-                    {totalValue.toFixed(4)} SUI
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Current portfolio value
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="glassmorphic">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    Active Positions
-                  </CardTitle>
-                  <Activity className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">
-                    {activePositions.length}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Open markets
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="glassmorphic">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    Resolved
-                  </CardTitle>
-                  <BarChart3 className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">
-                    {resolvedPositions.length}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Completed markets
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="glassmorphic">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    Total Markets
-                  </CardTitle>
-                  <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{positions.length}</div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    All time
-                  </p>
-                </CardContent>
-              </Card>
+              {[
+                {
+                  title: 'Total Value',
+                  value: `${totalValue.toFixed(4)} SUI`,
+                  subtitle: 'Current portfolio value',
+                  icon: Wallet,
+                  trend: totalValue > 0 ? 'up' : undefined,
+                },
+                {
+                  title: 'Active Positions',
+                  value: activePositions.length,
+                  subtitle: 'Open markets',
+                  icon: Activity,
+                },
+                {
+                  title: 'Resolved',
+                  value: resolvedPositions.length,
+                  subtitle: 'Completed markets',
+                  icon: BarChart3,
+                },
+                {
+                  title: 'Total Markets',
+                  value: positions.length,
+                  subtitle: 'All time',
+                  icon: TrendingUp,
+                },
+              ].map((stat, index) => {
+                const Icon = stat.icon;
+                return (
+                  <motion.div
+                    key={stat.title}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.4,
+                      delay: index * 0.1,
+                      ease: [0.22, 1, 0.36, 1] as any,
+                    }}
+                  >
+                    <Card className="glassmorphic hover:shadow-lg transition-shadow duration-300">
+                      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">
+                          {stat.title}
+                        </CardTitle>
+                        <Icon className="h-4 w-4 text-muted-foreground" />
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-2xl font-bold">{stat.value}</div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {stat.subtitle}
+                        </p>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                );
+              })}
             </div>
 
             {/* Refresh Button */}

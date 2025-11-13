@@ -5,6 +5,7 @@ import { useUserStats, useGlobalStats, useLeaderboard } from '@/hooks/useAnalyti
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
+import { LoadingState } from '@/components/ui/loading-state';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   TrendingUp,
@@ -18,6 +19,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { MARKET_CATEGORIES } from '@/lib/categories';
+import { motion } from 'framer-motion';
 
 export default function AnalyticsPage() {
   const account = useCurrentAccount();
