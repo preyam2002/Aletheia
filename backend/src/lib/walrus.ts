@@ -42,3 +42,27 @@ export async function getMarketCategory(
     return undefined;
   }
 }
+
+/**
+ * Parse evidence JSON from Walrus and extract privacy settings
+ */
+export async function getMarketPrivacySettings(walrusCid: string): Promise<{
+  privacyMode?: string;
+  sealEnabled?: boolean;
+  nautilusEnabled?: boolean;
+  anonymizeTraders?: boolean;
+}> {
+  try {
+    const evidenceJson = await retrieveFromWalrus(walrusCid);
+    const evidence = JSON.parse(evidenceJson);
+    return {
+      privacyMode: evidence.privacyMode,
+      sealEnabled: evidence.sealEnabled,
+      nautilusEnabled: evidence.nautilusEnabled,
+      anonymizeTraders: evidence.anonymizeTraders,
+    };
+  } catch (error) {
+    console.error("Error fetching privacy settings from Walrus:", error);
+    return {};
+  }
+}

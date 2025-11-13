@@ -4,7 +4,7 @@ import Trade from "../models/Trade";
 import ProbabilitySnapshot from "../models/ProbabilitySnapshot";
 import Comment from "../models/Comment";
 import { getWebSocketService } from "./WebSocketService";
-import { getMarketCategory } from "../lib/walrus";
+import { getMarketCategory, getMarketPrivacySettings } from "../lib/walrus";
 
 interface MarketCreatedEvent {
   market_id: string;
@@ -122,25 +122,33 @@ export async function handleMarketCreatedEvents(
           );
           console.log(`   Walrus CID: ${market.walrusCid}`);
 
-          // Fetch category from Walrus evidence
+          // Fetch category and privacy settings from Walrus evidence
           if (fields.walrus_cid) {
-            console.log("   📥 Fetching category from Walrus evidence...");
+            console.log("   📥 Fetching metadata from Walrus evidence...");
             try {
-              const categoryStart = Date.now();
+              const metadataStart = Date.now();
+
+              // Fetch category
               const category = await getMarketCategory(fields.walrus_cid);
-              const categoryTime = Date.now() - categoryStart;
               if (category) {
                 market.category = category;
-                console.log(
-                  `   ✅ Category fetched in ${categoryTime}ms: ${category}`
-                );
-              } else {
-                console.log(
-                  `   ⚠️  Category not found in evidence (${categoryTime}ms), using default: other`
-                );
               }
+
+              // Fetch privacy settings
+              const privacySettings = await getMarketPrivacySettings(fields.walrus_cid);
+              if (privacySettings.privacyMode) {
+                market.privacyMode = privacySettings.privacyMode;
+                market.sealEnabled = privacySettings.sealEnabled;
+                market.nautilusEnabled = privacySettings.nautilusEnabled;
+                market.anonymizeTraders = privacySettings.anonymizeTraders;
+              }
+
+              const metadataTime = Date.now() - metadataStart;
+              console.log(
+                `   ✅ Metadata fetched in ${metadataTime}ms - Category: ${category || 'other'}, Privacy: ${privacySettings.privacyMode || 'public'}`
+              );
             } catch (error) {
-              console.error("   ⚠️  Error fetching category from Walrus:");
+              console.error("   ⚠️  Error fetching metadata from Walrus:");
               if (error instanceof Error) {
                 console.error(`      Error message: ${error.message}`);
               }

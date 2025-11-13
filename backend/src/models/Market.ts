@@ -18,6 +18,10 @@ export interface IMarket extends Document {
   earlyResolutionRequester?: string;
   earlyResolutionSealUrl?: string;
   category?: string; // politics, crypto, sports, entertainment, science, world, other
+  privacyMode?: string; // public, anonymous, private, tee_compute
+  sealEnabled?: boolean; // Use SEAL encryption
+  nautilusEnabled?: boolean; // Use Nautilus TEE
+  anonymizeTraders?: boolean; // Hide trader identities
 }
 
 const MarketSchema: Schema = new Schema({
@@ -43,6 +47,15 @@ const MarketSchema: Schema = new Schema({
     default: 'other',
     index: true, // Index for efficient category filtering
   },
+  privacyMode: {
+    type: String,
+    enum: ['public', 'anonymous', 'private', 'tee_compute'],
+    default: 'public',
+    index: true,
+  },
+  sealEnabled: { type: Boolean, default: false },
+  nautilusEnabled: { type: Boolean, default: false },
+  anonymizeTraders: { type: Boolean, default: false },
 });
 
 export default mongoose.model<IMarket>('Market', MarketSchema);

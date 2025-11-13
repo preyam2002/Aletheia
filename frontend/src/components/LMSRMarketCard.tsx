@@ -21,6 +21,7 @@ import { EarlyResolutionForm } from './EarlyResolutionForm';
 import { ExternalLink, Share2, Star } from 'lucide-react';
 import { MARKET_CATEGORIES } from '@/lib/categories';
 import { useFavoriteMarkets } from '@/hooks/useFavoriteMarkets';
+import { PrivacyMode, getPrivacyBadge, formatTrader } from '@/lib/privacy';
 
 interface LMSRMarketCardProps {
   market: LMSRMarket;
@@ -320,6 +321,21 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     : undefined;
   const CategoryIcon = categoryInfo?.icon;
 
+  // Get privacy info
+  const privacyMode = (market.privacyMode as PrivacyMode) || PrivacyMode.PUBLIC;
+  const privacyBadge = getPrivacyBadge(privacyMode);
+  const privacyConfig = {
+    mode: privacyMode,
+    sealEnabled: market.sealEnabled || false,
+    nautilusEnabled: market.nautilusEnabled || false,
+    revealOnResolution: true,
+    anonymizeTraders: market.anonymizeTraders || false,
+    encryptedFields: [],
+  };
+
+  // Format creator display based on privacy settings
+  const creatorDisplay = formatTrader(market.creator, privacyConfig, account?.address);
+
   return (
     <Card className="glassmorphic hover:border-border/50 transition-colors">
       <CardHeader>
@@ -335,6 +351,11 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                 {categoryInfo.label}
               </Badge>
             )}
+            {privacyMode !== PrivacyMode.PUBLIC && (
+              <Badge variant="outline" className={`text-xs ${privacyBadge.color}`}>
+                {privacyBadge.label}
+              </Badge>
+            )}
             <Badge variant="outline" className={`text-xs ${liquidityColor}`}>
               Liquidity: {liquidityLevel}
             </Badge>
@@ -345,7 +366,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
         </div>
         <h3 className="text-lg font-semibold mb-2">{market.statement}</h3>
         <div className="text-xs text-muted-foreground flex items-center justify-between">
-          <span>Created by {market.creator.slice(0, 6)}...{market.creator.slice(-4)}</span>
+          <span>Created by {creatorDisplay}</span>
           <span className="text-xs">{totalShares} total shares</span>
         </div>
       </CardHeader>

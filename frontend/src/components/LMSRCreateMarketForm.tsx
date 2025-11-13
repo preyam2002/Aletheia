@@ -21,6 +21,8 @@ import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MARKET_CATEGORIES } from "@/lib/categories";
+import { PrivacyMode, PRIVACY_PRESETS, getPrivacyBadge } from "@/lib/privacy";
+import { Shield, Lock, Eye, Server } from "lucide-react";
 
 export function LMSRCreateMarketForm() {
   const account = useCurrentAccount();
@@ -35,6 +37,7 @@ export function LMSRCreateMarketForm() {
     liquidityParam: "1000", // Default b=1000
     initialFunding: "1", // Default 1 SUI for b=1000
     category: "other", // Default category
+    privacyMode: PrivacyMode.PUBLIC, // Default privacy mode
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -100,6 +103,8 @@ export function LMSRCreateMarketForm() {
       // Prepare evidence data
       setCurrentStep("Preparing evidence...");
       setUploadProgress(10);
+      const privacyConfig = PRIVACY_PRESETS[formData.privacyMode] || PRIVACY_PRESETS.public;
+
       const evidenceData = JSON.stringify({
         statement: formData.statement,
         evidence: formData.evidence,
@@ -107,6 +112,10 @@ export function LMSRCreateMarketForm() {
         timestamp: Date.now(),
         marketType: "LMSR",
         category: formData.category,
+        privacyMode: formData.privacyMode,
+        sealEnabled: privacyConfig.sealEnabled,
+        nautilusEnabled: privacyConfig.nautilusEnabled,
+        anonymizeTraders: privacyConfig.anonymizeTraders,
       });
 
       // Upload evidence to Walrus
@@ -160,6 +169,7 @@ export function LMSRCreateMarketForm() {
               liquidityParam: "1000",
               initialFunding: "1",
               category: "other",
+              privacyMode: PrivacyMode.PUBLIC,
             });
             setTimeout(() => {
               setIsSubmitting(false);
@@ -242,6 +252,70 @@ export function LMSRCreateMarketForm() {
                 })}
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="privacyMode">Privacy Mode</Label>
+            <Select
+              value={formData.privacyMode}
+              onValueChange={(value) =>
+                setFormData({ ...formData, privacyMode: value as PrivacyMode })
+              }
+              disabled={isSubmitting}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select privacy mode" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={PrivacyMode.PUBLIC}>
+                  <div className="flex items-center gap-2">
+                    <Eye className="h-4 w-4 text-gray-400" />
+                    <div className="flex flex-col">
+                      <span>Public</span>
+                      <span className="text-xs text-muted-foreground">All data visible</span>
+                    </div>
+                  </div>
+                </SelectItem>
+                <SelectItem value={PrivacyMode.ANONYMOUS}>
+                  <div className="flex items-center gap-2">
+                    <Shield className="h-4 w-4 text-blue-400" />
+                    <div className="flex flex-col">
+                      <span>Anonymous</span>
+                      <span className="text-xs text-muted-foreground">Hide trader identities</span>
+                    </div>
+                  </div>
+                </SelectItem>
+                <SelectItem value={PrivacyMode.PRIVATE}>
+                  <div className="flex items-center gap-2">
+                    <Lock className="h-4 w-4 text-purple-400" />
+                    <div className="flex flex-col">
+                      <span>Private (SEAL)</span>
+                      <span className="text-xs text-muted-foreground">Encrypted until resolution</span>
+                    </div>
+                  </div>
+                </SelectItem>
+                <SelectItem value={PrivacyMode.TEE_COMPUTE}>
+                  <div className="flex items-center gap-2">
+                    <Server className="h-4 w-4 text-indigo-400" />
+                    <div className="flex flex-col">
+                      <span>TEE (Nautilus)</span>
+                      <span className="text-xs text-muted-foreground">Secure computation in TEE</span>
+                    </div>
+                  </div>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            {formData.privacyMode !== PrivacyMode.PUBLIC && (
+              <div className="text-xs text-muted-foreground p-2 bg-muted/30 rounded">
+                {getPrivacyBadge(formData.privacyMode as PrivacyMode).description}
+                {PRIVACY_PRESETS[formData.privacyMode]?.sealEnabled && (
+                  <span className="block mt-1">• Uses SEAL for encryption</span>
+                )}
+                {PRIVACY_PRESETS[formData.privacyMode]?.nautilusEnabled && (
+                  <span className="block mt-1">• Uses Nautilus TEE for secure computation</span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">

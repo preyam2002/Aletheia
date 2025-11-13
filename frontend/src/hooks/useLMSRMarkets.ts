@@ -17,6 +17,10 @@ export interface LMSRMarket {
   outcome?: boolean;
   probabilityYes: number; // in basis points (0-10000)
   category?: string;
+  privacyMode?: string;
+  sealEnabled?: boolean;
+  nautilusEnabled?: boolean;
+  anonymizeTraders?: boolean;
 }
 
 interface BackendMarket {
@@ -31,6 +35,10 @@ interface BackendMarket {
   isResolved: boolean;
   outcome?: boolean;
   category?: string;
+  privacyMode?: string;
+  sealEnabled?: boolean;
+  nautilusEnabled?: boolean;
+  anonymizeTraders?: boolean;
 }
 
 interface ProbabilityData {
@@ -100,6 +108,10 @@ export function useLMSRMarkets() {
               outcome: market.outcome,
               probabilityYes: probabilityData.probabilityYes,
               category: market.category,
+              privacyMode: market.privacyMode,
+              sealEnabled: market.sealEnabled,
+              nautilusEnabled: market.nautilusEnabled,
+              anonymizeTraders: market.anonymizeTraders,
             };
           } catch (err) {
             console.warn(
@@ -122,6 +134,10 @@ export function useLMSRMarkets() {
               outcome: market.outcome,
               probabilityYes: 5000, // 50% default
               category: market.category,
+              privacyMode: market.privacyMode,
+              sealEnabled: market.sealEnabled,
+              nautilusEnabled: market.nautilusEnabled,
+              anonymizeTraders: market.anonymizeTraders,
             };
           }
         })
