@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import {
   useSignAndExecuteTransaction,
   useCurrentAccount,
@@ -412,11 +413,19 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   };
 
   return (
-    <Card
-      className="glassmorphic hover:border-border/50 transition-colors cursor-pointer"
-      onClick={handleCardClick}
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      whileHover={{ scale: 1.02, y: -4 }}
+      className="cursor-pointer"
     >
-      <CardHeader>
+      <Card
+        className="glassmorphic hover:border-primary/30 transition-all duration-300 overflow-hidden relative group"
+        onClick={handleCardClick}
+      >
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+      <CardHeader className="relative z-10">
         <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
           <div className="flex gap-2 flex-wrap">
             <Badge variant="secondary">LMSR Market</Badge>
@@ -453,7 +462,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
           <span className="text-xs">{totalShares} total shares</span>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="relative z-10">
         {market.isResolved ? (
           <div className="space-y-4">
             <div className="text-center py-4 px-6 bg-gray-800/50 border border-gray-700/50 rounded-lg">
@@ -500,7 +509,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
             {userWinningShares === 0 && !isCheckingShares && !sharesError && (
               <div className="bg-gray-600/20 border border-gray-600/50 rounded-lg p-4 text-center">
                 <p className="text-sm text-muted-foreground">
-                  You don't have any winning shares in this market
+                  You don&apos;t have any winning shares in this market
                 </p>
               </div>
             )}
@@ -733,5 +742,6 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
         )}
       </CardContent>
     </Card>
+    </motion.div>
   );
 }

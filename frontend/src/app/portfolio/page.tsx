@@ -287,7 +287,7 @@ export default function PortfolioPage() {
                 <CardContent className="text-center py-12">
                   <Activity className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
                   <p className="text-muted-foreground mb-4">
-                    You don't have any positions yet
+                    You don&apos;t have any positions yet
                   </p>
                   <Link href="/lmsr">
                     <Button>Browse Markets</Button>

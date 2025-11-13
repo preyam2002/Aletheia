@@ -67,7 +67,7 @@ export default function BuySuiPage() {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">
-                Choose an exchange from the list below. You'll need to complete KYC
+                Choose an exchange from the list below. You&apos;ll need to complete KYC
                 verification (identity verification) which typically takes a few minutes
                 to a few hours.
               </p>

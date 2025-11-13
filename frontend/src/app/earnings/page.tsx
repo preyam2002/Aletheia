@@ -49,6 +49,7 @@ export default function EarningsPage() {
     }
 
     async function fetchEarnings() {
+      if (!account) return;
       setLoading(true);
       setError(null);
       try {
