@@ -18,8 +18,9 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
 import { EarlyResolutionForm } from './EarlyResolutionForm';
-import { ExternalLink, Share2 } from 'lucide-react';
+import { ExternalLink, Share2, Star } from 'lucide-react';
 import { MARKET_CATEGORIES } from '@/lib/categories';
+import { useFavoriteMarkets } from '@/hooks/useFavoriteMarkets';
 
 interface LMSRMarketCardProps {
   market: LMSRMarket;
@@ -31,6 +32,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   const suiClient = useSuiClient();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
+  const { toggleFavorite, isFavorite } = useFavoriteMarkets();
 
   const [buyAmount, setBuyAmount] = useState('');
   const [buyingSide, setBuyingSide] = useState<boolean>(true); // true = YES
@@ -39,6 +41,8 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   const [isRedeeming, setIsRedeeming] = useState(false);
   const [userWinningShares, setUserWinningShares] = useState<number | null>(null);
   const [showEarlyResolution, setShowEarlyResolution] = useState(false);
+
+  const isFavorited = isFavorite(market.id);
 
   const handleShare = async () => {
     const shareUrl = `${window.location.origin}/graph/${market.id}`;
@@ -411,6 +415,22 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   Current Probabilities
                 </span>
                 <div className="flex gap-1">
+                  <Button
+                    onClick={() => toggleFavorite(market.id)}
+                    variant="ghost"
+                    size="sm"
+                    className={`h-auto p-1 text-xs ${
+                      isFavorited
+                        ? 'text-yellow-500 hover:text-yellow-400'
+                        : 'hover:text-gray-300'
+                    }`}
+                    title={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
+                  >
+                    <Star
+                      className={`w-3 h-3 mr-1 ${isFavorited ? 'fill-current' : ''}`}
+                    />
+                    {isFavorited ? 'Saved' : 'Save'}
+                  </Button>
                   <Button
                     onClick={handleShare}
                     variant="ghost"
