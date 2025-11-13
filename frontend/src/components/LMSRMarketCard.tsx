@@ -177,7 +177,14 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     return () => {
       cancelled = true;
     };
-  }, [account, market.id, market.isResolved, market.outcome, suiClient, sharesRefetchTrigger]);
+  }, [
+    account,
+    market.id,
+    market.isResolved,
+    market.outcome,
+    suiClient,
+    sharesRefetchTrigger,
+  ]);
 
   const handleBuy = () => {
     if (!account || !buyAmount) {
@@ -495,7 +502,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   onClick={() => {
                     setSharesError(null);
                     setUserWinningShares(null);
-                    setSharesRefetchTrigger(prev => prev + 1);
+                    setSharesRefetchTrigger((prev) => prev + 1);
                   }}
                   variant="outline"
                   size="sm"
