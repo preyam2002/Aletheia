@@ -16,6 +16,24 @@ const EMarketNotResolved: u64 = 2;
 const EMarketAlreadyResolved: u64 = 3;
 const EInsufficientPayment: u64 = 4;
 const ENotWinner: u64 = 5;
+const ENotAdmin: u64 = 6;
+const EInsufficientFees: u64 = 7;
+
+// Fee configuration (in basis points: 30 = 0.3%)
+const TRADING_FEE_BPS: u64 = 30; // 0.3% trading fee
+
+/// Protocol treasury for collecting trading fees
+public struct ProtocolTreasury has key {
+    id: UID,
+    balance: Balance<SUI>,
+    total_fees_collected: u64,
+    admin: address,
+}
+
+/// Admin capability for managing protocol fees
+public struct AdminCap has key, store {
+    id: UID,
+}
 
 /// Simple LMSR Market - tracks shares in tables instead of minting tokens
 public struct SimpleLMSRMarket has key {
@@ -36,6 +54,8 @@ public struct SimpleLMSRMarket has key {
     // SUI balance
     balance: Balance<SUI>,
     initial_cost: u64,
+    // Fee tracking
+    total_fees_paid: u64, // Total fees collected from this market
     // Resolution
     is_resolved: bool,
     outcome: Option<bool>,
@@ -55,7 +75,21 @@ public struct SharesPurchased has copy, drop {
     side: bool, // true = YES, false = NO
     quantity: u64,
     cost: u64,
+    fee: u64, // Fee collected from this trade
     new_probability: u64, // in basis points
+}
+
+public struct FeeCollected has copy, drop {
+    market_id: ID,
+    trader: address,
+    fee_amount: u64,
+    total_market_fees: u64,
+}
+
+public struct FeesWithdrawn has copy, drop {
+    admin: address,
+    amount: u64,
+    remaining_balance: u64,
 }
 
 public struct MarketResolved has copy, drop {
@@ -101,6 +135,7 @@ public fun create_market(
         no_shares: table::new(ctx),
         balance: coin::into_balance(initial_funding),
         initial_cost,
+        total_fees_paid: 0,
         is_resolved: false,
         outcome: option::none(),
     };
@@ -113,6 +148,16 @@ public fun create_market(
     });
 
     transfer::share_object(market);
+}
+
+/// Calculate trading fee from a price
+fun calculate_fee(price: u64): u64 {
+    // Fee = price × TRADING_FEE_BPS / 10000
+    // Using u128 to avoid overflow
+    let price_u128 = (price as u128);
+    let fee_bps_u128 = (TRADING_FEE_BPS as u128);
+    let fee_u128 = (price_u128 * fee_bps_u128) / 10000;
+    (fee_u128 as u64)
 }
 
 /// Calculate LMSR cost function: C(q_yes, q_no) = b × ln(e^(q_yes/b) + e^(q_no/b))
@@ -140,6 +185,7 @@ fun calculate_cost(b: u64, q_yes: u64, q_no: u64): u64 {
 /// Buy YES shares
 public fun buy_yes(
     market: &mut SimpleLMSRMarket,
+    treasury: &mut ProtocolTreasury,
     quantity: u64,
     payment: Coin<SUI>,
     ctx: &mut TxContext,
@@ -147,17 +193,30 @@ public fun buy_yes(
     assert!(ctx.epoch_timestamp_ms() < market.close_time, EMarketClosed);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
 
-    // Calculate cost
+    // Calculate LMSR price
     let current_cost = calculate_cost(market.liquidity_param, market.q_yes, market.q_no);
     let new_cost = calculate_cost(market.liquidity_param, market.q_yes + quantity, market.q_no);
     let price = if (new_cost > current_cost) { new_cost - current_cost } else { 1 };
 
-    // Check payment
-    let payment_amount = coin::value(&payment);
-    assert!(payment_amount >= price, EInsufficientPayment);
+    // Calculate fee
+    let fee = calculate_fee(price);
+    let total_cost = price + fee;
 
-    // Add to balance
-    balance::join(&mut market.balance, coin::into_balance(payment));
+    // Check payment covers price + fee
+    let payment_amount = coin::value(&payment);
+    assert!(payment_amount >= total_cost, EInsufficientPayment);
+
+    // Split payment into price and fee
+    let payment_balance = coin::into_balance(payment);
+    let fee_balance = balance::split(&mut payment_balance, fee);
+
+    // Add price to market balance
+    balance::join(&mut market.balance, payment_balance);
+
+    // Add fee to protocol treasury
+    balance::join(&mut treasury.balance, fee_balance);
+    treasury.total_fees_collected = treasury.total_fees_collected + fee;
+    market.total_fees_paid = market.total_fees_paid + fee;
 
     // Update user shares
     let buyer = ctx.sender();
@@ -173,19 +232,29 @@ public fun buy_yes(
     // Calculate new probability
     let prob = get_probability_yes(market);
 
+    // Emit events
     event::emit(SharesPurchased {
         market_id: object::uid_to_inner(&market.id),
         buyer,
         side: true,
         quantity,
         cost: price,
+        fee,
         new_probability: prob,
+    });
+
+    event::emit(FeeCollected {
+        market_id: object::uid_to_inner(&market.id),
+        trader: buyer,
+        fee_amount: fee,
+        total_market_fees: market.total_fees_paid,
     });
 }
 
 /// Buy NO shares
 public fun buy_no(
     market: &mut SimpleLMSRMarket,
+    treasury: &mut ProtocolTreasury,
     quantity: u64,
     payment: Coin<SUI>,
     ctx: &mut TxContext,
@@ -193,17 +262,30 @@ public fun buy_no(
     assert!(ctx.epoch_timestamp_ms() < market.close_time, EMarketClosed);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
 
-    // Calculate cost
+    // Calculate LMSR price
     let current_cost = calculate_cost(market.liquidity_param, market.q_yes, market.q_no);
     let new_cost = calculate_cost(market.liquidity_param, market.q_yes, market.q_no + quantity);
     let price = if (new_cost > current_cost) { new_cost - current_cost } else { 1 };
 
-    // Check payment
-    let payment_amount = coin::value(&payment);
-    assert!(payment_amount >= price, EInsufficientPayment);
+    // Calculate fee
+    let fee = calculate_fee(price);
+    let total_cost = price + fee;
 
-    // Add to balance
-    balance::join(&mut market.balance, coin::into_balance(payment));
+    // Check payment covers price + fee
+    let payment_amount = coin::value(&payment);
+    assert!(payment_amount >= total_cost, EInsufficientPayment);
+
+    // Split payment into price and fee
+    let payment_balance = coin::into_balance(payment);
+    let fee_balance = balance::split(&mut payment_balance, fee);
+
+    // Add price to market balance
+    balance::join(&mut market.balance, payment_balance);
+
+    // Add fee to protocol treasury
+    balance::join(&mut treasury.balance, fee_balance);
+    treasury.total_fees_collected = treasury.total_fees_collected + fee;
+    market.total_fees_paid = market.total_fees_paid + fee;
 
     // Update user shares
     let buyer = ctx.sender();
@@ -219,13 +301,22 @@ public fun buy_no(
     // Calculate new probability
     let prob = get_probability_yes(market);
 
+    // Emit events
     event::emit(SharesPurchased {
         market_id: object::uid_to_inner(&market.id),
         buyer,
         side: false,
         quantity,
         cost: price,
+        fee,
         new_probability: prob,
+    });
+
+    event::emit(FeeCollected {
+        market_id: object::uid_to_inner(&market.id),
+        trader: buyer,
+        fee_amount: fee,
+        total_market_fees: market.total_fees_paid,
     });
 }
 
@@ -257,13 +348,33 @@ public struct OracleCapability has key, store {
     id: UID,
 }
 
-/// Initialize module and create oracle capability
+/// Initialize module and create oracle capability, treasury, and admin cap
 fun init(ctx: &mut TxContext) {
+    let sender = ctx.sender();
+
+    // Create and share protocol treasury
+    let treasury = ProtocolTreasury {
+        id: object::new(ctx),
+        balance: balance::zero(),
+        total_fees_collected: 0,
+        admin: sender,
+    };
+    transfer::share_object(treasury);
+
+    // Transfer oracle capability to deployer
     transfer::public_transfer(
         OracleCapability {
             id: object::new(ctx),
         },
-        ctx.sender(),
+        sender,
+    );
+
+    // Transfer admin capability to deployer
+    transfer::public_transfer(
+        AdminCap {
+            id: object::new(ctx),
+        },
+        sender,
     );
 }
 
@@ -401,6 +512,54 @@ public fun reclaim_liquidity(market: &mut SimpleLMSRMarket, ctx: &mut TxContext)
     };
 }
 
+/// Withdraw protocol fees (admin only)
+#[allow(lint(self_transfer))]
+public fun withdraw_fees(
+    treasury: &mut ProtocolTreasury,
+    _admin_cap: &AdminCap,
+    amount: u64,
+    ctx: &mut TxContext,
+) {
+    let available = balance::value(&treasury.balance);
+    assert!(amount <= available, EInsufficientFees);
+
+    let withdrawal = balance::split(&mut treasury.balance, amount);
+    let withdrawal_coin = coin::from_balance(withdrawal, ctx);
+
+    let recipient = ctx.sender();
+    transfer::public_transfer(withdrawal_coin, recipient);
+
+    event::emit(FeesWithdrawn {
+        admin: recipient,
+        amount,
+        remaining_balance: balance::value(&treasury.balance),
+    });
+}
+
+/// Withdraw all protocol fees (admin only)
+#[allow(lint(self_transfer))]
+public fun withdraw_all_fees(
+    treasury: &mut ProtocolTreasury,
+    admin_cap: &AdminCap,
+    ctx: &mut TxContext,
+) {
+    let amount = balance::value(&treasury.balance);
+    if (amount > 0) {
+        withdraw_fees(treasury, admin_cap, amount, ctx);
+    };
+}
+
+/// Update treasury admin (current admin only)
+public fun update_treasury_admin(
+    treasury: &mut ProtocolTreasury,
+    _admin_cap: &AdminCap,
+    new_admin: address,
+    ctx: &TxContext,
+) {
+    assert!(treasury.admin == ctx.sender(), ENotAdmin);
+    treasury.admin = new_admin;
+}
+
 /// View functions
 public fun get_user_yes_shares(market: &SimpleLMSRMarket, user: address): u64 {
     if (table::contains(&market.yes_shares, user)) {
@@ -434,4 +593,24 @@ public fun get_market_id(market: &SimpleLMSRMarket): ID {
 /// Get resolve time (for use by other modules)
 public fun get_resolve_time(market: &SimpleLMSRMarket): u64 {
     market.resolve_time
+}
+
+/// Get treasury balance
+public fun get_treasury_balance(treasury: &ProtocolTreasury): u64 {
+    balance::value(&treasury.balance)
+}
+
+/// Get total fees collected
+public fun get_total_fees_collected(treasury: &ProtocolTreasury): u64 {
+    treasury.total_fees_collected
+}
+
+/// Get treasury admin
+public fun get_treasury_admin(treasury: &ProtocolTreasury): address {
+    treasury.admin
+}
+
+/// Get market fees paid
+public fun get_market_fees_paid(market: &SimpleLMSRMarket): u64 {
+    market.total_fees_paid
 }
