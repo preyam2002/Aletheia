@@ -13,6 +13,7 @@ import { PACKAGE_ID } from "@/lib/suiClient";
 import { LMSRMarket } from "@/hooks/useLMSRMarkets";
 import { useToast } from "@/hooks/useToast";
 import { extractTransactionError } from "@/lib/utils";
+import { calculateTotalCost, getTreasuryId, formatSuiAmount } from "@/lib/fees";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -20,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { EarlyResolutionForm } from "./EarlyResolutionForm";
+import { FeeBreakdown } from "@/components/ui/fee-breakdown";
 import { ExternalLink, Share2, Star } from "lucide-react";
 import { MARKET_CATEGORIES } from "@/lib/categories";
 import { useFavoriteMarkets } from "@/hooks/useFavoriteMarkets";
@@ -204,11 +206,21 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       return;
     }
 
+    const treasuryId = getTreasuryId();
+    if (!treasuryId) {
+      showToast("Treasury not configured. Please contact support.", "error");
+      return;
+    }
+
     setIsBuying(true);
+
+    // Calculate total cost including fee
+    const { total } = calculateTotalCost(amount);
+    const totalMist = Math.floor(total * 1_000_000_000);
 
     const tx = new Transaction();
     const [coin] = tx.splitCoins(tx.gas, [
-      tx.pure.u64(Math.floor(amount * 1_000_000_000)),
+      tx.pure.u64(totalMist),
     ]);
 
     // Calculate approximate quantity (simplified)
@@ -217,12 +229,22 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     if (buyingSide) {
       tx.moveCall({
         target: `${PACKAGE_ID}::lmsr_simple::buy_yes`,
-        arguments: [tx.object(market.id), tx.pure.u64(quantity), coin],
+        arguments: [
+          tx.object(market.id),
+          tx.object(treasuryId),
+          tx.pure.u64(quantity),
+          coin,
+        ],
       });
     } else {
       tx.moveCall({
         target: `${PACKAGE_ID}::lmsr_simple::buy_no`,
-        arguments: [tx.object(market.id), tx.pure.u64(quantity), coin],
+        arguments: [
+          tx.object(market.id),
+          tx.object(treasuryId),
+          tx.pure.u64(quantity),
+          coin,
+        ],
       });
     }
 
@@ -679,31 +701,38 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   </Button>
                 </div>
 
-                <div className="flex gap-2">
-                  <Input
-                    type="number"
-                    value={buyAmount}
-                    onChange={(e) => setBuyAmount(e.target.value)}
-                    placeholder="Amount"
-                    className="flex-1 min-h-12 text-base"
-                    step="0.1"
-                    min="0"
-                    disabled={isBuying}
-                  />
-                  <Button
-                    onClick={handleBuy}
-                    disabled={!account || !buyAmount || isBuying}
-                    className="min-h-12 px-6"
-                  >
-                    {isBuying ? (
-                      <span className="flex items-center gap-2">
-                        <Spinner size="sm" />
-                        Buying...
-                      </span>
-                    ) : (
-                      "Buy"
-                    )}
-                  </Button>
+                <div className="space-y-3">
+                  <div className="flex gap-2">
+                    <Input
+                      type="number"
+                      value={buyAmount}
+                      onChange={(e) => setBuyAmount(e.target.value)}
+                      placeholder="Amount"
+                      className="flex-1 min-h-12 text-base"
+                      step="0.1"
+                      min="0"
+                      disabled={isBuying}
+                    />
+                    <Button
+                      onClick={handleBuy}
+                      disabled={!account || !buyAmount || isBuying}
+                      className="min-h-12 px-6"
+                    >
+                      {isBuying ? (
+                        <span className="flex items-center gap-2">
+                          <Spinner size="sm" />
+                          Buying...
+                        </span>
+                      ) : (
+                        "Buy"
+                      )}
+                    </Button>
+                  </div>
+
+                  {/* Show fee breakdown when amount is entered */}
+                  {buyAmount && parseFloat(buyAmount) > 0 && (
+                    <FeeBreakdown amount={parseFloat(buyAmount)} />
+                  )}
                 </div>
               </div>
             )}
