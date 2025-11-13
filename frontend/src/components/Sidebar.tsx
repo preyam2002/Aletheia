@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, TrendingUp, BarChart3, Menu, X, User, Wallet } from 'lucide-react';
+import { Home, TrendingUp, BarChart3, Menu, X, User, Wallet, CreditCard } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ const navigation = [
   { name: 'LMSR Markets', href: '/lmsr', icon: BarChart3 },
   { name: 'My Earnings', href: '/earnings', icon: TrendingUp },
   { name: 'Portfolio', href: '/portfolio', icon: Wallet },
+  { name: 'Buy SUI', href: '/buy-sui', icon: CreditCard },
 ];
 
 export function Sidebar() {

@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
 import { EarlyResolutionForm } from './EarlyResolutionForm';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Share2 } from 'lucide-react';
 
 interface LMSRMarketCardProps {
   market: LMSRMarket;
@@ -38,6 +38,33 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   const [isRedeeming, setIsRedeeming] = useState(false);
   const [userWinningShares, setUserWinningShares] = useState<number | null>(null);
   const [showEarlyResolution, setShowEarlyResolution] = useState(false);
+
+  const handleShare = async () => {
+    const shareUrl = `${window.location.origin}/graph/${market.id}`;
+    const shareText = `Check out this prediction market on Aletheia: "${market.statement}" - Currently at ${probabilityYes.toFixed(1)}% YES`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Aletheia Market',
+          text: shareText,
+          url: shareUrl,
+        });
+        showToast('Shared successfully!', 'success');
+      } catch (error) {
+        // User cancelled share
+        console.log('Share cancelled');
+      }
+    } else {
+      // Fallback: copy to clipboard
+      try {
+        await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+        showToast('Link copied to clipboard!', 'success');
+      } catch (error) {
+        showToast('Failed to copy link', 'error');
+      }
+    }
+  };
 
   const probabilityYes = market.probabilityYes / 100; // Convert to percentage
   const probabilityNo = (10000 - market.probabilityYes) / 100;
@@ -263,18 +290,43 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     return `${minutes}m`;
   }
 
+  // Calculate liquidity indicator
+  const totalShares = market.qYes + market.qNo;
+  const liquidityLevel =
+    totalShares > 100
+      ? 'High'
+      : totalShares > 50
+      ? 'Medium'
+      : totalShares > 10
+      ? 'Low'
+      : 'Very Low';
+  const liquidityColor =
+    liquidityLevel === 'High'
+      ? 'text-green-500'
+      : liquidityLevel === 'Medium'
+      ? 'text-yellow-500'
+      : liquidityLevel === 'Low'
+      ? 'text-orange-500'
+      : 'text-red-500';
+
   return (
     <Card className="glassmorphic hover:border-border/50 transition-colors">
       <CardHeader>
-        <div className="flex items-start justify-between mb-2">
-          <Badge variant="secondary">LMSR Market</Badge>
+        <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
+          <div className="flex gap-2">
+            <Badge variant="secondary">LMSR Market</Badge>
+            <Badge variant="outline" className={`text-xs ${liquidityColor}`}>
+              Liquidity: {liquidityLevel}
+            </Badge>
+          </div>
           <Badge variant="outline" className="text-xs">
             b={market.liquidityParam}
           </Badge>
         </div>
         <h3 className="text-lg font-semibold mb-2">{market.statement}</h3>
-        <div className="text-xs text-muted-foreground">
-          Created by {market.creator.slice(0, 6)}...{market.creator.slice(-4)}
+        <div className="text-xs text-muted-foreground flex items-center justify-between">
+          <span>Created by {market.creator.slice(0, 6)}...{market.creator.slice(-4)}</span>
+          <span className="text-xs">{totalShares} total shares</span>
         </div>
       </CardHeader>
       <CardContent>
@@ -342,15 +394,26 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                 <span className="text-sm text-muted-foreground">
                   Current Probabilities
                 </span>
-                <Button
-                  onClick={() => window.open(`/graph/${market.id}`, '_blank')}
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto p-1 text-xs hover:text-gray-300"
-                >
-                  <ExternalLink className="w-3 h-3 mr-1" />
-                  View Graph & Comments
-                </Button>
+                <div className="flex gap-1">
+                  <Button
+                    onClick={handleShare}
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto p-1 text-xs hover:text-gray-300"
+                  >
+                    <Share2 className="w-3 h-3 mr-1" />
+                    Share
+                  </Button>
+                  <Button
+                    onClick={() => window.open(`/graph/${market.id}`, '_blank')}
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto p-1 text-xs hover:text-gray-300"
+                  >
+                    <ExternalLink className="w-3 h-3 mr-1" />
+                    View Graph
+                  </Button>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3 mb-3">
