@@ -1,0 +1,291 @@
+import MarketStats from '../models/MarketStats';
+import UserStats from '../models/UserStats';
+import Trade from '../models/Trade';
+import Market from '../models/Market';
+
+/**
+ * Update market statistics after a trade
+ */
+export async function updateMarketStats(
+  marketId: string,
+  trader: string,
+  side: boolean, // true = YES, false = NO
+  cost: number,
+  timestamp: number
+): Promise<void> {
+  try {
+    let stats = await MarketStats.findOne({ marketId });
+
+    if (!stats) {
+      stats = new MarketStats({ marketId });
+    }
+
+    // Update totals
+    stats.totalVolume += cost;
+    stats.totalTrades += 1;
+    stats.lastTradeTimestamp = timestamp;
+
+    // Update side-specific stats
+    if (side) {
+      stats.volumeYes += cost;
+      stats.tradesYes += 1;
+    } else {
+      stats.volumeNo += cost;
+      stats.tradesNo += 1;
+    }
+
+    // Update average trade size
+    stats.averageTradeSize = stats.totalVolume / stats.totalTrades;
+
+    // Update largest trade
+    if (cost > stats.largestTrade) {
+      stats.largestTrade = cost;
+    }
+
+    // Count unique traders
+    const uniqueTraders = await Trade.distinct('trader', { marketId });
+    stats.uniqueTraders = uniqueTraders.length;
+
+    // Calculate 24h stats
+    const oneDayAgo = timestamp - 24 * 60 * 60 * 1000;
+    const trades24h = await Trade.find({
+      marketId,
+      timestamp: { $gte: oneDayAgo },
+    });
+
+    stats.trades24h = trades24h.length;
+    stats.volume24h = trades24h.reduce((sum, t) => sum + t.cost, 0);
+
+    // Calculate volume change (compare to previous 24h)
+    const twoDaysAgo = timestamp - 48 * 60 * 60 * 1000;
+    const tradesPrevious24h = await Trade.find({
+      marketId,
+      timestamp: { $gte: twoDaysAgo, $lt: oneDayAgo },
+    });
+    const volumePrevious24h = tradesPrevious24h.reduce(
+      (sum, t) => sum + t.cost,
+      0
+    );
+
+    if (volumePrevious24h > 0) {
+      stats.volumeChange24h =
+        ((stats.volume24h - volumePrevious24h) / volumePrevious24h) * 100;
+    }
+
+    stats.lastUpdated = Date.now();
+    await stats.save();
+
+    console.log(`✅ Market stats updated for ${marketId}`);
+  } catch (error) {
+    console.error(`Error updating market stats for ${marketId}:`, error);
+  }
+}
+
+/**
+ * Calculate user P&L for a resolved market
+ */
+export async function calculateUserPnL(
+  userAddress: string,
+  marketId: string,
+  outcome: boolean,
+  yesShares: number,
+  noShares: number
+): Promise<number> {
+  // Calculate cost basis (total spent on this market)
+  const userTrades = await Trade.find({
+    marketId,
+    trader: userAddress,
+  });
+
+  const totalCost = userTrades.reduce((sum, t) => sum + t.cost, 0);
+
+  // Calculate winnings
+  const winningShares = outcome ? yesShares : noShares;
+  const winnings = winningShares; // Each winning share = 1 SUI
+
+  // P&L = Winnings - Cost
+  return winnings - totalCost;
+}
+
+/**
+ * Update user statistics after market resolution
+ */
+export async function updateUserStatsOnResolution(
+  userAddress: string,
+  marketId: string,
+  pnl: number
+): Promise<void> {
+  try {
+    let stats = await UserStats.findOne({ userAddress });
+
+    if (!stats) {
+      stats = new UserStats({
+        userAddress,
+        categoryBreakdown: [],
+      });
+    }
+
+    // Update P&L
+    stats.totalProfit += pnl;
+
+    // Update win/loss counters
+    if (pnl > 0) {
+      stats.marketsWon += 1;
+    } else if (pnl < 0) {
+      stats.marketsLost += 1;
+    }
+
+    // Update markets traded (if not already counted)
+    const tradedMarkets = await Trade.distinct('marketId', {
+      trader: userAddress,
+    });
+    stats.marketsTraded = tradedMarkets.length;
+
+    // Calculate win rate
+    const resolvedMarkets = stats.marketsWon + stats.marketsLost;
+    if (resolvedMarkets > 0) {
+      stats.winRate = (stats.marketsWon / resolvedMarkets) * 100;
+    }
+
+    // Update best/worst trade
+    const market = await Market.findOne({ marketId });
+    const timestamp = Date.now();
+
+    if (!stats.bestTrade || pnl > stats.bestTrade.profit) {
+      stats.bestTrade = {
+        marketId,
+        profit: pnl,
+        timestamp,
+      };
+    }
+
+    if (!stats.worstTrade || pnl < stats.worstTrade.loss) {
+      stats.worstTrade = {
+        marketId,
+        loss: pnl,
+        timestamp,
+      };
+    }
+
+    // Update category breakdown
+    if (market?.category) {
+      const categoryIndex = stats.categoryBreakdown.findIndex(
+        (c) => c.category === market.category
+      );
+
+      if (categoryIndex >= 0) {
+        stats.categoryBreakdown[categoryIndex].profit += pnl;
+      } else {
+        stats.categoryBreakdown.push({
+          category: market.category,
+          trades: 0,
+          volume: 0,
+          profit: pnl,
+        });
+      }
+    }
+
+    stats.lastUpdated = Date.now();
+    await stats.save();
+
+    console.log(`✅ User stats updated for ${userAddress}`);
+  } catch (error) {
+    console.error(`Error updating user stats for ${userAddress}:`, error);
+  }
+}
+
+/**
+ * Update user stats after a trade
+ */
+export async function updateUserStatsOnTrade(
+  userAddress: string,
+  marketId: string,
+  cost: number
+): Promise<void> {
+  try {
+    let stats = await UserStats.findOne({ userAddress });
+
+    if (!stats) {
+      stats = new UserStats({
+        userAddress,
+        categoryBreakdown: [],
+      });
+    }
+
+    // Update trade counts
+    stats.totalTrades += 1;
+    stats.totalVolume += cost;
+
+    // Update category breakdown
+    const market = await Market.findOne({ marketId });
+    if (market?.category) {
+      const categoryIndex = stats.categoryBreakdown.findIndex(
+        (c) => c.category === market.category
+      );
+
+      if (categoryIndex >= 0) {
+        stats.categoryBreakdown[categoryIndex].trades += 1;
+        stats.categoryBreakdown[categoryIndex].volume += cost;
+      } else {
+        stats.categoryBreakdown.push({
+          category: market.category,
+          trades: 1,
+          volume: cost,
+          profit: 0,
+        });
+      }
+    }
+
+    stats.lastUpdated = Date.now();
+    await stats.save();
+  } catch (error) {
+    console.error(
+      `Error updating user stats on trade for ${userAddress}:`,
+      error
+    );
+  }
+}
+
+/**
+ * Get leaderboard data
+ */
+export async function getLeaderboard(
+  metric: 'profit' | 'volume' | 'winRate' = 'profit',
+  limit: number = 10
+): Promise<any[]> {
+  const sortField =
+    metric === 'profit'
+      ? 'totalProfit'
+      : metric === 'volume'
+      ? 'totalVolume'
+      : 'winRate';
+
+  return await UserStats.find({
+    totalTrades: { $gte: 5 }, // Minimum 5 trades to qualify
+  })
+    .sort({ [sortField]: -1 })
+    .limit(limit)
+    .lean();
+}
+
+/**
+ * Get top markets by volume
+ */
+export async function getTopMarketsByVolume(limit: number = 10): Promise<any[]> {
+  return await MarketStats.find()
+    .sort({ totalVolume: -1 })
+    .limit(limit)
+    .lean();
+}
+
+/**
+ * Get trending markets (by 24h volume)
+ */
+export async function getTrendingMarkets(limit: number = 10): Promise<any[]> {
+  return await MarketStats.find({
+    volume24h: { $gt: 0 },
+  })
+    .sort({ volume24h: -1 })
+    .limit(limit)
+    .lean();
+}

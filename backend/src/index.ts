@@ -7,6 +7,7 @@ import { SuiClient } from "@mysten/sui/client";
 import marketsRouter from "./routes/markets";
 import usersRouter from "./routes/users";
 import commentsRouter from "./routes/comments";
+import analyticsRouter from "./routes/analytics";
 import { EventIndexer } from "./services/EventIndexer";
 import { initializeWebSocketService } from "./services/WebSocketService";
 
@@ -30,6 +31,7 @@ app.use(express.json());
 app.use("/api/markets", marketsRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/comments", commentsRouter);
+app.use("/api/analytics", analyticsRouter);
 
 // Health check
 app.get("/health", (req, res) => {

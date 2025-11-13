@@ -5,6 +5,7 @@ import ProbabilitySnapshot from "../models/ProbabilitySnapshot";
 import Comment from "../models/Comment";
 import { getWebSocketService } from "./WebSocketService";
 import { getMarketCategory, getMarketPrivacySettings } from "../lib/walrus";
+import { updateMarketStats, updateUserStatsOnTrade } from "./analyticsService";
 
 interface MarketCreatedEvent {
   market_id: string;
@@ -237,16 +238,32 @@ export async function handleSharesPurchasedEvents(
       }
 
       // Create trade record
+      const timestamp = parseInt(event.timestampMs || "0");
       await new Trade({
         marketId: parsedEvent.market_id,
         trader: parsedEvent.buyer,
         side: parsedEvent.side,
         quantity: parsedEvent.quantity,
         cost: parsedEvent.cost,
-        timestamp: parseInt(event.timestampMs || "0"),
+        timestamp,
         txDigest: event.id.txDigest,
         probabilityAfter: parsedEvent.new_probability,
       }).save();
+
+      // Update analytics
+      await updateMarketStats(
+        parsedEvent.market_id,
+        parsedEvent.buyer,
+        parsedEvent.side,
+        parsedEvent.cost,
+        timestamp
+      );
+
+      await updateUserStatsOnTrade(
+        parsedEvent.buyer,
+        parsedEvent.market_id,
+        parsedEvent.cost
+      );
 
       // Fetch current market state for qYes and qNo
       try {
