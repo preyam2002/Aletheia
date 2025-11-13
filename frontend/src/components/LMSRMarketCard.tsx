@@ -1,27 +1,27 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect } from "react";
 import {
   useSignAndExecuteTransaction,
   useCurrentAccount,
   useSuiClient,
-} from '@mysten/dapp-kit';
-import { Transaction } from '@mysten/sui/transactions';
-import { PACKAGE_ID } from '@/lib/suiClient';
-import { LMSRMarket } from '@/hooks/useLMSRMarkets';
-import { useToast } from '@/hooks/useToast';
-import { extractTransactionError } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { Spinner } from '@/components/ui/spinner';
-import { EarlyResolutionForm } from './EarlyResolutionForm';
-import { ExternalLink, Share2, Star } from 'lucide-react';
-import { MARKET_CATEGORIES } from '@/lib/categories';
-import { useFavoriteMarkets } from '@/hooks/useFavoriteMarkets';
-import { PrivacyMode, getPrivacyBadge, formatTrader } from '@/lib/privacy';
+} from "@mysten/dapp-kit";
+import { Transaction } from "@mysten/sui/transactions";
+import { PACKAGE_ID } from "@/lib/suiClient";
+import { LMSRMarket } from "@/hooks/useLMSRMarkets";
+import { useToast } from "@/hooks/useToast";
+import { extractTransactionError } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Spinner } from "@/components/ui/spinner";
+import { EarlyResolutionForm } from "./EarlyResolutionForm";
+import { ExternalLink, Share2, Star } from "lucide-react";
+import { MARKET_CATEGORIES } from "@/lib/categories";
+import { useFavoriteMarkets } from "@/hooks/useFavoriteMarkets";
+import { PrivacyMode, getPrivacyBadge, formatTrader } from "@/lib/privacy";
 
 interface LMSRMarketCardProps {
   market: LMSRMarket;
@@ -35,39 +35,45 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   const { showToast } = useToast();
   const { toggleFavorite, isFavorite } = useFavoriteMarkets();
 
-  const [buyAmount, setBuyAmount] = useState('');
+  const [buyAmount, setBuyAmount] = useState("");
   const [buyingSide, setBuyingSide] = useState<boolean>(true); // true = YES
   const [isBuying, setIsBuying] = useState(false);
   const [isRequestingResolution, setIsRequestingResolution] = useState(false);
   const [isRedeeming, setIsRedeeming] = useState(false);
-  const [userWinningShares, setUserWinningShares] = useState<number | null>(null);
+  const [userWinningShares, setUserWinningShares] = useState<number | null>(
+    null
+  );
+  const [isCheckingShares, setIsCheckingShares] = useState(false);
+  const [sharesError, setSharesError] = useState<string | null>(null);
   const [showEarlyResolution, setShowEarlyResolution] = useState(false);
 
   const isFavorited = isFavorite(market.id);
 
   const handleShare = async () => {
     const shareUrl = `${window.location.origin}/graph/${market.id}`;
-    const shareText = `Check out this prediction market on Aletheia: "${market.statement}" - Currently at ${probabilityYes.toFixed(1)}% YES`;
+    const shareText = `Check out this prediction market on Aletheia: "${
+      market.statement
+    }" - Currently at ${probabilityYes.toFixed(1)}% YES`;
 
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Aletheia Market',
+          title: "Aletheia Market",
           text: shareText,
           url: shareUrl,
         });
-        showToast('Shared successfully!', 'success');
+        showToast("Shared successfully!", "success");
       } catch (error) {
         // User cancelled share
-        console.log('Share cancelled');
+        console.log("Share cancelled");
       }
     } else {
       // Fallback: copy to clipboard
       try {
         await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-        showToast('Link copied to clipboard!', 'success');
+        showToast("Link copied to clipboard!", "success");
       } catch (error) {
-        showToast('Failed to copy link', 'error');
+        showToast("Failed to copy link", "error");
       }
     }
   };
@@ -83,15 +89,22 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   useEffect(() => {
     if (!account || !market.isResolved || market.outcome === undefined) {
       setUserWinningShares(null);
+      setIsCheckingShares(false);
+      setSharesError(null);
       return;
     }
 
+    let cancelled = false;
+
     async function fetchUserShares() {
+      setIsCheckingShares(true);
+      setSharesError(null);
+
       try {
         // Call the view function to get user shares
         const functionName = market.outcome
-          ? 'get_user_yes_shares'
-          : 'get_user_no_shares';
+          ? "get_user_yes_shares"
+          : "get_user_no_shares";
 
         // Build transaction to call view function
         const tx = new Transaction();
@@ -100,11 +113,26 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
           arguments: [tx.object(market.id), tx.pure.address(account.address)],
         });
 
+        // Add timeout to prevent hanging
+        const timeoutPromise = new Promise((_, reject) => {
+          setTimeout(
+            () => reject(new Error("Request timeout after 10 seconds")),
+            10000
+          );
+        });
+
         // Use devInspectTransactionBlock to simulate the call
-        const result = await suiClient.devInspectTransactionBlock({
+        const inspectPromise = suiClient.devInspectTransactionBlock({
           sender: account.address,
           transactionBlock: await tx.build({ client: suiClient }),
         });
+
+        const result = (await Promise.race([
+          inspectPromise,
+          timeoutPromise,
+        ])) as any;
+
+        if (cancelled) return;
 
         // Extract return value
         if (result.results?.[0]?.returnValues?.[0]) {
@@ -122,28 +150,43 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
             shares += BigInt(uint8Array[i]) << (BigInt(i) * 8n);
           }
           const sharesNumber = Number(shares);
-          setUserWinningShares(sharesNumber > 0 ? sharesNumber : null);
+          setUserWinningShares(sharesNumber > 0 ? sharesNumber : 0);
+          setSharesError(null);
         } else {
-          setUserWinningShares(null);
+          // No return value means 0 shares
+          setUserWinningShares(0);
+          setSharesError(null);
         }
-      } catch (error) {
-        console.error('Error fetching user shares:', error);
-        setUserWinningShares(null);
+      } catch (error: any) {
+        if (cancelled) return;
+        console.error("Error fetching user shares:", error);
+        const errorMessage = error?.message || "Failed to fetch shares";
+        setSharesError(errorMessage);
+        // Set to 0 instead of null so it shows the "no shares" message
+        setUserWinningShares(0);
+      } finally {
+        if (!cancelled) {
+          setIsCheckingShares(false);
+        }
       }
     }
 
     fetchUserShares();
+
+    return () => {
+      cancelled = true;
+    };
   }, [account, market.id, market.isResolved, market.outcome, suiClient]);
 
   const handleBuy = () => {
     if (!account || !buyAmount) {
-      showToast('Please connect wallet and enter amount', 'error');
+      showToast("Please connect wallet and enter amount", "error");
       return;
     }
 
     const amount = parseFloat(buyAmount);
     if (amount <= 0) {
-      showToast('Please enter a valid amount', 'error');
+      showToast("Please enter a valid amount", "error");
       return;
     }
 
@@ -174,16 +217,16 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       {
         onSuccess: () => {
           showToast(
-            `${buyingSide ? 'YES' : 'NO'} shares purchased!`,
-            'success'
+            `${buyingSide ? "YES" : "NO"} shares purchased!`,
+            "success"
           );
-          setBuyAmount('');
+          setBuyAmount("");
           onRefresh?.();
         },
         onError: (error) => {
-          console.error('Error buying shares:', error);
+          console.error("Error buying shares:", error);
           const errorMessage = extractTransactionError(error);
-          showToast(errorMessage, 'error');
+          showToast(errorMessage, "error");
         },
         onSettled: () => {
           setIsBuying(false);
@@ -194,7 +237,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
 
   const handleRequestResolution = () => {
     if (!account) {
-      showToast('Please connect your wallet', 'error');
+      showToast("Please connect your wallet", "error");
       return;
     }
 
@@ -210,13 +253,16 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       { transaction: tx },
       {
         onSuccess: () => {
-          showToast('Resolution requested! Oracle will process shortly.', 'success');
+          showToast(
+            "Resolution requested! Oracle will process shortly.",
+            "success"
+          );
           onRefresh?.();
         },
         onError: (error) => {
-          console.error('Error requesting resolution:', error);
+          console.error("Error requesting resolution:", error);
           const errorMessage = extractTransactionError(error);
-          showToast(errorMessage, 'error');
+          showToast(errorMessage, "error");
         },
         onSettled: () => {
           setIsRequestingResolution(false);
@@ -227,17 +273,17 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
 
   const handleRedeem = () => {
     if (!account) {
-      showToast('Please connect your wallet', 'error');
+      showToast("Please connect your wallet", "error");
       return;
     }
 
     if (!market.isResolved || market.outcome === undefined) {
-      showToast('Market is not resolved yet', 'error');
+      showToast("Market is not resolved yet", "error");
       return;
     }
 
     if (userWinningShares === null || userWinningShares === 0) {
-      showToast('You have no winning shares to redeem', 'error');
+      showToast("You have no winning shares to redeem", "error");
       return;
     }
 
@@ -254,17 +300,14 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       {
         onSuccess: () => {
           const sharesSui = (userWinningShares / 1_000_000_000).toFixed(4);
-          showToast(
-            `Successfully redeemed ${sharesSui} SUI!`,
-            'success'
-          );
+          showToast(`Successfully redeemed ${sharesSui} SUI!`, "success");
           setUserWinningShares(null);
           onRefresh?.();
         },
         onError: (error) => {
-          console.error('Error redeeming shares:', error);
+          console.error("Error redeeming shares:", error);
           const errorMessage = extractTransactionError(error);
-          showToast(errorMessage, 'error');
+          showToast(errorMessage, "error");
         },
         onSettled: () => {
           setIsRedeeming(false);
@@ -277,15 +320,15 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     const date = new Date(timestamp);
     return (
       date.toLocaleDateString() +
-      ' ' +
-      date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      " " +
+      date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     );
   }
 
   function formatTimeRemaining(timestamp: number): string {
     const now = Date.now();
     const diff = timestamp - now;
-    if (diff <= 0) return 'Closed';
+    if (diff <= 0) return "Closed";
 
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
     const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
@@ -300,20 +343,20 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   const totalShares = market.qYes + market.qNo;
   const liquidityLevel =
     totalShares > 100
-      ? 'High'
+      ? "High"
       : totalShares > 50
-      ? 'Medium'
+      ? "Medium"
       : totalShares > 10
-      ? 'Low'
-      : 'Very Low';
+      ? "Low"
+      : "Very Low";
   const liquidityColor =
-    liquidityLevel === 'High'
-      ? 'text-green-500'
-      : liquidityLevel === 'Medium'
-      ? 'text-yellow-500'
-      : liquidityLevel === 'Low'
-      ? 'text-orange-500'
-      : 'text-red-500';
+    liquidityLevel === "High"
+      ? "text-green-500"
+      : liquidityLevel === "Medium"
+      ? "text-yellow-500"
+      : liquidityLevel === "Low"
+      ? "text-orange-500"
+      : "text-red-500";
 
   // Get category info
   const categoryInfo = market.category
@@ -334,7 +377,11 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   };
 
   // Format creator display based on privacy settings
-  const creatorDisplay = formatTrader(market.creator, privacyConfig, account?.address);
+  const creatorDisplay = formatTrader(
+    market.creator,
+    privacyConfig,
+    account?.address
+  );
 
   return (
     <Card className="glassmorphic hover:border-border/50 transition-colors">
@@ -352,7 +399,10 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
               </Badge>
             )}
             {privacyMode !== PrivacyMode.PUBLIC && (
-              <Badge variant="outline" className={`text-xs ${privacyBadge.color}`}>
+              <Badge
+                variant="outline"
+                className={`text-xs ${privacyBadge.color}`}
+              >
                 {privacyBadge.label}
               </Badge>
             )}
@@ -366,7 +416,9 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
         </div>
         <h3 className="text-lg font-semibold mb-2">{market.statement}</h3>
         <div className="text-xs text-muted-foreground flex items-center justify-between">
-          <span>Created by {creatorDisplay}</span>
+          <span>
+            Created by {market.creator.slice(0, 6)}...{market.creator.slice(-4)}
+          </span>
           <span className="text-xs">{totalShares} total shares</span>
         </div>
       </CardHeader>
@@ -376,7 +428,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
             <div className="text-center py-4 px-6 bg-gray-800/50 border border-gray-700/50 rounded-lg">
               <p className="text-sm text-foreground mb-1">Resolved</p>
               <p className="text-2xl font-bold">
-                {market.outcome ? 'YES' : 'NO'}
+                {market.outcome ? "YES" : "NO"}
               </p>
               <p className="text-xs text-muted-foreground mt-2">
                 Final probability: {probabilityYes.toFixed(1)}%
@@ -406,13 +458,15 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                       Redeeming...
                     </span>
                   ) : (
-                    `Redeem ${(userWinningShares / 1_000_000_000).toFixed(4)} SUI`
+                    `Redeem ${(userWinningShares / 1_000_000_000).toFixed(
+                      4
+                    )} SUI`
                   )}
                 </Button>
               </div>
             )}
 
-            {userWinningShares === 0 && (
+            {userWinningShares === 0 && !isCheckingShares && !sharesError && (
               <div className="bg-gray-600/20 border border-gray-600/50 rounded-lg p-4 text-center">
                 <p className="text-sm text-muted-foreground">
                   You don't have any winning shares in this market
@@ -420,11 +474,36 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
               </div>
             )}
 
-            {userWinningShares === null && account && (
+            {isCheckingShares && (
               <div className="bg-gray-600/20 border border-gray-600/50 rounded-lg p-4 text-center">
-                <p className="text-sm text-muted-foreground">
-                  Checking your shares...
+                <div className="flex items-center justify-center gap-2">
+                  <Spinner size="sm" />
+                  <p className="text-sm text-muted-foreground">
+                    Checking your shares...
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {sharesError && !isCheckingShares && (
+              <div className="bg-red-900/20 border border-red-700/50 rounded-lg p-4 text-center space-y-2">
+                <p className="text-sm text-red-400">
+                  Error checking shares: {sharesError}
                 </p>
+                <Button
+                  onClick={() => {
+                    setSharesError(null);
+                    setUserWinningShares(null);
+                    // Trigger re-fetch by updating a dependency
+                    const event = new Event("refetch-shares");
+                    window.dispatchEvent(event);
+                  }}
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                >
+                  Retry
+                </Button>
               </div>
             )}
           </div>
@@ -442,15 +521,19 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                     size="sm"
                     className={`h-auto p-1 text-xs ${
                       isFavorited
-                        ? 'text-yellow-500 hover:text-yellow-400'
-                        : 'hover:text-gray-300'
+                        ? "text-yellow-500 hover:text-yellow-400"
+                        : "hover:text-gray-300"
                     }`}
-                    title={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
+                    title={
+                      isFavorited ? "Remove from favorites" : "Add to favorites"
+                    }
                   >
                     <Star
-                      className={`w-3 h-3 mr-1 ${isFavorited ? 'fill-current' : ''}`}
+                      className={`w-3 h-3 mr-1 ${
+                        isFavorited ? "fill-current" : ""
+                      }`}
                     />
-                    {isFavorited ? 'Saved' : 'Save'}
+                    {isFavorited ? "Saved" : "Save"}
                   </Button>
                   <Button
                     onClick={handleShare}
@@ -462,7 +545,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                     Share
                   </Button>
                   <Button
-                    onClick={() => window.open(`/graph/${market.id}`, '_blank')}
+                    onClick={() => window.open(`/graph/${market.id}`, "_blank")}
                     variant="ghost"
                     size="sm"
                     className="h-auto p-1 text-xs hover:text-gray-300"
@@ -476,7 +559,9 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
               <div className="grid grid-cols-2 gap-3 mb-3">
                 <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50">
                   <p className="text-xs text-foreground mb-1">YES</p>
-                  <p className="text-2xl font-bold">{probabilityYes.toFixed(1)}%</p>
+                  <p className="text-2xl font-bold">
+                    {probabilityYes.toFixed(1)}%
+                  </p>
                   <p className="text-xs text-muted-foreground mt-1">
                     {market.qYes} shares
                   </p>
@@ -485,14 +570,15 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
 
                 <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50">
                   <p className="text-xs text-foreground mb-1">NO</p>
-                  <p className="text-2xl font-bold">{probabilityNo.toFixed(1)}%</p>
+                  <p className="text-2xl font-bold">
+                    {probabilityNo.toFixed(1)}%
+                  </p>
                   <p className="text-xs text-muted-foreground mt-1">
                     {market.qNo} shares
                   </p>
                   <Progress value={probabilityNo} className="mt-2 h-1" />
                 </Card>
               </div>
-
             </div>
 
             {!isClosed && !market.isResolved && (
@@ -503,7 +589,8 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   className="w-full"
                   size="sm"
                 >
-                  {showEarlyResolution ? '▼' : '▶'} Submit Early Resolution Evidence (SEAL)
+                  {showEarlyResolution ? "▼" : "▶"} Submit Early Resolution
+                  Evidence (SEAL)
                 </Button>
 
                 {showEarlyResolution && (
@@ -511,7 +598,9 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                     <EarlyResolutionForm
                       marketId={market.id}
                       marketStatement={market.statement}
-                      oraclePublicKey={process.env.NEXT_PUBLIC_ORACLE_ADDRESS || ''}
+                      oraclePublicKey={
+                        process.env.NEXT_PUBLIC_ORACLE_ADDRESS || ""
+                      }
                     />
                   </div>
                 )}
@@ -523,18 +612,18 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                 <div className="flex gap-2">
                   <Button
                     onClick={() => setBuyingSide(true)}
-                    variant={buyingSide ? 'default' : 'secondary'}
+                    variant={buyingSide ? "default" : "secondary"}
                     className={`flex-1 min-h-12 text-base ${
-                      buyingSide ? 'bg-gray-700 hover:bg-gray-600' : ''
+                      buyingSide ? "bg-gray-700 hover:bg-gray-600" : ""
                     }`}
                   >
                     YES
                   </Button>
                   <Button
                     onClick={() => setBuyingSide(false)}
-                    variant={!buyingSide ? 'default' : 'secondary'}
+                    variant={!buyingSide ? "default" : "secondary"}
                     className={`flex-1 min-h-12 text-base ${
-                      !buyingSide ? 'bg-gray-700 hover:bg-gray-600' : ''
+                      !buyingSide ? "bg-gray-700 hover:bg-gray-600" : ""
                     }`}
                   >
                     NO
@@ -563,7 +652,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                         Buying...
                       </span>
                     ) : (
-                      'Buy'
+                      "Buy"
                     )}
                   </Button>
                 </div>
@@ -583,7 +672,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                     Requesting...
                   </span>
                 ) : (
-                  'Request Resolution'
+                  "Request Resolution"
                 )}
               </Button>
             )}
@@ -591,7 +680,8 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
             {isClosed && !market.isResolved && !canRequestResolution && (
               <Card className="text-center py-3 px-4 bg-gray-800/50 border-gray-700/50">
                 <p className="text-sm text-foreground">
-                  Market closed - Resolution available {formatDate(market.resolveTime)}
+                  Market closed - Resolution available{" "}
+                  {formatDate(market.resolveTime)}
                 </p>
               </Card>
             )}

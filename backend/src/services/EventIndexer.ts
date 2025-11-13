@@ -152,12 +152,6 @@ export class EventIndexer {
     cursor: EventId | null | undefined
   ): Promise<EventExecutionResult> {
     const jobStart = Date.now();
-    console.log(`🔍 [EVENT INDEXER] Executing event job for: ${tracker.type}`);
-    console.log(
-      `   Cursor: ${
-        cursor ? JSON.stringify(cursor) : "null (starting from beginning)"
-      }`
-    );
 
     try {
       const queryStart = Date.now();
@@ -168,29 +162,35 @@ export class EventIndexer {
       });
       const queryTime = Date.now() - queryStart;
 
-      console.log(`   ✅ Query completed in ${queryTime}ms`);
-      console.log(`   Events found: ${data.length}`);
-      console.log(`   Has next page: ${hasNextPage}`);
-      console.log(
-        `   Next cursor: ${nextCursor ? JSON.stringify(nextCursor) : "null"}`
-      );
-
+      // Only log when events are found
       if (data.length > 0) {
+        console.log(
+          `🔍 [EVENT INDEXER] Executing event job for: ${tracker.type}`
+        );
+        console.log(
+          `   Cursor: ${
+            cursor ? JSON.stringify(cursor) : "null (starting from beginning)"
+          }`
+        );
+        console.log(`   ✅ Query completed in ${queryTime}ms`);
+        console.log(`   Events found: ${data.length}`);
+        console.log(`   Has next page: ${hasNextPage}`);
+        console.log(
+          `   Next cursor: ${nextCursor ? JSON.stringify(nextCursor) : "null"}`
+        );
         console.log(`   📋 Processing ${data.length} event(s)...`);
         const handlerStart = Date.now();
         await tracker.handler(data, this.client);
         const handlerTime = Date.now() - handlerStart;
         console.log(`   ✅ Handler completed in ${handlerTime}ms`);
-      } else {
-        console.log(`   ℹ️  No new events found`);
-      }
 
-      if (nextCursor && data.length > 0) {
-        console.log(`   💾 Saving cursor to database...`);
-        const saveStart = Date.now();
-        await this.cursorClient.saveLatestCursor(tracker.type, nextCursor);
-        const saveTime = Date.now() - saveStart;
-        console.log(`   ✅ Cursor saved in ${saveTime}ms`);
+        if (nextCursor) {
+          console.log(`   💾 Saving cursor to database...`);
+          const saveStart = Date.now();
+          await this.cursorClient.saveLatestCursor(tracker.type, nextCursor);
+          const saveTime = Date.now() - saveStart;
+          console.log(`   ✅ Cursor saved in ${saveTime}ms`);
+        }
 
         const jobTime = Date.now() - jobStart;
         console.log(`✅ [EVENT INDEXER] Event job completed in ${jobTime}ms`);
@@ -200,10 +200,7 @@ export class EventIndexer {
         };
       }
 
-      const jobTime = Date.now() - jobStart;
-      console.log(
-        `✅ [EVENT INDEXER] Event job completed in ${jobTime}ms (no new cursor)`
-      );
+      // No events found - return silently
       return {
         cursor: cursor,
         hasNextPage: hasNextPage || false,
@@ -236,24 +233,17 @@ export class EventIndexer {
     }
 
     try {
-      const cursorStart = Date.now();
       const cursor = await this.cursorClient.getLatestCursor(tracker.type);
-      const cursorTime = Date.now() - cursorStart;
-      console.log(
-        `   📍 Cursor retrieved in ${cursorTime}ms for ${tracker.type}`
-      );
-
       const result = await this.executeEventJob(tracker, cursor);
 
       // Schedule next poll
       const delay = result.hasNextPage ? 0 : this.pollingIntervalMs;
-      console.log(
-        `   ⏰ Scheduling next poll in ${delay}ms (${
-          result.hasNextPage
-            ? "immediate (more pages)"
-            : `scheduled (${this.pollingIntervalMs}ms interval)`
-        })`
-      );
+      // Only log scheduling when there are more pages to process immediately
+      if (result.hasNextPage) {
+        console.log(
+          `   ⏰ Scheduling next poll in ${delay}ms (immediate - more pages)`
+        );
+      }
       global.setTimeout(() => {
         this.runEventJob(tracker);
       }, delay);

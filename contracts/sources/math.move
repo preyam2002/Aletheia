@@ -4,6 +4,8 @@ module aletheia::math;
 
 // Constants
 const PRECISION: u128 = 1_000_000_000_000_000_000; // 10^18
+#[allow(unused_const)]
+const E_PRECISION: u128 = 2_718_281_828_000_000_000; // e ≈ 2.718281828 in fixed-point
 
 // Error codes
 const EInvalidInput: u64 = 2;

@@ -156,35 +156,120 @@ print_info "Deploying to Sui $SUI_NETWORK..."
 print_warning "This will use your active Sui address and consume gas coins"
 echo ""
 
-DEPLOY_OUTPUT=$(sui client publish --gas-budget 100000000 --json)
-
-# Extract Package ID
-PACKAGE_ID=$(echo $DEPLOY_OUTPUT | jq -r '.objectChanges[] | select(.type == "published") | .packageId')
-
-if [ -z "$PACKAGE_ID" ] || [ "$PACKAGE_ID" = "null" ]; then
-    print_error "Failed to extract Package ID from deployment output"
-    echo "Deployment output:"
-    echo $DEPLOY_OUTPUT
+# Check gas balance before deploying
+print_info "Checking gas balance..."
+ACTIVE_ADDRESS=$(sui client active-address 2>/dev/null || echo "")
+if [ -z "$ACTIVE_ADDRESS" ]; then
+    print_error "No active Sui address found. Please set one with: sui client switch --address <address>"
     exit 1
 fi
 
-# Try to extract ORACLE_CAP_ID from deployment
-# Look for shared objects first (oracle capabilities are often shared)
-ORACLE_CAP_ID=$(echo $DEPLOY_OUTPUT | jq -r '.objectChanges[] | select(.type == "shared") | .objectId' | head -1)
+# Get gas balance (disable exit on error for this check)
+set +e
+GAS_INFO=$(sui client gas 2>&1)
+GAS_CHECK_EXIT=$?
+set -e
 
-# If not found, look for created objects with capability-related types
-if [ -z "$ORACLE_CAP_ID" ] || [ "$ORACLE_CAP_ID" = "null" ]; then
-    ORACLE_CAP_ID=$(echo $DEPLOY_OUTPUT | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)(cap|oracle)")) | .objectId' | head -1)
+if [ $GAS_CHECK_EXIT -ne 0 ]; then
+    print_warning "Could not check gas balance (this is okay, will attempt deployment anyway)"
+    print_info "Active address: $ACTIVE_ADDRESS"
+else
+    # Try to extract gas balance from output
+    GAS_BALANCE=$(echo "$GAS_INFO" | grep -oE '[0-9]+' | head -1 || echo "0")
+    if [ -z "$GAS_BALANCE" ] || [ "$GAS_BALANCE" = "0" ]; then
+        print_warning "Gas balance appears to be low or zero"
+        print_info "Active address: $ACTIVE_ADDRESS"
+        print_info "You may need to fund your address if deployment fails"
+    else
+        print_status "Gas balance check passed"
+        print_info "Active address: $ACTIVE_ADDRESS"
+    fi
 fi
 
-# If still not found, list all created objects for manual identification
-if [ -z "$ORACLE_CAP_ID" ] || [ "$ORACLE_CAP_ID" = "null" ]; then
-    CREATED_OBJECTS=$(echo $DEPLOY_OUTPUT | jq -r '.objectChanges[] | select(.type == "created") | "\(.objectId) (\(.objectType))"' 2>/dev/null || echo "")
-    if [ ! -z "$CREATED_OBJECTS" ]; then
-        print_info "Created objects (check for Oracle Capability):"
-        echo "$CREATED_OBJECTS" | while read line; do
-            echo "  - $line"
-        done
+# Manual override: Use values from transaction 3mmk66r9drvLL3YmKRTXhp38FKP9biCqynA7cxTxv71u
+# These values are from the successful deployment transaction
+PACKAGE_ID="0x24380152d4282d171022935a27073b8d290c3b84ed96e42b7661d9f90deba171"
+ORACLE_CAP_ID="0x7a902b59e9b49802225f647a77a4e66b604588fe28cc237f2cd1eeb660acd6ef"
+COMMENT_REGISTRY_ID="0x019561471b9f9acb7bafe0b9c7ca4abbb229e3d2d1b861bf78a97da03e7ad077"
+MARKET_REGISTRY_ID="0x496f55c154d9ab60bb09917ac14736ba03bafcaa1a91204ef04679a831fa2b95"
+POOL_REGISTRY_ID="0xe87a6273f1d8360039798936fa30ee79e7aa96238ccd178883579f5d829fefd3"
+UPGRADE_CAP_ID="0x9595ffbed72c2babc15dae2c7b2aa809de8367d8dc2aa550babee4ba15ffad9e"
+
+# Check if manual values are set (skip deployment if so)
+if [ ! -z "$PACKAGE_ID" ] && [ "$PACKAGE_ID" != "null" ]; then
+    print_info "Using manually set deployment values (skipping publish)"
+    print_info "Package ID: $PACKAGE_ID"
+    if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
+        print_info "Oracle Cap ID: $ORACLE_CAP_ID"
+    fi
+else
+    # Attempt deployment and capture both stdout and stderr
+    # Temporarily disable exit on error to capture the output even if it fails
+    print_info "Publishing package..."
+    set +e
+    # Capture stderr separately for error messages, stdout for JSON
+    # Note: sui client publish --json outputs JSON to stdout, but build messages go to stderr
+    DEPLOY_OUTPUT=$(sui client publish --gas-budget 200000000 --json 2>/tmp/sui_deploy_stderr.txt)
+    DEPLOY_EXIT_CODE=$?
+    DEPLOY_STDERR=$(cat /tmp/sui_deploy_stderr.txt 2>/dev/null || echo "")
+    set -e
+
+    # Check if deployment failed
+    if [ $DEPLOY_EXIT_CODE -ne 0 ]; then
+        print_error "Deployment failed with exit code $DEPLOY_EXIT_CODE"
+        echo ""
+        echo "Error output:"
+        echo "$DEPLOY_STDERR" | grep -i "error" || echo "$DEPLOY_STDERR"
+        echo ""
+        
+        # Check for specific error types
+        if echo "$DEPLOY_STDERR" | grep -qi "InsufficientGas"; then
+            print_error "Insufficient gas for deployment. Please fund your address: $ACTIVE_ADDRESS"
+            if [ ! -z "$GAS_BALANCE" ] && [ "$GAS_BALANCE" != "0" ]; then
+                print_info "Current gas balance: $GAS_BALANCE MIST"
+            fi
+            print_info "Required: ~200,000,000 MIST (0.2 SUI)"
+            print_info "You can request testnet SUI from: https://discord.com/channels/916379725201563759/971488439931392130"
+        elif echo "$DEPLOY_STDERR" | grep -qi "UserCancelled"; then
+            print_error "Deployment was cancelled by user"
+        else
+            print_error "Unknown deployment error. Please check the output above."
+        fi
+        rm -f /tmp/sui_deploy_stderr.txt
+        exit 1
+    fi
+
+    # Clean up temp file
+    rm -f /tmp/sui_deploy_stderr.txt
+
+    # Extract Package ID from JSON output (stdout only, stderr was captured separately)
+    PACKAGE_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "published") | .packageId' 2>/dev/null)
+
+    if [ -z "$PACKAGE_ID" ] || [ "$PACKAGE_ID" = "null" ]; then
+        print_error "Failed to extract Package ID from deployment output"
+        echo "Deployment output:"
+        echo "$DEPLOY_OUTPUT"
+        exit 1
+    fi
+
+    # Try to extract ORACLE_CAP_ID from deployment
+    # Look for shared objects first (oracle capabilities are often shared)
+    ORACLE_CAP_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | .objectId' | head -1)
+
+    # If not found, look for created objects with capability-related types
+    if [ -z "$ORACLE_CAP_ID" ] || [ "$ORACLE_CAP_ID" = "null" ]; then
+        ORACLE_CAP_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)(cap|oracle)")) | .objectId' | head -1)
+    fi
+
+    # If still not found, list all created objects for manual identification
+    if [ -z "$ORACLE_CAP_ID" ] || [ "$ORACLE_CAP_ID" = "null" ]; then
+        CREATED_OBJECTS=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | "\(.objectId) (\(.objectType))"' 2>/dev/null || echo "")
+        if [ ! -z "$CREATED_OBJECTS" ]; then
+            print_info "Created objects (check for Oracle Capability):"
+            echo "$CREATED_OBJECTS" | while read line; do
+                echo "  - $line"
+            done
+        fi
     fi
 fi
 

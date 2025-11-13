@@ -127,7 +127,7 @@ fun post_comment_internal(
     parent_id: Option<u64>,
     is_encrypted: bool,
     unlock_price: u64,
-    ctx: &mut TxContext,
+    ctx: &TxContext,
 ) {
     let comment_id = registry.next_comment_id;
     registry.next_comment_id = comment_id + 1;
@@ -234,6 +234,7 @@ public fun purchase_comment_access(
 }
 
 /// Withdraw earnings from encrypted comments (author only)
+#[allow(lint(self_transfer))]
 public fun withdraw_earnings(
     registry: &mut CommentRegistry,
     comment_id: u64,
@@ -255,6 +256,7 @@ public fun withdraw_earnings(
 }
 
 /// Delete a comment (only author can delete)
+#[allow(lint(self_transfer))]
 public fun delete_comment(
     registry: &mut CommentRegistry,
     comment_id: u64,
