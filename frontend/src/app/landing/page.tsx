@@ -277,8 +277,8 @@ export default function LandingPage() {
             className="mt-24 grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto"
           >
             {[
-              { label: "On-Chain Verification", value: "100%", icon: Shield, color: "primary" },
-              { label: "SEAL Encrypted", value: "E2E", icon: Lock, color: "accent" },
+              { label: "Verified Results", value: "100%", icon: Shield, color: "primary" },
+              { label: "Privacy Protected", value: "E2E", icon: Lock, color: "accent" },
               { label: "AI Confidence", value: ">90%", icon: Brain, color: "success" },
             ].map((stat, i) => (
               <motion.div
@@ -488,7 +488,7 @@ export default function LandingPage() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.2 }}
               >
-                A decentralized prediction market powered by LMSR, SEAL encryption, and AI oracles
+                A decentralized prediction market powered by smart pricing algorithms, encryption, and AI verification
               </motion.p>
             </div>
 
@@ -499,39 +499,39 @@ export default function LandingPage() {
                   icon: Users,
                   title: "1. Market Creation",
                   description:
-                    "Anyone can create a prediction market with a claim statement and evidence stored on Walrus",
-                  tech: "Sui Move • LMSR Algorithm • Walrus Storage",
+                    "Anyone can create a prediction market with a claim statement and supporting evidence",
+                  tech: "Smart Contracts • Automated Pricing • Decentralized Storage",
                   color: "primary",
                 },
                 {
                   icon: TrendingUp,
                   title: "2. Dynamic Trading",
                   description:
-                    "Buy YES/NO shares with LMSR price discovery. Prices adjust based on market confidence.",
-                  tech: "Logarithmic Market Scoring Rule • Real-time Probabilities",
+                    "Buy YES/NO shares with intelligent price discovery. Prices adjust based on market confidence.",
+                  tech: "Smart Pricing Algorithm • Real-time Probabilities",
                   color: "accent",
                 },
                 {
                   icon: Lock,
-                  title: "3. SEAL Encryption",
+                  title: "3. Privacy Protection",
                   description:
-                    "Submit early resolution evidence encrypted with SEAL. Only the oracle can decrypt.",
-                  tech: "Identity-Based Encryption • Sui Key Servers • E2E Privacy",
+                    "Submit early resolution evidence with encryption. Only the verification system can decrypt.",
+                  tech: "End-to-End Encryption • Secure Key Management • Privacy First",
                   color: "warning",
                 },
                 {
                   icon: Brain,
-                  title: "4. AI Oracle Verification",
+                  title: "4. AI Verification",
                   description:
-                    "Oracle decrypts evidence, uses AI to analyze, and resolves markets when confidence ≥90%.",
-                  tech: "OpenAI GPT-4 • Automated Resolution • On-chain Verification",
+                    "AI analyzes evidence and resolves markets when confidence reaches 90% or higher.",
+                  tech: "Advanced AI • Automated Resolution • Transparent Verification",
                   color: "success",
                 },
                 {
                   icon: FileCheck,
                   title: "5. Redemption",
                   description:
-                    "Winners redeem shares 1:1 for SUI. Losers receive nothing. All on-chain and transparent.",
+                    "Winners redeem shares 1:1 for tokens. Losers receive nothing. All transparent and automated.",
                   tech: "Smart Contract Payouts • Instant Settlement",
                   color: "primary",
                 },
@@ -598,14 +598,14 @@ export default function LandingPage() {
               </h3>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-6 relative z-10">
                 {[
-                  { name: "Sui Blockchain", desc: "Layer-1 chain", icon: Shield },
-                  { name: "Walrus", desc: "Decentralized storage", icon: Lock },
-                  { name: "SEAL", desc: "Encryption layer", icon: Lock },
-                  { name: "OpenAI", desc: "AI verification", icon: Brain },
-                  { name: "MongoDB", desc: "Event indexing", icon: FileCheck },
-                  { name: "Next.js", desc: "React framework", icon: Zap },
+                  { name: "Blockchain", desc: "Decentralized ledger", icon: Shield },
+                  { name: "Storage", desc: "Decentralized data", icon: Lock },
+                  { name: "Encryption", desc: "Privacy protection", icon: Lock },
+                  { name: "AI", desc: "Smart verification", icon: Brain },
+                  { name: "Database", desc: "Fast indexing", icon: FileCheck },
+                  { name: "Web Framework", desc: "Modern UI", icon: Zap },
                   { name: "TypeScript", desc: "Type safety", icon: Zap },
-                  { name: "Move", desc: "Smart contracts", icon: FileCheck },
+                  { name: "Smart Contracts", desc: "Automated logic", icon: FileCheck },
                 ].map((tech, i) => (
                   <motion.div
                     key={i}
@@ -671,14 +671,14 @@ export default function LandingPage() {
                   icon: Lock,
                   title: "Privacy-First",
                   description:
-                    "SEAL encryption ensures only authorized parties can access sensitive evidence.",
+                    "Strong encryption ensures only authorized parties can access sensitive evidence.",
                   color: "accent",
                 },
                 {
                   icon: TrendingUp,
                   title: "Fair Price Discovery",
                   description:
-                    "LMSR algorithm ensures accurate probability-based pricing for all participants.",
+                    "Smart pricing algorithm ensures accurate probability-based pricing for all participants.",
                   color: "success",
                 },
               ].map((feature, i) => (
@@ -839,13 +839,13 @@ export default function LandingPage() {
             <div className="grid md:grid-cols-2 gap-8">
               {[
                 {
-                  title: "Dynamic Pricing (LMSR)",
-                  description: "Prices automatically adjust based on trades. More YES buyers = higher YES price. The Logarithmic Market Scoring Rule ensures fair pricing for all.",
+                  title: "Dynamic Pricing",
+                  description: "Prices automatically adjust based on trades. More YES buyers = higher YES price. Our smart algorithm ensures fair pricing for all.",
                   icon: TrendingUp,
                 },
                 {
                   title: "Instant Settlement",
-                  description: "When markets resolve, winning shares automatically redeem for 1 SUI each. Losing shares become worthless. All on-chain, no intermediaries.",
+                  description: "When markets resolve, winning shares automatically redeem for 1 token each. Losing shares become worthless. All automated, no intermediaries.",
                   icon: Zap,
                 },
               ].map((item, i) => (
@@ -992,7 +992,7 @@ export default function LandingPage() {
                 {
                   step: "1",
                   title: "Connect Wallet",
-                  description: "Connect your Sui wallet (like Sui Wallet or Martian). No account creation needed - it's all on-chain.",
+                  description: "Connect your digital wallet. No account creation needed - everything is secure and decentralized.",
                   icon: Wallet,
                 },
                 {
@@ -1004,7 +1004,7 @@ export default function LandingPage() {
                 {
                   step: "3",
                   title: "Trade & Earn",
-                  description: "Buy YES or NO shares with SUI. When the market resolves, winning shares redeem for 1 SUI each.",
+                  description: "Buy YES or NO shares with tokens. When the market resolves, winning shares redeem for 1 token each.",
                   icon: Zap,
                 },
               ].map((step, i) => (
@@ -1041,10 +1041,10 @@ export default function LandingPage() {
               transition={{ duration: 0.8, delay: 0.6 }}
             >
               <h3 className="text-2xl font-bold text-foreground mb-4">
-                Need SUI tokens?
+                Need tokens?
               </h3>
               <p className="text-muted-foreground mb-6">
-                Get SUI from exchanges like Binance, Coinbase, or KuCoin. Transfer to your Sui wallet to start trading.
+                Get tokens from exchanges like Binance, Coinbase, or KuCoin. Transfer to your wallet to start trading.
               </p>
               <Link href="/buy-sui">
                 <Button variant="outline" size="lg" className="gap-2">
@@ -1148,7 +1148,7 @@ export default function LandingPage() {
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.3 }}
           >
-            Built with Sui, Walrus, SEAL, and OpenAI
+            Built with blockchain, decentralized storage, encryption, and AI
           </motion.p>
         </div>
       </footer>

@@ -203,7 +203,7 @@ export function LMSRCreateMarketForm() {
 
       console.log("✅ Evidence uploaded:", walrusBlobId);
 
-      setCurrentStep("Building LMSR transaction...");
+      setCurrentStep("Building transaction...");
       setUploadProgress(70);
       const tx = new Transaction();
 
@@ -232,10 +232,10 @@ export function LMSRCreateMarketForm() {
         { transaction: tx },
         {
           onSuccess: (result) => {
-            console.log("LMSR Market created:", result);
+            console.log("Market created:", result);
             setCurrentStep("Finalizing...");
             setUploadProgress(100);
-            showToast("LMSR Market created successfully!", "success");
+            showToast("Market created successfully!", "success");
             // Reset form
             setFormData({
               statement: "",
@@ -255,7 +255,7 @@ export function LMSRCreateMarketForm() {
             }, 1000);
           },
           onError: (error) => {
-            console.error("Error creating LMSR market:", error);
+            console.error("Error creating market:", error);
             const errorMessage = extractTransactionError(error);
             showToast(errorMessage, "error");
             setIsSubmitting(false);
@@ -265,7 +265,7 @@ export function LMSRCreateMarketForm() {
         }
       );
     } catch (error: any) {
-      console.error("Error in LMSR market creation flow:", error);
+      console.error("Error in market creation flow:", error);
       const errorMessage = extractTransactionError(error);
       showToast(errorMessage, "error");
       setIsSubmitting(false);
@@ -280,10 +280,9 @@ export function LMSRCreateMarketForm() {
   return (
     <Card className="glassmorphic">
       <CardHeader>
-        <CardTitle>Create New LMSR Market</CardTitle>
+        <CardTitle>Create New Prediction Market</CardTitle>
         <p className="text-sm text-muted-foreground">
-          LMSR markets have bounded, predictable losses and automatic price
-          balancing
+          Create a market where people can predict outcomes and trade on their beliefs
         </p>
       </CardHeader>
       <CardContent>
@@ -389,8 +388,8 @@ export function LMSRCreateMarketForm() {
             description="Choose how market data is stored and protected"
           >
             <FormField
-              label="Privacy Mode"
-              hint="Select the level of privacy for this market"
+              label="Privacy Level"
+              hint="Select the level of privacy for participants"
             >
               <Select
                 value={formData.privacyMode}
@@ -400,7 +399,7 @@ export function LMSRCreateMarketForm() {
                 disabled={isSubmitting}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select privacy mode" />
+                  <SelectValue placeholder="Select privacy level" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={PrivacyMode.PUBLIC}>
@@ -408,7 +407,7 @@ export function LMSRCreateMarketForm() {
                       <Eye className="h-4 w-4 text-gray-400" />
                       <div className="flex flex-col">
                         <span>Public</span>
-                        <span className="text-xs text-muted-foreground">All data visible</span>
+                        <span className="text-xs text-muted-foreground">All information visible</span>
                       </div>
                     </div>
                   </SelectItem>
@@ -417,7 +416,7 @@ export function LMSRCreateMarketForm() {
                       <Shield className="h-4 w-4 text-blue-400" />
                       <div className="flex flex-col">
                         <span>Anonymous</span>
-                        <span className="text-xs text-muted-foreground">Hide trader identities</span>
+                        <span className="text-xs text-muted-foreground">Hide participant identities</span>
                       </div>
                     </div>
                   </SelectItem>
@@ -425,8 +424,8 @@ export function LMSRCreateMarketForm() {
                     <div className="flex items-center gap-2">
                       <Lock className="h-4 w-4 text-purple-400" />
                       <div className="flex flex-col">
-                        <span>Private (SEAL)</span>
-                        <span className="text-xs text-muted-foreground">Encrypted until resolution</span>
+                        <span>Private</span>
+                        <span className="text-xs text-muted-foreground">Encrypted data until resolution</span>
                       </div>
                     </div>
                   </SelectItem>
@@ -434,8 +433,8 @@ export function LMSRCreateMarketForm() {
                     <div className="flex items-center gap-2">
                       <Server className="h-4 w-4 text-indigo-400" />
                       <div className="flex flex-col">
-                        <span>TEE (Nautilus)</span>
-                        <span className="text-xs text-muted-foreground">Secure computation in TEE</span>
+                        <span>Secure</span>
+                        <span className="text-xs text-muted-foreground">Maximum security and privacy</span>
                       </div>
                     </div>
                   </SelectItem>
@@ -444,27 +443,23 @@ export function LMSRCreateMarketForm() {
             </FormField>
             {formData.privacyMode !== PrivacyMode.PUBLIC && (
               <div className="text-xs text-muted-foreground p-3 bg-muted/30 rounded-lg border border-border/50">
-                {getPrivacyBadge(formData.privacyMode as PrivacyMode).description}
-                {PRIVACY_PRESETS[formData.privacyMode]?.sealEnabled && (
-                  <span className="block mt-1">• Uses SEAL for encryption</span>
-                )}
-                {PRIVACY_PRESETS[formData.privacyMode]?.nautilusEnabled && (
-                  <span className="block mt-1">• Uses Nautilus TEE for secure computation</span>
-                )}
+                {formData.privacyMode === PrivacyMode.ANONYMOUS && "Participant identities will be hidden from public view"}
+                {formData.privacyMode === PrivacyMode.PRIVATE && "Market data will be encrypted until the outcome is determined"}
+                {formData.privacyMode === PrivacyMode.TEE_COMPUTE && "Uses advanced encryption to ensure maximum privacy and security"}
               </div>
             )}
           </FormSection>
 
           <FormSection
-            title="Market Parameters"
-            description="Configure liquidity and funding for your market"
+            title="Market Settings"
+            description="Configure the trading pool and initial deposit for your market"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField
-                label="Liquidity Parameter (b)"
+                label="Market Size"
                 error={touched.liquidityParam ? validationErrors.liquidityParam : undefined}
                 success={touched.liquidityParam && !validationErrors.liquidityParam}
-                hint="Higher value = more liquidity, more subsidy needed (100-100,000 recommended)"
+                hint="Controls how much trading volume your market can handle (100-100,000 recommended)"
                 required
               >
                 <Input
@@ -482,10 +477,10 @@ export function LMSRCreateMarketForm() {
               </FormField>
 
               <FormField
-                label="Initial Funding (SUI)"
+                label="Initial Deposit"
                 error={touched.initialFunding ? validationErrors.initialFunding : undefined}
                 success={touched.initialFunding && !validationErrors.initialFunding}
-                hint={`Max loss: ~${maxLoss} SUI (0.001 - 1000 SUI range)`}
+                hint={`Amount to start the market: 0.001 - 1000 (estimated risk: ~${maxLoss})`}
                 required
               >
                 <Input
@@ -518,13 +513,13 @@ export function LMSRCreateMarketForm() {
           )}
 
           <div className="p-4 bg-muted/50 rounded-lg border border-border/50 text-sm">
-            <p className="font-semibold mb-2 text-foreground">LMSR Market Summary:</p>
+            <p className="font-semibold mb-2 text-foreground">Market Summary:</p>
             <ul className="space-y-1 text-muted-foreground">
-              <li>• Liquidity: {formData.liquidityParam} (b parameter)</li>
-              <li>• Max Loss: ~{maxLoss} SUI</li>
-              <li>• Initial Funding: {formData.initialFunding} SUI</li>
-              <li>• Automatic price balancing (YES + NO = 100%)</li>
-              <li>• Bounded, predictable losses</li>
+              <li>• Market Size: {formData.liquidityParam}</li>
+              <li>• Estimated Risk: ~{maxLoss}</li>
+              <li>• Initial Deposit: {formData.initialFunding}</li>
+              <li>• Probabilities automatically balance (YES + NO = 100%)</li>
+              <li>• Controlled and predictable risk</li>
             </ul>
           </div>
 
@@ -541,7 +536,7 @@ export function LMSRCreateMarketForm() {
                   {currentStep || "Processing..."}
                 </span>
               ) : account ? (
-                "Create LMSR Market"
+                "Create Market"
               ) : (
                 "Connect Wallet to Create"
               )}

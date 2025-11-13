@@ -10,10 +10,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 const navigation = [
   { name: 'Markets', href: '/', icon: Home },
-  { name: 'LMSR Markets', href: '/lmsr', icon: BarChart3 },
+  { name: 'All Markets', href: '/lmsr', icon: BarChart3 },
   { name: 'My Earnings', href: '/earnings', icon: TrendingUp },
   { name: 'Portfolio', href: '/portfolio', icon: Wallet },
-  { name: 'Buy SUI', href: '/buy-sui', icon: CreditCard },
+  { name: 'Buy Tokens', href: '/buy-sui', icon: CreditCard },
 ];
 
 export function Sidebar() {
@@ -219,10 +219,10 @@ export function Sidebar() {
           >
             <div className="text-xs text-muted-foreground text-center space-y-1">
               <p className="flex items-center justify-center gap-1">
-                <span className="text-primary">●</span> Built on Sui
+                <span className="text-primary">●</span> Blockchain Powered
               </p>
               <p className="flex items-center justify-center gap-1">
-                <span className="text-accent">●</span> Powered by LMSR
+                <span className="text-accent">●</span> Smart Pricing
               </p>
             </div>
           </motion.div>

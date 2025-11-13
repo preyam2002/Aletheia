@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 
 const navigation = [
   { name: 'Markets', href: '/', icon: Home },
-  { name: 'LMSR', href: '/lmsr', icon: BarChart3 },
+  { name: 'Explore', href: '/lmsr', icon: BarChart3 },
   { name: 'Earnings', href: '/earnings', icon: TrendingUp },
   { name: 'Portfolio', href: '/portfolio', icon: Wallet },
 ];

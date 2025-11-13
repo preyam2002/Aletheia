@@ -314,7 +314,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       {
         onSuccess: () => {
           const sharesSui = (userWinningShares / 1_000_000_000).toFixed(4);
-          showToast(`Successfully redeemed ${sharesSui} SUI!`, "success");
+          showToast(`Successfully redeemed ${sharesSui} tokens!`, "success");
           setUserWinningShares(null);
           onRefresh?.();
         },
@@ -430,7 +430,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       <CardHeader className="relative z-10">
         <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
           <div className="flex gap-2 flex-wrap">
-            <Badge variant="secondary">LMSR Market</Badge>
+            <Badge variant="secondary">Prediction Market</Badge>
             {categoryInfo && CategoryIcon && (
               <Badge
                 variant="outline"
@@ -449,11 +449,11 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
               </Badge>
             )}
             <Badge variant="outline" className={`text-xs ${liquidityColor}`}>
-              Liquidity: {liquidityLevel}
+              Activity: {liquidityLevel}
             </Badge>
           </div>
           <Badge variant="outline" className="text-xs">
-            b={market.liquidityParam}
+            Size: {market.liquidityParam}
           </Badge>
         </div>
         <h3 className="text-lg font-semibold mb-2">{market.statement}</h3>
@@ -485,7 +485,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                       Your Winning Shares
                     </p>
                     <p className="text-2xl font-bold mt-1">
-                      {(userWinningShares / 1_000_000_000).toFixed(4)} SUI
+                      {(userWinningShares / 1_000_000_000).toFixed(4)} tokens
                     </p>
                   </div>
                 </div>
@@ -502,7 +502,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   ) : (
                     `Redeem ${(userWinningShares / 1_000_000_000).toFixed(
                       4
-                    )} SUI`
+                    )} tokens`
                   )}
                 </Button>
               </div>
@@ -639,7 +639,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   size="sm"
                 >
                   {showEarlyResolution ? "▼" : "▶"} Submit Early Resolution
-                  Evidence (SEAL)
+                  Evidence
                 </Button>
 
                 {showEarlyResolution && (
@@ -684,7 +684,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                     type="number"
                     value={buyAmount}
                     onChange={(e) => setBuyAmount(e.target.value)}
-                    placeholder="Amount in SUI"
+                    placeholder="Amount"
                     className="flex-1 min-h-12 text-base"
                     step="0.1"
                     min="0"

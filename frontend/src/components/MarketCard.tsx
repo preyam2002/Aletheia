@@ -483,7 +483,7 @@ export function MarketCard({ market }: MarketCardProps) {
                   Market Odds
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  Pool: {(totalPool / 1_000_000_000).toFixed(2)} SUI
+                  Pool: {(totalPool / 1_000_000_000).toFixed(2)} tokens
                 </span>
               </div>
 
@@ -492,7 +492,7 @@ export function MarketCard({ market }: MarketCardProps) {
                   <p className="text-xs text-foreground mb-1">YES</p>
                   <p className="text-2xl font-bold">{yesOdds.toFixed(1)}%</p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {(market.yesPool / 1_000_000_000).toFixed(2)} SUI
+                    {(market.yesPool / 1_000_000_000).toFixed(2)} tokens
                   </p>
                   <Progress value={yesOdds} className="mt-2 h-1" />
                 </Card>
@@ -501,7 +501,7 @@ export function MarketCard({ market }: MarketCardProps) {
                   <p className="text-xs text-foreground mb-1">NO</p>
                   <p className="text-2xl font-bold">{noOdds.toFixed(1)}%</p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {(market.noPool / 1_000_000_000).toFixed(2)} SUI
+                    {(market.noPool / 1_000_000_000).toFixed(2)} tokens
                   </p>
                   <Progress value={noOdds} className="mt-2 h-1" />
                 </Card>
@@ -610,7 +610,7 @@ export function MarketCard({ market }: MarketCardProps) {
                     type="number"
                     value={stakeAmount}
                     onChange={(e) => setStakeAmount(e.target.value)}
-                    placeholder="Amount in SUI"
+                    placeholder="Amount"
                     className="flex-1"
                     step="0.1"
                     min="0"
