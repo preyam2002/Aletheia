@@ -126,7 +126,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
         const timeoutPromise = new Promise<never>((_, reject) => {
           setTimeout(
             () => reject(new Error("Request timeout after 10 seconds")),
-            100000
+            600000
           );
         });
 
@@ -208,7 +208,10 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
 
     const treasuryId = getTreasuryId();
     if (!treasuryId) {
-      showToast("Treasury not configured. Please contact support.", "error");
+      showToast(
+        "Treasury not configured. Please set NEXT_PUBLIC_TREASURY_ID in .env.local. Run: npx tsx scripts/find-treasury.ts",
+        "error"
+      );
       return;
     }
 

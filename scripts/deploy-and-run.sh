@@ -279,6 +279,14 @@ else
     if [ -z "$COMMENT_REGISTRY_ID" ] || [ "$COMMENT_REGISTRY_ID" = "null" ]; then
         COMMENT_REGISTRY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)CommentRegistry")) | .objectId' | head -1)
     fi
+
+    # Extract ProtocolTreasury ID (created as shared object by init function)
+    TREASURY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)ProtocolTreasury")) | .objectId' | head -1)
+
+    # If not found, try looking in created objects
+    if [ -z "$TREASURY_ID" ] || [ "$TREASURY_ID" = "null" ]; then
+        TREASURY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)ProtocolTreasury")) | .objectId' | head -1)
+    fi
 fi
 
 cd ..
@@ -293,6 +301,11 @@ if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
     print_info "Comment Registry ID: $COMMENT_REGISTRY_ID"
 else
     print_warning "Comment Registry ID not found in deployment - you may need to set it manually"
+fi
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    print_info "Treasury ID: $TREASURY_ID"
+else
+    print_warning "Treasury ID not found in deployment - you may need to set it manually"
 fi
 echo ""
 
@@ -348,6 +361,10 @@ update_env_var frontend/.env.local "NEXT_PUBLIC_WALRUS_AGGREGATOR" "$WALRUS_AGGR
 if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
     update_env_var frontend/.env.local "NEXT_PUBLIC_COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
     print_status "Updated frontend/.env.local with COMMENT_REGISTRY_ID"
+fi
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    update_env_var frontend/.env.local "NEXT_PUBLIC_TREASURY_ID" "$TREASURY_ID"
+    print_status "Updated frontend/.env.local with NEXT_PUBLIC_TREASURY_ID"
 fi
 
 # Try to derive ORACLE_ADDRESS from ORACLE_PRIVATE_KEY if available

@@ -17,13 +17,35 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { LoadingState } from "@/components/ui/loading-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { ArrowLeft, MessageSquare, TrendingUp, TrendingDown, BarChart3, Calendar, User } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+import {
+  ArrowLeft,
+  MessageSquare,
+  TrendingUp,
+  TrendingDown,
+  BarChart3,
+  Calendar,
+  User,
+} from "lucide-react";
 import { useProbabilityHistory } from "@/hooks/useProbabilityHistory";
 import { CommentSection } from "@/components/CommentSection";
 import { motion, AnimatePresence } from "framer-motion";
-import { withRetry, formatErrorMessage } from "@/lib/utils";
+import {
+  withRetry,
+  formatErrorMessage,
+  extractTransactionError,
+} from "@/lib/utils";
+import {
+  useSignAndExecuteTransaction,
+  useCurrentAccount,
+} from "@mysten/dapp-kit";
+import { Transaction } from "@mysten/sui/transactions";
+import { PACKAGE_ID } from "@/lib/suiClient";
+import { useToast } from "@/hooks/useToast";
+import { calculateTotalCost, getTreasuryId } from "@/lib/fees";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
@@ -38,6 +60,8 @@ interface Market {
   qNo: number;
   closeTime: number;
   resolveTime: number;
+  isResolved?: boolean;
+  outcome?: boolean;
 }
 
 export default function GraphPage() {
@@ -52,6 +76,14 @@ export default function GraphPage() {
     marketId,
     500
   );
+
+  // Trading state
+  const account = useCurrentAccount();
+  const { mutate: signAndExecute } = useSignAndExecuteTransaction();
+  const { showToast } = useToast();
+  const [buyAmount, setBuyAmount] = useState("");
+  const [buyingSide, setBuyingSide] = useState<boolean>(true); // true = YES
+  const [isBuying, setIsBuying] = useState(false);
 
   const fetchMarket = async () => {
     setLoading(true);
@@ -101,6 +133,84 @@ export default function GraphPage() {
     chartData.length > 0 ? chartData[chartData.length - 1].no : 50;
   const change24h = chartData.length > 1 ? currentYes - chartData[0].yes : 0;
 
+  const isClosed = market ? Date.now() > market.closeTime : false;
+  const isResolved = market?.isResolved || false;
+
+  const handleBuy = () => {
+    if (!account || !buyAmount) {
+      showToast("Please connect wallet and enter amount", "error");
+      return;
+    }
+
+    const amount = parseFloat(buyAmount);
+    if (amount <= 0) {
+      showToast("Please enter a valid amount", "error");
+      return;
+    }
+
+    const treasuryId = getTreasuryId();
+    if (!treasuryId) {
+      showToast("Treasury not configured. Please contact support.", "error");
+      return;
+    }
+
+    setIsBuying(true);
+
+    // Calculate total cost including fee
+    const { total } = calculateTotalCost(amount);
+    const totalMist = Math.floor(total * 1_000_000_000);
+
+    const tx = new Transaction();
+    const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(totalMist)]);
+
+    // Calculate approximate quantity (simplified)
+    const quantity = Math.floor(amount * 1_000_000_000);
+
+    if (buyingSide) {
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_simple::buy_yes`,
+        arguments: [
+          tx.object(marketId),
+          tx.object(treasuryId),
+          tx.pure.u64(quantity),
+          coin,
+        ],
+      });
+    } else {
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_simple::buy_no`,
+        arguments: [
+          tx.object(marketId),
+          tx.object(treasuryId),
+          tx.pure.u64(quantity),
+          coin,
+        ],
+      });
+    }
+
+    signAndExecute(
+      { transaction: tx },
+      {
+        onSuccess: () => {
+          showToast(
+            `${buyingSide ? "YES" : "NO"} shares purchased!`,
+            "success"
+          );
+          setBuyAmount("");
+          fetchMarket();
+        },
+        onError: (error) => {
+          console.error("Error buying shares:", error);
+          const errorMessage = extractTransactionError(error);
+          showToast(errorMessage, "error");
+        },
+        onSettled: () => {
+          setIsBuying(false);
+        },
+      }
+    );
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
@@ -137,7 +247,7 @@ export default function GraphPage() {
             title="Failed to Load Market"
             message={error}
             onRetry={fetchMarket}
-            type={error.includes('network') ? 'network' : 'error'}
+            type={error.includes("network") ? "network" : "error"}
           />
         </div>
       </div>
@@ -227,7 +337,10 @@ export default function GraphPage() {
                   {
                     label: "YES Probability",
                     value: `${currentYes.toFixed(1)}%`,
-                    change: change24h !== 0 ? `${change24h > 0 ? "+" : ""}${change24h.toFixed(1)}%` : null,
+                    change:
+                      change24h !== 0
+                        ? `${change24h > 0 ? "+" : ""}${change24h.toFixed(1)}%`
+                        : null,
                     icon: TrendingUp,
                     color: "text-green-500",
                     bgColor: "bg-green-500/10",
@@ -274,9 +387,7 @@ export default function GraphPage() {
                         </div>
                         {stat.change && (
                           <Badge
-                            variant={
-                              change24h > 0 ? "default" : "destructive"
-                            }
+                            variant={change24h > 0 ? "default" : "destructive"}
                             className="mt-2"
                           >
                             {stat.change} change
@@ -295,6 +406,77 @@ export default function GraphPage() {
             </CardContent>
           </Card>
         </motion.div>
+
+        {/* Trading Section */}
+        {!isClosed && !isResolved && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.25 }}
+          >
+            <Card className="glassmorphic mb-6 shadow-xl hover:shadow-2xl transition-shadow duration-300">
+              <CardHeader>
+                <CardTitle className="text-xl md:text-2xl font-bold">
+                  Place a Trade
+                </CardTitle>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Buy YES or NO shares to participate in this market
+                </p>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => setBuyingSide(true)}
+                      variant={buyingSide ? "default" : "secondary"}
+                      className={`flex-1 min-h-12 text-base ${
+                        buyingSide ? "bg-green-600 hover:bg-green-700" : ""
+                      }`}
+                    >
+                      YES
+                    </Button>
+                    <Button
+                      onClick={() => setBuyingSide(false)}
+                      variant={!buyingSide ? "default" : "secondary"}
+                      className={`flex-1 min-h-12 text-base ${
+                        !buyingSide ? "bg-red-600 hover:bg-red-700" : ""
+                      }`}
+                    >
+                      NO
+                    </Button>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Input
+                      type="number"
+                      value={buyAmount}
+                      onChange={(e) => setBuyAmount(e.target.value)}
+                      placeholder="Amount in SUI"
+                      className="flex-1 min-h-12 text-base"
+                      step="0.1"
+                      min="0"
+                      disabled={isBuying}
+                    />
+                    <Button
+                      onClick={handleBuy}
+                      disabled={!account || !buyAmount || isBuying}
+                      className="min-h-12 px-6"
+                    >
+                      {isBuying ? (
+                        <span className="flex items-center gap-2">
+                          <Spinner size="sm" />
+                          Buying...
+                        </span>
+                      ) : (
+                        "Buy"
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
 
         {/* Chart Controls */}
         <motion.div
@@ -351,130 +533,150 @@ export default function GraphPage() {
                   </p>
                 </div>
               ) : (
-              <ResponsiveContainer width="100%" height={500}>
-                {chartType === "area" ? (
-                  <AreaChart data={chartData}>
-                    <defs>
-                      <linearGradient id="colorYes" x1="0" y1="0" x2="0" y2="1">
-                        <stop
-                          offset="5%"
-                          stopColor="#10b981"
-                          stopOpacity={0.6}
-                        />
-                        <stop
-                          offset="95%"
-                          stopColor="#10b981"
-                          stopOpacity={0.05}
-                        />
-                      </linearGradient>
-                      <linearGradient id="colorNo" x1="0" y1="0" x2="0" y2="1">
-                        <stop
-                          offset="5%"
-                          stopColor="#ef4444"
-                          stopOpacity={0.6}
-                        />
-                        <stop
-                          offset="95%"
-                          stopColor="#ef4444"
-                          stopOpacity={0.05}
-                        />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
-                    <XAxis
-                      dataKey="time"
-                      stroke="hsl(var(--muted-foreground))"
-                      style={{ fontSize: "12px" }}
-                    />
-                    <YAxis
-                      domain={[0, 100]}
-                      stroke="hsl(var(--muted-foreground))"
-                      style={{ fontSize: "12px" }}
-                      tickFormatter={(value) => `${value}%`}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px",
-                        backdropFilter: "blur(20px)",
-                      }}
-                      labelStyle={{ color: "hsl(var(--foreground))" }}
-                      formatter={(value: number) => [
-                        `${value.toFixed(2)}%`,
-                        "",
-                      ]}
-                    />
-                    <Legend />
-                    <Area
-                      type="monotone"
-                      dataKey="yes"
-                      stroke="#10b981"
-                      fillOpacity={1}
-                      fill="url(#colorYes)"
-                      strokeWidth={3}
-                      name="YES Probability"
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="no"
-                      stroke="#ef4444"
-                      fillOpacity={1}
-                      fill="url(#colorNo)"
-                      strokeWidth={3}
-                      name="NO Probability"
-                    />
-                  </AreaChart>
-                ) : (
-                  <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
-                    <XAxis
-                      dataKey="time"
-                      stroke="hsl(var(--muted-foreground))"
-                      style={{ fontSize: "12px" }}
-                    />
-                    <YAxis
-                      domain={[0, 100]}
-                      stroke="hsl(var(--muted-foreground))"
-                      style={{ fontSize: "12px" }}
-                      tickFormatter={(value) => `${value}%`}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px",
-                        backdropFilter: "blur(20px)",
-                      }}
-                      labelStyle={{ color: "hsl(var(--foreground))" }}
-                      formatter={(value: number) => [
-                        `${value.toFixed(2)}%`,
-                        "",
-                      ]}
-                    />
-                    <Legend />
-                    <Line
-                      type="monotone"
-                      dataKey="yes"
-                      stroke="#10b981"
-                      strokeWidth={3}
-                      name="YES Probability"
-                      dot={false}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="no"
-                      stroke="#ef4444"
-                      strokeWidth={3}
-                      name="NO Probability"
-                      dot={false}
-                    />
-                  </LineChart>
-                )}
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
+                <ResponsiveContainer width="100%" height={500}>
+                  {chartType === "area" ? (
+                    <AreaChart data={chartData}>
+                      <defs>
+                        <linearGradient
+                          id="colorYes"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="5%"
+                            stopColor="#10b981"
+                            stopOpacity={0.6}
+                          />
+                          <stop
+                            offset="95%"
+                            stopColor="#10b981"
+                            stopOpacity={0.05}
+                          />
+                        </linearGradient>
+                        <linearGradient
+                          id="colorNo"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="5%"
+                            stopColor="#ef4444"
+                            stopOpacity={0.6}
+                          />
+                          <stop
+                            offset="95%"
+                            stopColor="#ef4444"
+                            stopOpacity={0.05}
+                          />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="hsl(var(--border))"
+                        opacity={0.3}
+                      />
+                      <XAxis
+                        dataKey="time"
+                        stroke="hsl(var(--muted-foreground))"
+                        style={{ fontSize: "12px" }}
+                      />
+                      <YAxis
+                        domain={[0, 100]}
+                        stroke="hsl(var(--muted-foreground))"
+                        style={{ fontSize: "12px" }}
+                        tickFormatter={(value) => `${value}%`}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "hsl(var(--card))",
+                          border: "1px solid hsl(var(--border))",
+                          borderRadius: "8px",
+                          backdropFilter: "blur(20px)",
+                        }}
+                        labelStyle={{ color: "hsl(var(--foreground))" }}
+                        formatter={(value: number) => [
+                          `${value.toFixed(2)}%`,
+                          "",
+                        ]}
+                      />
+                      <Legend />
+                      <Area
+                        type="monotone"
+                        dataKey="yes"
+                        stroke="#10b981"
+                        fillOpacity={1}
+                        fill="url(#colorYes)"
+                        strokeWidth={3}
+                        name="YES Probability"
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="no"
+                        stroke="#ef4444"
+                        fillOpacity={1}
+                        fill="url(#colorNo)"
+                        strokeWidth={3}
+                        name="NO Probability"
+                      />
+                    </AreaChart>
+                  ) : (
+                    <LineChart data={chartData}>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="hsl(var(--border))"
+                        opacity={0.3}
+                      />
+                      <XAxis
+                        dataKey="time"
+                        stroke="hsl(var(--muted-foreground))"
+                        style={{ fontSize: "12px" }}
+                      />
+                      <YAxis
+                        domain={[0, 100]}
+                        stroke="hsl(var(--muted-foreground))"
+                        style={{ fontSize: "12px" }}
+                        tickFormatter={(value) => `${value}%`}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "hsl(var(--card))",
+                          border: "1px solid hsl(var(--border))",
+                          borderRadius: "8px",
+                          backdropFilter: "blur(20px)",
+                        }}
+                        labelStyle={{ color: "hsl(var(--foreground))" }}
+                        formatter={(value: number) => [
+                          `${value.toFixed(2)}%`,
+                          "",
+                        ]}
+                      />
+                      <Legend />
+                      <Line
+                        type="monotone"
+                        dataKey="yes"
+                        stroke="#10b981"
+                        strokeWidth={3}
+                        name="YES Probability"
+                        dot={false}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="no"
+                        stroke="#ef4444"
+                        strokeWidth={3}
+                        name="NO Probability"
+                        dot={false}
+                      />
+                    </LineChart>
+                  )}
+                </ResponsiveContainer>
+              )}
+            </CardContent>
+          </Card>
         </motion.div>
 
         {/* Comments Section */}
