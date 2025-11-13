@@ -45,6 +45,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   );
   const [isCheckingShares, setIsCheckingShares] = useState(false);
   const [sharesError, setSharesError] = useState<string | null>(null);
+  const [sharesRefetchTrigger, setSharesRefetchTrigger] = useState(0);
   const [showEarlyResolution, setShowEarlyResolution] = useState(false);
 
   const isFavorited = isFavorite(market.id);
@@ -176,7 +177,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     return () => {
       cancelled = true;
     };
-  }, [account, market.id, market.isResolved, market.outcome, suiClient]);
+  }, [account, market.id, market.isResolved, market.outcome, suiClient, sharesRefetchTrigger]);
 
   const handleBuy = () => {
     if (!account || !buyAmount) {
@@ -494,9 +495,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   onClick={() => {
                     setSharesError(null);
                     setUserWinningShares(null);
-                    // Trigger re-fetch by updating a dependency
-                    const event = new Event("refetch-shares");
-                    window.dispatchEvent(event);
+                    setSharesRefetchTrigger(prev => prev + 1);
                   }}
                   variant="outline"
                   size="sm"
