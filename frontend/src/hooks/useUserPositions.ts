@@ -82,21 +82,21 @@ export function useUserPositions(markets: LMSRMarket[]): UseUserPositionsReturn 
           });
 
           // Parse YES shares
-          let yesSharesRaw = 0n;
+          let yesSharesRaw = BigInt(0);
           if (resultYes.results?.[0]?.returnValues?.[0]) {
             const [bytes] = resultYes.results[0].returnValues[0];
             yesSharesRaw = parseBigIntFromBytes(bytes);
           }
 
           // Parse NO shares
-          let noSharesRaw = 0n;
+          let noSharesRaw = BigInt(0);
           if (resultNo.results?.[0]?.returnValues?.[0]) {
             const [bytes] = resultNo.results[0].returnValues[0];
             noSharesRaw = parseBigIntFromBytes(bytes);
           }
 
           // Only add if user has shares
-          if (yesSharesRaw > 0n || noSharesRaw > 0n) {
+          if (yesSharesRaw > BigInt(0) || noSharesRaw > BigInt(0)) {
             const yesShares = Number(yesSharesRaw) / 1_000_000_000;
             const noShares = Number(noSharesRaw) / 1_000_000_000;
 
@@ -152,18 +152,26 @@ export function useUserPositions(markets: LMSRMarket[]): UseUserPositionsReturn 
   };
 }
 
-// Helper function to parse u64 from base64 bytes (little-endian)
-function parseBigIntFromBytes(base64Bytes: string): bigint {
-  const binaryString = atob(base64Bytes);
-  const uint8Array = new Uint8Array(binaryString.length);
-  for (let i = 0; i < binaryString.length; i++) {
-    uint8Array[i] = binaryString.charCodeAt(i);
+// Helper function to parse u64 from bytes (little-endian)
+function parseBigIntFromBytes(bytes: number[] | string): bigint {
+  let uint8Array: Uint8Array;
+
+  if (typeof bytes === 'string') {
+    // Handle base64 string
+    const binaryString = atob(bytes);
+    uint8Array = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      uint8Array[i] = binaryString.charCodeAt(i);
+    }
+  } else {
+    // Handle number array
+    uint8Array = new Uint8Array(bytes);
   }
 
   // Read as little-endian u64 (8 bytes)
-  let value = 0n;
+  let value = BigInt(0);
   for (let i = 0; i < Math.min(8, uint8Array.length); i++) {
-    value += BigInt(uint8Array[i]) << (BigInt(i) * 8n);
+    value += BigInt(uint8Array[i]) << (BigInt(i) * BigInt(8));
   }
   return value;
 }

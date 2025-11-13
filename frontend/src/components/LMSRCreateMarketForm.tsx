@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   useCurrentAccount,
   useSignAndExecuteTransaction,
@@ -11,15 +11,22 @@ import { uploadToWalrus } from "@/lib/walrus";
 import { useToast } from "@/hooks/useToast";
 import { useLMSRMarkets } from "@/hooks/useLMSRMarkets";
 import { extractTransactionError } from "@/lib/utils";
+import {
+  validateMarketStatement,
+  validateEvidence,
+  validateResolveDate,
+  validateLiquidityParam,
+  validateInitialFunding,
+} from "@/lib/validation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FormField, FormSection, FormActions } from "@/components/ui/form-field";
 import { MARKET_CATEGORIES } from "@/lib/categories";
 import { PrivacyMode, PRIVACY_PRESETS, getPrivacyBadge } from "@/lib/privacy";
 import { Shield, Lock, Eye, Server } from "lucide-react";
@@ -42,6 +49,52 @@ export function LMSRCreateMarketForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState<string>("");
+  const [validationErrors, setValidationErrors] = useState<{
+    statement?: string;
+    evidence?: string;
+    resolveTime?: string;
+    liquidityParam?: string;
+    initialFunding?: string;
+  }>({});
+  const [touched, setTouched] = useState<{
+    statement?: boolean;
+    evidence?: boolean;
+    resolveTime?: boolean;
+    liquidityParam?: boolean;
+    initialFunding?: boolean;
+  }>({});
+
+  // Real-time validation
+  useEffect(() => {
+    const errors: typeof validationErrors = {};
+
+    if (touched.statement) {
+      const result = validateMarketStatement(formData.statement);
+      if (!result.valid) errors.statement = result.error;
+    }
+
+    if (touched.evidence) {
+      const result = validateEvidence(formData.evidence);
+      if (!result.valid) errors.evidence = result.error;
+    }
+
+    if (touched.resolveTime && formData.resolveTime) {
+      const result = validateResolveDate(formData.resolveTime);
+      if (!result.valid) errors.resolveTime = result.error;
+    }
+
+    if (touched.liquidityParam) {
+      const result = validateLiquidityParam(formData.liquidityParam);
+      if (!result.valid) errors.liquidityParam = result.error;
+    }
+
+    if (touched.initialFunding) {
+      const result = validateInitialFunding(formData.initialFunding, formData.liquidityParam);
+      if (!result.valid) errors.initialFunding = result.error;
+    }
+
+    setValidationErrors(errors);
+  }, [formData, touched]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,14 +104,36 @@ export function LMSRCreateMarketForm() {
       return;
     }
 
-    // Validate initial funding
-    const initialFundingAmount = parseFloat(formData.initialFunding);
-    if (initialFundingAmount < 0.001) {
-      showToast("Initial funding must be at least 0.001 SUI", "error");
+    // Mark all fields as touched to show validation errors
+    setTouched({
+      statement: true,
+      evidence: true,
+      resolveTime: true,
+      liquidityParam: true,
+      initialFunding: true,
+    });
+
+    // Check for validation errors
+    if (Object.keys(validationErrors).length > 0) {
+      showToast("Please fix all validation errors before submitting", "error");
       return;
     }
-    if (initialFundingAmount > 1000) {
-      showToast("Initial funding cannot exceed 1000 SUI", "error");
+
+    // Validate all fields before submission
+    const statementResult = validateMarketStatement(formData.statement);
+    const evidenceResult = validateEvidence(formData.evidence);
+    const resolveDateResult = validateResolveDate(formData.resolveTime);
+    const liquidityResult = validateLiquidityParam(formData.liquidityParam);
+    const fundingResult = validateInitialFunding(formData.initialFunding, formData.liquidityParam);
+
+    if (
+      !statementResult.valid ||
+      !evidenceResult.valid ||
+      !resolveDateResult.valid ||
+      !liquidityResult.valid ||
+      !fundingResult.valid
+    ) {
+      showToast("Please fix all validation errors before submitting", "error");
       return;
     }
 
@@ -171,6 +246,8 @@ export function LMSRCreateMarketForm() {
               category: "other",
               privacyMode: PrivacyMode.PUBLIC,
             });
+            setTouched({});
+            setValidationErrors({});
             setTimeout(() => {
               setIsSubmitting(false);
               setUploadProgress(0);
@@ -210,103 +287,163 @@ export function LMSRCreateMarketForm() {
         </p>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="statement">Market Statement</Label>
-            <Input
-              id="statement"
-              type="text"
-              value={formData.statement}
-              onChange={(e) =>
-                setFormData({ ...formData, statement: e.target.value })
-              }
-              placeholder="e.g., Bitcoin will reach $100k by end of 2025"
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <FormSection
+            title="Market Details"
+            description="Define the prediction statement and basic information"
+          >
+            <FormField
+              label="Market Statement"
+              error={touched.statement ? validationErrors.statement : undefined}
+              success={touched.statement && !validationErrors.statement && formData.statement.length > 0}
+              hint="Must be a clear yes/no question ending with '?'"
               required
-              disabled={isSubmitting}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="category">Category</Label>
-            <Select
-              value={formData.category}
-              onValueChange={(value) =>
-                setFormData({ ...formData, category: value })
-              }
-              disabled={isSubmitting}
             >
-              <SelectTrigger>
-                <SelectValue placeholder="Select a category" />
-              </SelectTrigger>
-              <SelectContent>
-                {MARKET_CATEGORIES.map((cat) => {
-                  const Icon = cat.icon;
-                  return (
-                    <SelectItem key={cat.id} value={cat.id}>
-                      <div className="flex items-center gap-2">
-                        <Icon className={`h-4 w-4 ${cat.color}`} />
-                        <span>{cat.label}</span>
+              <Input
+                id="statement"
+                type="text"
+                value={formData.statement}
+                onChange={(e) => {
+                  setFormData({ ...formData, statement: e.target.value });
+                  setTouched({ ...touched, statement: true });
+                }}
+                onBlur={() => setTouched({ ...touched, statement: true })}
+                placeholder="e.g., Will Bitcoin reach $100k by end of 2025?"
+                disabled={isSubmitting}
+              />
+            </FormField>
+
+            <FormField
+              label="Category"
+              hint="Choose the category that best describes your market"
+            >
+              <Select
+                value={formData.category}
+                onValueChange={(value) =>
+                  setFormData({ ...formData, category: value })
+                }
+                disabled={isSubmitting}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MARKET_CATEGORIES.map((cat) => {
+                    const Icon = cat.icon;
+                    return (
+                      <SelectItem key={cat.id} value={cat.id}>
+                        <div className="flex items-center gap-2">
+                          <Icon className={`h-4 w-4 ${cat.color}`} />
+                          <span>{cat.label}</span>
+                        </div>
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </FormField>
+
+            <FormField
+              label="Evidence"
+              error={touched.evidence ? validationErrors.evidence : undefined}
+              success={touched.evidence && !validationErrors.evidence && formData.evidence.length > 0}
+              hint="Provide context and sources that support this prediction"
+              required
+            >
+              <Textarea
+                id="evidence"
+                value={formData.evidence}
+                onChange={(e) => {
+                  setFormData({ ...formData, evidence: e.target.value });
+                  setTouched({ ...touched, evidence: true });
+                }}
+                onBlur={() => setTouched({ ...touched, evidence: true })}
+                placeholder="Provide evidence or context for this claim..."
+                className="min-h-[100px]"
+                disabled={isSubmitting}
+              />
+            </FormField>
+
+            <FormField
+              label="Resolve Date"
+              error={touched.resolveTime ? validationErrors.resolveTime : undefined}
+              success={touched.resolveTime && !validationErrors.resolveTime && formData.resolveTime.length > 0}
+              hint="When the oracle should resolve this market (24 hours - 1 year from now)"
+              required
+            >
+              <DatePicker
+                id="resolveTime"
+                value={formData.resolveTime}
+                onChange={(value) => {
+                  setFormData({ ...formData, resolveTime: value });
+                  setTouched({ ...touched, resolveTime: true });
+                }}
+                placeholder="Select resolve date"
+                disabled={isSubmitting}
+              />
+            </FormField>
+          </FormSection>
+
+          <FormSection
+            title="Privacy Settings"
+            description="Choose how market data is stored and protected"
+          >
+            <FormField
+              label="Privacy Mode"
+              hint="Select the level of privacy for this market"
+            >
+              <Select
+                value={formData.privacyMode}
+                onValueChange={(value) =>
+                  setFormData({ ...formData, privacyMode: value as PrivacyMode })
+                }
+                disabled={isSubmitting}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select privacy mode" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={PrivacyMode.PUBLIC}>
+                    <div className="flex items-center gap-2">
+                      <Eye className="h-4 w-4 text-gray-400" />
+                      <div className="flex flex-col">
+                        <span>Public</span>
+                        <span className="text-xs text-muted-foreground">All data visible</span>
                       </div>
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="privacyMode">Privacy Mode</Label>
-            <Select
-              value={formData.privacyMode}
-              onValueChange={(value) =>
-                setFormData({ ...formData, privacyMode: value as PrivacyMode })
-              }
-              disabled={isSubmitting}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select privacy mode" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={PrivacyMode.PUBLIC}>
-                  <div className="flex items-center gap-2">
-                    <Eye className="h-4 w-4 text-gray-400" />
-                    <div className="flex flex-col">
-                      <span>Public</span>
-                      <span className="text-xs text-muted-foreground">All data visible</span>
                     </div>
-                  </div>
-                </SelectItem>
-                <SelectItem value={PrivacyMode.ANONYMOUS}>
-                  <div className="flex items-center gap-2">
-                    <Shield className="h-4 w-4 text-blue-400" />
-                    <div className="flex flex-col">
-                      <span>Anonymous</span>
-                      <span className="text-xs text-muted-foreground">Hide trader identities</span>
+                  </SelectItem>
+                  <SelectItem value={PrivacyMode.ANONYMOUS}>
+                    <div className="flex items-center gap-2">
+                      <Shield className="h-4 w-4 text-blue-400" />
+                      <div className="flex flex-col">
+                        <span>Anonymous</span>
+                        <span className="text-xs text-muted-foreground">Hide trader identities</span>
+                      </div>
                     </div>
-                  </div>
-                </SelectItem>
-                <SelectItem value={PrivacyMode.PRIVATE}>
-                  <div className="flex items-center gap-2">
-                    <Lock className="h-4 w-4 text-purple-400" />
-                    <div className="flex flex-col">
-                      <span>Private (SEAL)</span>
-                      <span className="text-xs text-muted-foreground">Encrypted until resolution</span>
+                  </SelectItem>
+                  <SelectItem value={PrivacyMode.PRIVATE}>
+                    <div className="flex items-center gap-2">
+                      <Lock className="h-4 w-4 text-purple-400" />
+                      <div className="flex flex-col">
+                        <span>Private (SEAL)</span>
+                        <span className="text-xs text-muted-foreground">Encrypted until resolution</span>
+                      </div>
                     </div>
-                  </div>
-                </SelectItem>
-                <SelectItem value={PrivacyMode.TEE_COMPUTE}>
-                  <div className="flex items-center gap-2">
-                    <Server className="h-4 w-4 text-indigo-400" />
-                    <div className="flex flex-col">
-                      <span>TEE (Nautilus)</span>
-                      <span className="text-xs text-muted-foreground">Secure computation in TEE</span>
+                  </SelectItem>
+                  <SelectItem value={PrivacyMode.TEE_COMPUTE}>
+                    <div className="flex items-center gap-2">
+                      <Server className="h-4 w-4 text-indigo-400" />
+                      <div className="flex flex-col">
+                        <span>TEE (Nautilus)</span>
+                        <span className="text-xs text-muted-foreground">Secure computation in TEE</span>
+                      </div>
                     </div>
-                  </div>
-                </SelectItem>
-              </SelectContent>
-            </Select>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
             {formData.privacyMode !== PrivacyMode.PUBLIC && (
-              <div className="text-xs text-muted-foreground p-2 bg-muted/30 rounded">
+              <div className="text-xs text-muted-foreground p-3 bg-muted/30 rounded-lg border border-border/50">
                 {getPrivacyBadge(formData.privacyMode as PrivacyMode).description}
                 {PRIVACY_PRESETS[formData.privacyMode]?.sealEnabled && (
                   <span className="block mt-1">• Uses SEAL for encryption</span>
@@ -316,78 +453,59 @@ export function LMSRCreateMarketForm() {
                 )}
               </div>
             )}
-          </div>
+          </FormSection>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="liquidityParam">Liquidity Parameter (b)</Label>
-              <Input
-                id="liquidityParam"
-                type="number"
-                value={formData.liquidityParam}
-                onChange={(e) =>
-                  setFormData({ ...formData, liquidityParam: e.target.value })
-                }
-                placeholder="1000"
+          <FormSection
+            title="Market Parameters"
+            description="Configure liquidity and funding for your market"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <FormField
+                label="Liquidity Parameter (b)"
+                error={touched.liquidityParam ? validationErrors.liquidityParam : undefined}
+                success={touched.liquidityParam && !validationErrors.liquidityParam}
+                hint="Higher value = more liquidity, more subsidy needed (100-100,000 recommended)"
                 required
-                disabled={isSubmitting}
-              />
+              >
+                <Input
+                  id="liquidityParam"
+                  type="number"
+                  value={formData.liquidityParam}
+                  onChange={(e) => {
+                    setFormData({ ...formData, liquidityParam: e.target.value });
+                    setTouched({ ...touched, liquidityParam: true });
+                  }}
+                  onBlur={() => setTouched({ ...touched, liquidityParam: true })}
+                  placeholder="1000"
+                  disabled={isSubmitting}
+                />
+              </FormField>
 
-              <p className="text-xs text-muted-foreground">
-                Higher = more liquidity, more subsidy needed
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="initialFunding">Initial Funding (SUI)</Label>
-              <Input
-                id="initialFunding"
-                type="number"
-                value={formData.initialFunding}
-                onChange={(e) =>
-                  setFormData({ ...formData, initialFunding: e.target.value })
-                }
-                placeholder="1"
+              <FormField
+                label="Initial Funding (SUI)"
+                error={touched.initialFunding ? validationErrors.initialFunding : undefined}
+                success={touched.initialFunding && !validationErrors.initialFunding}
+                hint={`Max loss: ~${maxLoss} SUI (0.001 - 1000 SUI range)`}
                 required
-                disabled={isSubmitting}
-                min="0.001"
-                max="1000"
-                step="0.001"
-              />
-              <p className="text-xs text-muted-foreground">
-                Max loss: ~{maxLoss} SUI (0.001 - 1000 SUI range)
-              </p>
+              >
+                <Input
+                  id="initialFunding"
+                  type="number"
+                  value={formData.initialFunding}
+                  onChange={(e) => {
+                    setFormData({ ...formData, initialFunding: e.target.value });
+                    setTouched({ ...touched, initialFunding: true });
+                  }}
+                  onBlur={() => setTouched({ ...touched, initialFunding: true })}
+                  placeholder="1"
+                  disabled={isSubmitting}
+                  min="0.001"
+                  max="1000"
+                  step="0.001"
+                />
+              </FormField>
             </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="resolveTime">Resolve Date (Oracle Resolves)</Label>
-            <DatePicker
-              id="resolveTime"
-              value={formData.resolveTime}
-              onChange={(value) =>
-                setFormData({ ...formData, resolveTime: value })
-              }
-              placeholder="Select resolve date"
-              required
-              disabled={isSubmitting}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="evidence">Evidence (Text)</Label>
-            <Textarea
-              id="evidence"
-              value={formData.evidence}
-              onChange={(e) =>
-                setFormData({ ...formData, evidence: e.target.value })
-              }
-              placeholder="Provide evidence or context for this claim..."
-              required
-              className="min-h-[100px]"
-              disabled={isSubmitting}
-            />
-          </div>
+          </FormSection>
 
           {isSubmitting && (
             <div className="space-y-2 mb-4">
@@ -399,8 +517,8 @@ export function LMSRCreateMarketForm() {
             </div>
           )}
 
-          <div className="p-4 bg-muted/50 rounded-lg border text-sm">
-            <p className="font-semibold mb-2">LMSR Market Summary:</p>
+          <div className="p-4 bg-muted/50 rounded-lg border border-border/50 text-sm">
+            <p className="font-semibold mb-2 text-foreground">LMSR Market Summary:</p>
             <ul className="space-y-1 text-muted-foreground">
               <li>• Liquidity: {formData.liquidityParam} (b parameter)</li>
               <li>• Max Loss: ~{maxLoss} SUI</li>
@@ -410,23 +528,25 @@ export function LMSRCreateMarketForm() {
             </ul>
           </div>
 
-          <Button
-            type="submit"
-            disabled={!account || isSubmitting}
-            className="w-full"
-            size="lg"
-          >
-            {isSubmitting ? (
-              <span className="flex items-center gap-2">
-                <Spinner size="sm" />
-                {currentStep || "Processing..."}
-              </span>
-            ) : account ? (
-              "Create LMSR Market"
-            ) : (
-              "Connect Wallet to Create"
-            )}
-          </Button>
+          <FormActions>
+            <Button
+              type="submit"
+              disabled={!account || isSubmitting || Object.keys(validationErrors).length > 0}
+              className="w-full"
+              size="lg"
+            >
+              {isSubmitting ? (
+                <span className="flex items-center gap-2">
+                  <Spinner size="sm" />
+                  {currentStep || "Processing..."}
+                </span>
+              ) : account ? (
+                "Create LMSR Market"
+              ) : (
+                "Connect Wallet to Create"
+              )}
+            </Button>
+          </FormActions>
         </form>
       </CardContent>
     </Card>

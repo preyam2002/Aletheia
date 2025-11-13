@@ -82,7 +82,7 @@ export async function decryptComment(
     // Import key
     const key = await crypto.subtle.importKey(
       'raw',
-      keyBytes,
+      keyBytes.buffer as ArrayBuffer,
       {
         name: 'AES-GCM',
         length: 256,
@@ -95,10 +95,10 @@ export async function decryptComment(
     const plaintext = await crypto.subtle.decrypt(
       {
         name: 'AES-GCM',
-        iv: iv,
+        iv: iv.buffer as ArrayBuffer,
       },
       key,
-      ciphertext
+      ciphertext.buffer as ArrayBuffer
     );
 
     const decoder = new TextDecoder();
@@ -117,5 +117,9 @@ function bytesToBase64(bytes: Uint8Array): string {
 
 function base64ToBytes(base64: string): Uint8Array {
   const binString = atob(base64);
-  return Uint8Array.from(binString, (char) => char.codePointAt(0)!);
+  const bytes = new Uint8Array(binString.length);
+  for (let i = 0; i < binString.length; i++) {
+    bytes[i] = binString.charCodeAt(i);
+  }
+  return bytes;
 }

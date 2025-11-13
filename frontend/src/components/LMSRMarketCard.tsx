@@ -101,6 +101,8 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     let cancelled = false;
 
     async function fetchUserShares() {
+      if (!account) return;
+
       setIsCheckingShares(true);
       setSharesError(null);
 
@@ -150,9 +152,9 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
             uint8Array[i] = binaryString.charCodeAt(i);
           }
           // Read as little-endian u64 (8 bytes)
-          let shares = 0n;
+          let shares = BigInt(0);
           for (let i = 0; i < Math.min(8, uint8Array.length); i++) {
-            shares += BigInt(uint8Array[i]) << (BigInt(i) * 8n);
+            shares += BigInt(uint8Array[i]) << (BigInt(i) * BigInt(8));
           }
           const sharesNumber = Number(shares);
           setUserWinningShares(sharesNumber > 0 ? sharesNumber : 0);

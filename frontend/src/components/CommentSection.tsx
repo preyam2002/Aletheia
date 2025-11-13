@@ -93,7 +93,7 @@ export function CommentSection({ marketId }: CommentSectionProps) {
       setSubmitting(true);
 
       // Upload comment to Walrus
-      const { blobId } = await uploadToWalrus(newComment);
+      const { cid: blobId } = await uploadToWalrus(newComment);
 
       if (!COMMENT_REGISTRY_ID) {
         alert('Comment registry not configured. Please deploy the comments contract first.');

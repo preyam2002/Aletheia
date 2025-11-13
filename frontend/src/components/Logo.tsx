@@ -29,7 +29,7 @@ export function Logo({ size = "md", animated = true, showText = true }: LogoProp
       scale: 1,
       rotate: 0,
       transition: {
-        type: "spring",
+        type: "spring" as any,
         stiffness: 200,
         damping: 15,
         duration: 0.6,
@@ -45,7 +45,7 @@ export function Logo({ size = "md", animated = true, showText = true }: LogoProp
       transition: {
         duration: 3,
         repeat: Infinity,
-        ease: "easeInOut",
+        ease: "easeInOut" as any,
       },
     },
   };
