@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useCurrentAccount } from '@mysten/dapp-kit';
 import { WalletButton } from '@/components/WalletButton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,65 +12,27 @@ import {
   Wallet,
   Activity,
   BarChart3,
+  RefreshCw,
 } from 'lucide-react';
 import { useLMSRMarkets } from '@/hooks/useLMSRMarkets';
+import { useUserPositions } from '@/hooks/useUserPositions';
 import Link from 'next/link';
-
-interface Position {
-  marketId: string;
-  statement: string;
-  yesShares: number;
-  noShares: number;
-  currentProbabilityYes: number;
-  isResolved: boolean;
-  outcome?: boolean;
-  closeTime: number;
-}
+import { useState } from 'react';
 
 export default function PortfolioPage() {
   const account = useCurrentAccount();
   const { markets } = useLMSRMarkets();
-  const [positions, setPositions] = useState<Position[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  // Calculate total value and P/L
-  const totalValue = positions.reduce((sum, pos) => {
-    const yesValue = (pos.yesShares / 1_000_000_000) * (pos.currentProbabilityYes / 100);
-    const noValue = (pos.noShares / 1_000_000_000) * ((10000 - pos.currentProbabilityYes) / 100);
-    return sum + yesValue + noValue;
-  }, 0);
+  const { positions, loading, error, totalValue, refetch } = useUserPositions(markets);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const activePositions = positions.filter((p) => !p.isResolved);
   const resolvedPositions = positions.filter((p) => p.isResolved);
 
-  useEffect(() => {
-    if (!account || markets.length === 0) {
-      setPositions([]);
-      return;
-    }
-
-    async function fetchPositions() {
-      setLoading(true);
-      try {
-        // TODO: Implement actual position fetching from smart contracts
-        // For now, this is a placeholder that shows the structure
-        const userPositions: Position[] = [];
-
-        // In a real implementation, you would:
-        // 1. Query each market for user's YES and NO shares
-        // 2. Calculate current values based on probabilities
-        // 3. Track historical cost basis for P/L calculation
-
-        setPositions(userPositions);
-      } catch (error) {
-        console.error('Error fetching positions:', error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchPositions();
-  }, [account, markets]);
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await refetch();
+    setIsRefreshing(false);
+  };
 
   if (!account) {
     return (
@@ -194,6 +155,30 @@ export default function PortfolioPage() {
               </Card>
             </div>
 
+            {/* Refresh Button */}
+            {positions.length > 0 && (
+              <div className="flex justify-end mb-4">
+                <Button
+                  onClick={handleRefresh}
+                  disabled={isRefreshing}
+                  variant="outline"
+                  size="sm"
+                >
+                  {isRefreshing ? (
+                    <>
+                      <Spinner size="sm" className="mr-2" />
+                      Refreshing...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Refresh Positions
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+
             {/* Active Positions */}
             {activePositions.length > 0 && (
               <div className="mb-8">
@@ -206,23 +191,30 @@ export default function PortfolioPage() {
                           <div className="flex-1">
                             <Link
                               href={`/graph/${position.marketId}`}
-                              className="text-lg font-semibold hover:text-blue-400 transition-colors"
+                              className="text-lg font-semibold hover:text-blue-400 transition-colors block mb-3"
                             >
                               {position.statement}
                             </Link>
-                            <div className="flex gap-2 mt-2">
-                              <Badge variant="secondary">
-                                YES: {(position.yesShares / 1_000_000_000).toFixed(4)} SUI
-                              </Badge>
-                              <Badge variant="outline">
-                                NO: {(position.noShares / 1_000_000_000).toFixed(4)} SUI
-                              </Badge>
+                            <div className="flex flex-wrap gap-2 mb-3">
+                              {position.yesShares > 0 && (
+                                <Badge variant="secondary" className="bg-green-500/20 text-green-400">
+                                  YES: {position.yesShares.toFixed(4)} shares
+                                </Badge>
+                              )}
+                              {position.noShares > 0 && (
+                                <Badge variant="secondary" className="bg-red-500/20 text-red-400">
+                                  NO: {position.noShares.toFixed(4)} shares
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              Estimated Value: <span className="text-foreground font-medium">{position.estimatedValue.toFixed(4)} SUI</span>
                             </div>
                           </div>
-                          <div className="flex flex-col items-end justify-between">
+                          <div className="flex flex-col items-end justify-between gap-2">
                             <div className="text-right">
                               <p className="text-sm text-muted-foreground">
-                                Current Probability
+                                Current Odds
                               </p>
                               <p className="text-2xl font-bold">
                                 {(position.currentProbabilityYes / 100).toFixed(1)}%
