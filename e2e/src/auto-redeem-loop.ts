@@ -62,7 +62,7 @@ async function runAutoRedeem(): Promise<{ recovered: number; hadRecovery: boolea
     // Check for successful redemption even in error case
     const redemptionMatches = output.match(/Successfully redeemed: ([\d.]+) SUI/g);
     if (redemptionMatches) {
-      redemptionMatches.forEach((match) => {
+      redemptionMatches.forEach((match: string) => {
         const amountMatch = match.match(/([\d.]+)/);
         if (amountMatch) {
           const amount = parseFloat(amountMatch[1]);

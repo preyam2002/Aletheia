@@ -2,7 +2,7 @@
  * Detailed check: Which markets do addresses have shares in, and are those markets resolved?
  */
 
-import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
+import { SuiClient, getFullnodeUrl, EventId } from "@mysten/sui/client";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -28,7 +28,7 @@ interface SharePurchase {
 
 async function getSharePurchases(): Promise<SharePurchase[]> {
   const purchases: SharePurchase[] = [];
-  let cursor: string | null = null;
+  let cursor: EventId | null | undefined = null;
   let hasMore = true;
 
   while (hasMore) {
@@ -36,7 +36,7 @@ async function getSharePurchases(): Promise<SharePurchase[]> {
       query: {
         MoveEventType: `${PACKAGE_ID}::lmsr_simple::SharesPurchased`,
       },
-      cursor,
+      cursor: cursor ?? undefined,
       limit: 50,
     });
 
@@ -56,7 +56,7 @@ async function getSharePurchases(): Promise<SharePurchase[]> {
       });
     }
 
-    cursor = result.nextCursor;
+    cursor = result.nextCursor ?? undefined;
     hasMore = result.hasNextPage;
   }
 

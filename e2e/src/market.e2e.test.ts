@@ -687,15 +687,20 @@ async function testEarlyResolution(): Promise<void> {
       throw new Error(`Walrus upload failed: ${walrusResponse.statusText}`);
     }
 
-    const walrusData = await walrusResponse.json();
-    sealBlobId =
+    const walrusData = await walrusResponse.json() as {
+      newlyCreated?: { blobObject?: { blobId?: string } };
+      alreadyCertified?: { blobId?: string };
+      blobId?: string;
+    };
+    const extractedBlobId =
       walrusData.newlyCreated?.blobObject?.blobId ||
       walrusData.alreadyCertified?.blobId ||
       walrusData.blobId;
 
-    if (!sealBlobId) {
+    if (!extractedBlobId) {
       throw new Error("Failed to get blob ID from Walrus");
     }
+    sealBlobId = extractedBlobId;
 
     console.log(`   ✅ Evidence uploaded to Walrus: ${sealBlobId}`);
   } catch (error) {

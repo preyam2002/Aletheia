@@ -12,7 +12,7 @@
  *   npm run auto-redeem-all
  */
 
-import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
+import { SuiClient, getFullnodeUrl, EventId } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import { fromHex } from "@mysten/sui/utils";
@@ -148,7 +148,7 @@ async function findOracleCapabilities(): Promise<string[]> {
         }
       }
 
-      cursor = objects.nextCursor;
+      cursor = objects.nextCursor ?? null;
       hasMore = objects.hasNextPage;
     }
   }
@@ -193,7 +193,7 @@ async function findAllMarkets(): Promise<MarketInfo[]> {
   console.log("📡 Querying all MarketCreated events...");
 
   const markets: MarketInfo[] = [];
-  let cursor: string | null = null;
+  let cursor: EventId | null | undefined = null;
   let hasMore = true;
 
   while (hasMore) {
@@ -201,7 +201,7 @@ async function findAllMarkets(): Promise<MarketInfo[]> {
       query: {
         MoveEventType: `${PACKAGE_ID}::lmsr_simple::MarketCreated`,
       },
-      cursor,
+      cursor: cursor ?? undefined,
       limit: 50,
     });
 
@@ -256,7 +256,7 @@ async function findAllMarkets(): Promise<MarketInfo[]> {
       }
     }
 
-    cursor = result.nextCursor;
+    cursor = result.nextCursor ?? undefined;
     hasMore = result.hasNextPage;
   }
 
@@ -291,7 +291,9 @@ async function getUserShares(
     if (result.results?.[0]?.returnValues?.[0]) {
       const [bytes] = result.results[0].returnValues[0];
       // Decode u64 from base64 bytes (little-endian)
-      const binaryString = atob(bytes);
+      // bytes is a number array, convert to base64 string first
+      const base64String = typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('base64');
+      const binaryString = atob(base64String);
       const uint8Array = new Uint8Array(binaryString.length);
       for (let i = 0; i < binaryString.length; i++) {
         uint8Array[i] = binaryString.charCodeAt(i);
@@ -381,9 +383,6 @@ async function resolveMarketEarly(
   const result = await suiClient.signAndExecuteTransaction({
     signer: keypair,
     transaction: tx,
-    options: {
-      skipDryRun: false, // Keep dry run but with gas budget
-    },
   });
 
   await waitForTransaction(result.digest);

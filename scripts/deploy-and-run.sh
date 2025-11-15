@@ -186,14 +186,6 @@ else
     fi
 fi
 
-# Manual override: Use values from transaction 3mmk66r9drvLL3YmKRTXhp38FKP9biCqynA7cxTxv71u
-# These values are from the successful deployment transaction
-PACKAGE_ID="0x24380152d4282d171022935a27073b8d290c3b84ed96e42b7661d9f90deba171"
-ORACLE_CAP_ID="0x7a902b59e9b49802225f647a77a4e66b604588fe28cc237f2cd1eeb660acd6ef"
-COMMENT_REGISTRY_ID="0x019561471b9f9acb7bafe0b9c7ca4abbb229e3d2d1b861bf78a97da03e7ad077"
-MARKET_REGISTRY_ID="0x496f55c154d9ab60bb09917ac14736ba03bafcaa1a91204ef04679a831fa2b95"
-POOL_REGISTRY_ID="0xe87a6273f1d8360039798936fa30ee79e7aa96238ccd178883579f5d829fefd3"
-UPGRADE_CAP_ID="0x9595ffbed72c2babc15dae2c7b2aa809de8367d8dc2aa550babee4ba15ffad9e"
 
 # Check if manual values are set (skip deployment if so)
 if [ ! -z "$PACKAGE_ID" ] && [ "$PACKAGE_ID" != "null" ]; then

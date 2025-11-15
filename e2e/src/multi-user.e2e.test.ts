@@ -67,6 +67,7 @@ interface MarketState {
   balance: number;
   isResolved: boolean;
   outcome?: boolean;
+  resolveTime?: number;
 }
 
 interface PositionObject {
@@ -118,6 +119,7 @@ async function getMarketState(marketId: string): Promise<MarketState> {
     balance: Number(fields.balance || 0),
     isResolved: fields.is_resolved as boolean,
     outcome: fields.outcome as boolean | undefined,
+    resolveTime: fields.resolve_time ? Number(fields.resolve_time) : undefined,
   };
 }
 

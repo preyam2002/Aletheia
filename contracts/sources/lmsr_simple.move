@@ -207,7 +207,7 @@ public fun buy_yes(
     assert!(payment_amount >= total_cost, EInsufficientPayment);
 
     // Split payment into price and fee
-    let payment_balance = coin::into_balance(payment);
+    let mut payment_balance = coin::into_balance(payment);
     let fee_balance = balance::split(&mut payment_balance, fee);
 
     // Add price to market balance
@@ -276,7 +276,7 @@ public fun buy_no(
     assert!(payment_amount >= total_cost, EInsufficientPayment);
 
     // Split payment into price and fee
-    let payment_balance = coin::into_balance(payment);
+    let mut payment_balance = coin::into_balance(payment);
     let fee_balance = balance::split(&mut payment_balance, fee);
 
     // Add price to market balance

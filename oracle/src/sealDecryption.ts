@@ -12,16 +12,23 @@ export interface DecryptedEvidence {
 export class SealDecryptionService {
   private keypair: Ed25519Keypair;
   private suiClient: SuiClient;
+  private rpcUrl: string;
 
   constructor(keypair: Ed25519Keypair, suiClient?: SuiClient) {
     console.log("🔧 [SEAL] Initializing SealDecryptionService...");
     this.keypair = keypair;
     // If no suiClient provided, create a default one
     // This is needed for SEAL decryption which requires on-chain key servers
-    this.suiClient = suiClient || new SuiClient({
-      url: process.env.SUI_RPC_URL || 'https://fullnode.testnet.sui.io:443'
-    });
-    console.log(`   Sui RPC URL: ${this.suiClient.url || 'default'}`);
+    if (suiClient) {
+      this.suiClient = suiClient;
+      this.rpcUrl = process.env.SUI_RPC_URL || 'default';
+    } else {
+      this.rpcUrl = process.env.SUI_RPC_URL || 'https://fullnode.testnet.sui.io:443';
+      this.suiClient = new SuiClient({
+        url: this.rpcUrl
+      });
+    }
+    console.log(`   Sui RPC URL: ${this.rpcUrl}`);
     console.log(`   Walrus Aggregator: ${process.env.WALRUS_AGGREGATOR || 'NOT SET'}`);
     console.log("✅ [SEAL] SealDecryptionService initialized");
   }

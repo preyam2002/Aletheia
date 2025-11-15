@@ -3,7 +3,7 @@
  * by querying SharesPurchased events
  */
 
-import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
+import { SuiClient, getFullnodeUrl, EventId } from "@mysten/sui/client";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -30,7 +30,7 @@ async function findAllShareHolders(): Promise<Map<string, Set<string>>> {
   console.log("🔍 Finding all addresses with shares in markets...\n");
 
   const addressToMarkets = new Map<string, Set<string>>();
-  let cursor: string | null = null;
+  let cursor: EventId | null | undefined = null;
   let hasMore = true;
   let totalEvents = 0;
 
@@ -39,7 +39,7 @@ async function findAllShareHolders(): Promise<Map<string, Set<string>>> {
       query: {
         MoveEventType: `${PACKAGE_ID}::lmsr_simple::SharesPurchased`,
       },
-      cursor,
+      cursor: cursor ?? undefined,
       limit: 50,
     });
 
@@ -62,7 +62,7 @@ async function findAllShareHolders(): Promise<Map<string, Set<string>>> {
       }
     }
 
-    cursor = result.nextCursor;
+    cursor = result.nextCursor ?? undefined;
     hasMore = result.hasNextPage;
   }
 

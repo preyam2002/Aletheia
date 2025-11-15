@@ -355,7 +355,6 @@ export default function GraphPage() {
                   {
                     label: "Data Points",
                     value: chartData.length,
-                    subtitle: "Updates every 10s",
                     icon: BarChart3,
                     color: "text-blue-500",
                     bgColor: "bg-blue-500/10",
@@ -392,11 +391,6 @@ export default function GraphPage() {
                           >
                             {stat.change} change
                           </Badge>
-                        )}
-                        {stat.subtitle && (
-                          <div className="text-sm text-muted-foreground mt-1">
-                            {stat.subtitle}
-                          </div>
                         )}
                       </div>
                     </motion.div>
@@ -514,7 +508,7 @@ export default function GraphPage() {
                 Probability History
               </CardTitle>
               <p className="text-sm text-muted-foreground mt-1">
-                Real-time market probability tracking
+                Market probability tracking over time
               </p>
             </CardHeader>
             <CardContent>

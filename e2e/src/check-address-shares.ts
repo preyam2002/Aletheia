@@ -2,7 +2,7 @@
  * Check specific addresses for shares in resolved markets
  */
 
-import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
+import { SuiClient, getFullnodeUrl, EventId } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
 
@@ -47,7 +47,9 @@ async function getUserShares(marketId: string, address: string, side: boolean): 
 
     if (result.results?.[0]?.returnValues?.[0]) {
       const [bytes] = result.results[0].returnValues[0];
-      const binaryString = atob(bytes);
+      // bytes is a number array, convert to base64 string first
+      const base64String = typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('base64');
+      const binaryString = atob(base64String);
       const uint8Array = new Uint8Array(binaryString.length);
       for (let i = 0; i < binaryString.length; i++) {
         uint8Array[i] = binaryString.charCodeAt(i);
@@ -87,7 +89,7 @@ async function main() {
 
   // Get all markets
   const markets: string[] = [];
-  let cursor: string | null = null;
+  let cursor: EventId | null | undefined = null;
   let hasMore = true;
 
   while (hasMore) {
@@ -95,7 +97,7 @@ async function main() {
       query: {
         MoveEventType: `${PACKAGE_ID}::lmsr_simple::MarketCreated`,
       },
-      cursor,
+      cursor: cursor ?? undefined,
       limit: 50,
     });
 
@@ -104,7 +106,7 @@ async function main() {
       markets.push(parsed.market_id);
     }
 
-    cursor = result.nextCursor;
+    cursor = result.nextCursor ?? undefined;
     hasMore = result.hasNextPage;
   }
 

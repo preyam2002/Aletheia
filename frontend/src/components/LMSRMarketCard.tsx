@@ -209,7 +209,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     const treasuryId = getTreasuryId();
     if (!treasuryId) {
       showToast(
-        "Treasury not configured. Please set NEXT_PUBLIC_TREASURY_ID in .env.local. Run: npx tsx scripts/find-treasury.ts",
+        "Treasury not configured. The ProtocolTreasury should have been created when the package was deployed. Please set NEXT_PUBLIC_TREASURY_ID in frontend/.env.local. To find it, check the deployment transaction on Sui Explorer or run: npx tsx scripts/find-treasury.ts",
         "error"
       );
       return;

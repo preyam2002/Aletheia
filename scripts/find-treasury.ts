@@ -65,15 +65,22 @@ async function findTreasuryFromPackage() {
 
     console.log("🔎 Searching transaction for ProtocolTreasury...\n");
 
+    // Collect all object IDs to check
+    const allObjectIds: string[] = [];
+    
     // Look for shared objects (treasury is shared)
     if (txDetails.objectChanges) {
-      console.log("   Checking objectChanges...");
+      console.log(`   Found ${txDetails.objectChanges.length} object changes`);
       for (const change of txDetails.objectChanges) {
         // Log all shared objects for debugging
         if (change.type === "shared") {
           const objType = "objectType" in change ? (change.objectType as string) : "unknown";
           const objId = "objectId" in change ? (change.objectId as string) : null;
           console.log(`   Found shared object: ${objId} (${objType})`);
+          
+          if (objId) {
+            allObjectIds.push(objId);
+          }
           
           if (objType === treasuryType || objType.includes("ProtocolTreasury") || objType.includes("Treasury")) {
             if (objId) {
@@ -85,31 +92,88 @@ async function findTreasuryFromPackage() {
         // Also check created objects
         if (change.type === "created" && "objectType" in change) {
           const objType = change.objectType as string;
+          const objId = "objectId" in change ? (change.objectId as string) : null;
+          console.log(`   Found created object: ${objId} (${objType})`);
+          if (objId) {
+            allObjectIds.push(objId);
+          }
           if (objType === treasuryType || objType.includes("ProtocolTreasury") || objType.includes("Treasury")) {
-            const objId = "objectId" in change ? (change.objectId as string) : null;
             if (objId) {
               console.log(`✅ Found ProtocolTreasury: ${objId}\n`);
               return objId;
             }
           }
         }
+        // Check published (for package)
+        if (change.type === "published") {
+          console.log(`   Found published package`);
+        }
+      }
+    } else {
+      console.log("   No objectChanges found in transaction");
+    }
+    
+    // Now check each object individually to see if it's the treasury
+    console.log(`\n   Checking ${allObjectIds.length} objects individually...`);
+    for (const objId of allObjectIds) {
+      try {
+        const obj = await suiClient.getObject({
+          id: objId,
+          options: { showType: true, showOwner: true },
+        });
+        
+        const objType = obj.data?.type || "";
+        if (objType.includes("ProtocolTreasury")) {
+          console.log(`✅ Found ProtocolTreasury by type check: ${objId}\n`);
+          return objId;
+        }
+      } catch (e) {
+        // Skip if object doesn't exist
       }
     }
 
     // Also check effects for shared objects
     if (txDetails.effects?.created) {
+      console.log(`   Checking ${txDetails.effects.created.length} created objects in effects...`);
       for (const created of txDetails.effects.created) {
         try {
+          const objId = created.reference?.objectId;
+          if (!objId) continue;
+          
           const obj = await suiClient.getObject({
-            id: created.reference.objectId,
+            id: objId,
             options: { showType: true, showOwner: true },
           });
+          
+          const owner = obj.data?.owner;
+          const isShared = owner && typeof owner === 'object' && 'Shared' in owner;
+          
+          if (isShared) {
+            console.log(`   Found shared object in effects: ${objId} (${obj.data?.type})`);
+          }
+          
           if (obj.data?.type === treasuryType || obj.data?.type?.includes("ProtocolTreasury")) {
-            console.log(`✅ Found ProtocolTreasury: ${created.reference.objectId}\n`);
-            return created.reference.objectId;
+            console.log(`✅ Found ProtocolTreasury: ${objId}\n`);
+            return objId;
           }
         } catch (e) {
           // Skip if object doesn't exist
+        }
+      }
+    }
+    
+    // Check mutated objects (sometimes shared objects appear as mutated)
+    if (txDetails.objectChanges) {
+      for (const change of txDetails.objectChanges) {
+        if (change.type === "mutated") {
+          const objType = "objectType" in change ? (change.objectType as string) : "unknown";
+          const objId = "objectId" in change ? (change.objectId as string) : null;
+          if (objType === treasuryType || objType.includes("ProtocolTreasury")) {
+            if (objId) {
+              console.log(`✅ Found ProtocolTreasury (mutated): ${objId}\n`);
+              return objId;
+            }
+          }
         }
       }
     }
