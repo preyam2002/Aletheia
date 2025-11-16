@@ -144,7 +144,7 @@ export function LMSRMarketList() {
               <YieldingMarketCard
                 key={market.id}
                 market={{
-                  marketId: market.marketId,
+                  marketId: market.id,
                   statement: market.statement,
                   closeTime: market.closeTime,
                   isResolved: market.isResolved,
@@ -161,12 +161,15 @@ export function LMSRMarketList() {
               <MultiOutcomeMarketCard
                 key={market.id}
                 market={{
-                  marketId: market.marketId,
+                  marketId: market.id,
                   statement: market.statement,
+                  creator: market.creator,
                   outcomes: (market as any).outcomes || [],
+                  outcomeCount: (market as any).outcomeCount || (market as any).outcomes?.length || 0,
                   closeTime: market.closeTime,
                   isResolved: market.isResolved,
                   winningOutcomeIndex: (market as any).winningOutcomeIndex,
+                  marketType: 'multi-outcome',
                 }}
               />
             );

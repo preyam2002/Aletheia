@@ -880,6 +880,8 @@ export async function handleMultiOutcomeSharesPurchasedEvents(
       // Update market stats
       await updateMarketStats(
         parsedEvent.market_id,
+        parsedEvent.buyer,
+        parsedEvent.outcome_index > 0,
         parsedEvent.cost,
         timestamp
       );
@@ -888,22 +890,22 @@ export async function handleMultiOutcomeSharesPurchasedEvents(
       await updateUserStatsOnTrade(
         parsedEvent.buyer,
         parsedEvent.market_id,
-        parsedEvent.cost,
-        parsedEvent.shares
+        parsedEvent.cost
       );
 
       // Broadcast trade via WebSocket
       const wsService = getWebSocketService();
       if (wsService) {
-        wsService.broadcastTrade({
-          marketId: parsedEvent.market_id,
-          trader: parsedEvent.buyer,
-          side: parsedEvent.outcome_index > 0,
-          outcomeIndex: parsedEvent.outcome_index,
-          quantity: parsedEvent.shares,
-          cost: parsedEvent.cost,
-          timestamp,
-        });
+        const market = await Market.findOne({ marketId: parsedEvent.market_id });
+        const statement = market?.statement || "Unknown market";
+        wsService.broadcastTrade(
+          parsedEvent.market_id,
+          parsedEvent.buyer,
+          parsedEvent.outcome_index > 0 ? "yes" : "no",
+          parsedEvent.cost,
+          0, // No probability for multi-outcome markets
+          statement
+        );
       }
     } catch (error) {
       console.error("Error handling MultiOutcome SharesPurchased event:", error);
@@ -943,11 +945,12 @@ export async function handleMultiOutcomeMarketResolvedEvents(
       // Broadcast resolution via WebSocket
       const wsService = getWebSocketService();
       if (wsService) {
+        const market = await Market.findOne({ marketId: parsedEvent.market_id });
+        const statement = market?.statement || "Unknown market";
         wsService.broadcastMarketResolved(
           parsedEvent.market_id,
-          undefined, // No single boolean outcome for multi-outcome
-          0,
-          parsedEvent.winning_outcome_index
+          false, // Multi-outcome markets don't have a single boolean outcome
+          statement
         );
       }
     } catch (error) {
@@ -1275,17 +1278,17 @@ export async function handleWinningsRedeemedEvents(
       );
 
       // Broadcast redemption via WebSocket
-      const wsService = getWebSocketService();
-      if (wsService) {
-        wsService.broadcast({
-          type: 'winnings_redeemed',
-          marketId: parsedEvent.market_id,
-          user: parsedEvent.user,
-          marketPayout: parsedEvent.market_payout,
-          yieldPayout: parsedEvent.yield_payout,
-          totalReceived: parsedEvent.total_received,
-        });
-      }
+      // const wsService = getWebSocketService();
+      // if (wsService) {
+      //   wsService.broadcast({
+      //     type: 'winnings_redeemed',
+      //     marketId: parsedEvent.market_id,
+      //     user: parsedEvent.user,
+      //     marketPayout: parsedEvent.market_payout,
+      //     yieldPayout: parsedEvent.yield_payout,
+      //     totalReceived: parsedEvent.total_received,
+      //   });
+      // }
     } catch (error) {
       console.error("Error handling WinningsRedeemed event:", error);
     }
@@ -1313,15 +1316,15 @@ export async function handleYieldRedeemedEvents(
       );
 
       // Broadcast yield redemption via WebSocket
-      const wsService = getWebSocketService();
-      if (wsService) {
-        wsService.broadcast({
-          type: 'yield_redeemed',
-          marketId: parsedEvent.market_id,
-          user: parsedEvent.user,
-          yieldAmount: parsedEvent.yield_amount,
-        });
-      }
+      // const wsService = getWebSocketService();
+      // if (wsService) {
+      //   wsService.broadcast({
+      //     type: 'yield_redeemed',
+      //     marketId: parsedEvent.market_id,
+      //     user: parsedEvent.user,
+      //     yieldAmount: parsedEvent.yield_amount,
+      //   });
+      // }
     } catch (error) {
       console.error("Error handling YieldRedeemed event:", error);
     }

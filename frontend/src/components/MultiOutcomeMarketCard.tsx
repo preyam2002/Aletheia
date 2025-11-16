@@ -140,8 +140,7 @@ export function MultiOutcomeMarketCard({
                     </div>
                     <Progress
                       value={probability / 100}
-                      className="h-1.5"
-                      indicatorClassName={getOutcomeColor(index)}
+                      className={`h-1.5 ${getOutcomeColor(index)}`}
                     />
                   </motion.div>
                 );
