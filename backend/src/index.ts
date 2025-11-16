@@ -16,6 +16,7 @@ import portfolioRouter from "./routes/portfolio";
 import priceHistoryRouter from "./routes/priceHistory";
 import socialRouter from "./routes/social";
 import referralsRouter from "./routes/referrals";
+import resolutionsRouter from "./routes/resolutions";
 import { EventIndexer } from "./services/EventIndexer";
 import { initializeWebSocketService } from "./services/WebSocketService";
 
@@ -48,6 +49,7 @@ app.use("/api/portfolio", portfolioRouter);
 app.use("/api/price-history", priceHistoryRouter);
 app.use("/api/social", socialRouter);
 app.use("/api/referrals", referralsRouter);
+app.use("/api/resolutions", resolutionsRouter);
 
 // Health check
 app.get("/health", (req, res) => {
