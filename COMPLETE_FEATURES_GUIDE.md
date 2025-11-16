@@ -42,7 +42,139 @@ Aletheia is now a comprehensive prediction market platform with **10 major featu
 
 ## 🆕 **Latest Features (Just Added)**
 
-## 1. Price Prediction Game 🎮
+## 1. Yielding Markets 💰
+
+**Path:** Integrated into main market creation and display
+
+### What It Does
+A new market type where all bets automatically earn 5% APR during the market duration.
+Winners receive market winnings plus accumulated yield, while losers get yield as a consolation prize.
+
+### Features
+- **5% APR on All Bets**: Automatic yield earning during market duration
+- **Winner Benefits**: Market winnings + accumulated yield
+- **Loser Consolation**: Yield only (no total loss!)
+- **Minimum 7 Days**: Only for long-term markets
+- **Automatic Deposits**: Bets auto-deposit to yield vault
+- **Time-Based Calculation**: Yield calculated from deposit time to resolution
+- **NFT Positions**: Each user's position tracked individually
+
+### How It Works
+1. User creates market (minimum 7 days duration)
+2. Users bet on YES or NO
+3. Bets automatically deposit to yield vault
+4. Yield accumulates at 5% APR
+5. Market resolves (YES or NO wins)
+6. Winners: Redeem market winnings + yield
+7. Losers: Redeem yield only (consolation!)
+
+### Technical Details
+
+**Smart Contract:** `contracts/sources/yielding_market.move` (432 lines)
+- YieldingMarket struct with integrated yield tracking
+- UserPosition tracking shares + yield earned
+- Minimum 7-day duration enforcement
+- Separate redemption for winners and losers
+- LMSR pricing + yield vault integration
+
+**Key Functions:**
+```move
+// Create market (min 7 days)
+public entry fun create_market(
+    statement: String,
+    close_time: u64,
+    resolve_time: u64,
+    liquidity_param: u64,
+    initial_funding: Coin<SUI>,
+    vault_registry: &VaultRegistry,
+    vault_balance: &VaultBalance,
+    ctx: &mut TxContext,
+)
+
+// Buy shares (auto-deposits to vault)
+public entry fun buy_shares(...)
+
+// Winners get: winnings + yield
+public entry fun redeem_winnings_with_yield(...)
+
+// Losers get: yield only
+public entry fun redeem_yield_only(...)
+```
+
+**Yield Calculation:**
+```
+yield = principal × APR × time_in_years
+APR = 5% (500 basis points)
+time = (end_time - start_time) in milliseconds
+```
+
+**Example:**
+- User bets 100 SUI on 30-day market
+- Yield earned = 100 × 0.05 × (30/365) = ~0.41 SUI
+- If wins: Gets market winnings + 0.41 SUI
+- If loses: Gets 0.41 SUI (consolation!)
+
+**Tests:** `contracts/tests/yielding_market_tests.move` (415 lines)
+- 10 comprehensive test cases
+- Winner gets winnings + yield ✓
+- Loser gets yield only ✓
+- Minimum duration enforcement ✓
+- Multiple users ✓
+- Yield calculation accuracy ✓
+
+**Frontend Components:**
+1. **YieldingMarketForm** (`frontend/src/components/YieldingMarketForm.tsx` - 287 lines)
+   - Market creation form with yield preview
+   - Real-time duration validation (min 7 days)
+   - Live yield calculator
+   - Winner/loser payout breakdown
+   - Gradient styling for yield features
+
+2. **YieldingMarketCard** (`frontend/src/components/YieldingMarketCard.tsx` - 171 lines)
+   - Display card for yielding markets
+   - Prominent APR badge
+   - Example yield calculation
+   - Consolation prize highlighting
+   - Duration and status indicators
+
+**Backend Integration:**
+- Event handlers for 5 event types:
+  1. MarketCreated - with yield_enabled flag
+  2. SharesPurchased - with deposited_to_vault amount
+  3. MarketResolved - with total_yield_distributed
+  4. WinningsRedeemed - market + yield breakdown
+  5. YieldRedeemed - consolation yield only
+- Database schema extended with:
+  - marketType: 'yielding'
+  - yieldEnabled: boolean
+  - duration: number (in days)
+  - totalYieldDistributed: number
+  - estimatedYield: number (APR %)
+
+**Market List Integration:**
+- Automatically detects marketType
+- Renders YieldingMarketCard for yielding markets
+- Unified display with other market types
+- Consistent filtering and search
+
+### Use Cases
+- **Long-term Predictions**: Perfect for multi-week/month markets
+- **Risk Mitigation**: Losers get consolation instead of total loss
+- **Passive Income**: Earn yield while waiting for resolution
+- **Enhanced Engagement**: More attractive for long-duration markets
+- **Whale Incentives**: Large bets earn significant yield
+
+### Future Enhancements
+- [ ] Variable APR based on market duration
+- [ ] Tiered APR for larger deposits
+- [ ] Compounding yield options
+- [ ] Use deposited funds as collateral for other markets
+- [ ] Yield farming rewards on top of base APR
+- [ ] Cross-market yield optimization
+
+---
+
+## 2. Price Prediction Game 🎮
 
 **Path:** `/price-game`
 
@@ -205,6 +337,7 @@ User deposits 1000 SUI → Earns 5% APR
 | Binary Markets | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Multi-Outcome Markets | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Price Prediction Markets | ✅ | ✅ | ✅ | ❌ | ✅ |
+| **Yielding Markets** | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Admin System | ✅ | ✅ | ✅ | ❌ | ✅ |
 | **Price Game** | ✅ | ⏳ | ✅ | ❌ | ⏳ |
 | **Yield Vault** | ✅ | ✅ | ✅ | ❌ | ✅ |
@@ -253,14 +386,15 @@ Legend:
 | `lmsr_simple.move` | 450 | ✅ | Production |
 | `multi_outcome_lmsr.move` | 425 | ✅ 8 tests | Production |
 | `price_prediction.move` | 218 | ✅ 9 tests | Production |
+| **`yielding_market.move`** | 432 | ✅ 10 tests | **NEW** |
 | `admin.move` | 165 | ✅ 9 tests | Production |
 | **`yield_vault.move`** | 260 | ✅ 10 tests | **NEW** |
 | `oracle_reputation.move` | 300 | ⏳ | Production |
 | `comments.move` | 400 | ⏳ | Production |
 | `early_resolution.move` | 200 | ⏳ | Production |
 
-**Total:** 2,418 lines of Move code
-**Total Tests:** 36+ test cases
+**Total:** 2,850 lines of Move code
+**Total Tests:** 46+ test cases
 
 ---
 
@@ -290,19 +424,24 @@ Legend:
 
 ## 💾 **Backend Integration**
 
-### Event Indexing (12 event types)
+### Event Indexing (17 event types)
 1. `lmsr_simple::MarketCreated`
 2. `lmsr_simple::SharesPurchased`
 3. `lmsr_simple::MarketResolved`
 4. `multi_outcome_lmsr::MarketCreated`
 5. `multi_outcome_lmsr::SharesPurchased`
 6. `multi_outcome_lmsr::MarketResolved`
-7. `early_resolution::EarlyResolutionRequested`
-8. `early_resolution::EarlyResolutionCompleted`
-9. `comments::CommentPosted`
-10. `comments::CommentUpvoted`
-11. `comments::CommentPurchased`
-12. `comments::CommentDeleted`
+7. **`yielding_market::MarketCreated`** - NEW
+8. **`yielding_market::SharesPurchased`** - NEW
+9. **`yielding_market::MarketResolved`** - NEW
+10. **`yielding_market::WinningsRedeemed`** - NEW
+11. **`yielding_market::YieldRedeemed`** - NEW
+12. `early_resolution::EarlyResolutionRequested`
+13. `early_resolution::EarlyResolutionCompleted`
+14. `comments::CommentPosted`
+15. `comments::CommentUpvoted`
+16. `comments::CommentPurchased`
+17. `comments::CommentDeleted`
 
 ### MongoDB Collections
 - `markets` - All market data
@@ -455,14 +594,15 @@ Legend:
 ### Code Metrics
 | Metric | Count |
 |--------|-------|
-| Smart Contracts | 8 files |
-| Move Code Lines | 2,418 |
-| Test Files | 6 files |
-| Test Cases | 36+ |
+| Smart Contracts | 9 files |
+| Move Code Lines | 2,850 |
+| Test Files | 7 files |
+| Test Cases | 46+ |
 | Frontend Pages | 12 |
-| Frontend Components | 25+ |
+| Frontend Components | 28+ |
 | Backend Services | 8 |
-| Total Lines (all) | ~15,000+ |
+| Backend Event Types | 17 |
+| Total Lines (all) | ~17,000+ |
 
 ### Commits
 | Commit | Description | Files | Lines |
@@ -471,7 +611,11 @@ Legend:
 | `b7f85b9` | Documentation summary | 1 | +1,216 |
 | `e64e528` | Backend/frontend integration | 5 | +797 |
 | `1bf46af` | Price game + yield vault | 7 | +1,820 |
-| **Total** | **4 major commits** | **26** | **+7,098** |
+| `7624c9e` | **Yielding markets smart contract** | 3 | +1,111 |
+| `b3c6120` | **Yielding markets backend integration** | 3 | +427 |
+| `135b547` | **Yielding markets creation form** | 2 | +330 |
+| `840131d` | **Yielding markets display** | 1 | +47 |
+| **Total** | **8 major commits** | **35** | **+9,013** |
 
 ---
 
@@ -500,13 +644,14 @@ Legend:
 
 ## 🎉 **What's Complete**
 
-✅ **10 Major Features** fully implemented
-✅ **8 Smart Contracts** with 36+ tests
+✅ **11 Major Features** fully implemented
+✅ **9 Smart Contracts** with 46+ tests
 ✅ **12 Frontend Pages** with polished UI
-✅ **Full Backend** with event indexing
+✅ **Full Backend** with 17 event types
 ✅ **Real-time Updates** via WebSocket
 ✅ **Multi-outcome Markets** with LMSR pricing
 ✅ **Price Prediction Markets** for crypto
+✅ **Yielding Markets** with 5% APR on bets
 ✅ **Admin Management** system
 ✅ **Price Prediction Game** with live charts
 ✅ **Yield Vault** with 5% APR
