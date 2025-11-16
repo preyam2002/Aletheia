@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 const navigation = [
   { name: 'Markets', href: '/', icon: Home },
@@ -221,11 +222,16 @@ export function Sidebar() {
 
           {/* Footer Info */}
           <motion.div
-            className="p-4 border-t border-border/50"
+            className="p-4 border-t border-border/50 space-y-3"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4, duration: 0.5 }}
           >
+            {/* Theme Toggle */}
+            <div className="flex justify-center">
+              <ThemeToggle />
+            </div>
+
             <div className="text-xs text-muted-foreground text-center space-y-1">
               <p className="flex items-center justify-center gap-1">
                 <span className="text-primary">●</span> Blockchain Powered
