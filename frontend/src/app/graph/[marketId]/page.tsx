@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { useProbabilityHistory } from "@/hooks/useProbabilityHistory";
 import { CommentSection } from "@/components/CommentSection";
+import { AIMarketAdvice } from "@/components/AIMarketAdvice";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   withRetry,
@@ -673,11 +674,25 @@ export default function GraphPage() {
           </Card>
         </motion.div>
 
-        {/* Comments Section */}
+        {/* AI Market Advice */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.5 }}
+          className="mb-6"
+        >
+          <AIMarketAdvice
+            marketId={marketId}
+            statement={market.statement}
+            currentProbability={market.probabilityYes}
+          />
+        </motion.div>
+
+        {/* Comments Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.55 }}
         >
           <Card className="glassmorphic shadow-xl hover:shadow-2xl transition-shadow duration-300">
             <CardHeader>

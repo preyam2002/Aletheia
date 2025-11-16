@@ -21,7 +21,9 @@ import {
   CheckCircle2,
   Wallet,
   DollarSign,
+  Calculator,
 } from "lucide-react";
+import { RewardsCalculator } from "@/components/RewardsCalculator";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
@@ -286,6 +288,11 @@ export default function RewardsPage() {
             </Button>
           </motion.div>
         )}
+
+        {/* Rewards Calculator */}
+        <div className="mb-6">
+          <RewardsCalculator currentBalance={summary.totalEarned} />
+        </div>
 
         {/* Rewards List */}
         <Card className="glassmorphic">
