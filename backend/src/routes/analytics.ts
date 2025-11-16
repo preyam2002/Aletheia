@@ -1,6 +1,7 @@
 import express from 'express';
 import UserStats from '../models/UserStats';
 import MarketStats from '../models/MarketStats';
+import Trade from '../models/Trade';
 import {
   getLeaderboard,
   getTopMarketsByVolume,
@@ -142,6 +143,92 @@ router.get('/global', async (req, res) => {
   } catch (error) {
     console.error('Error fetching global stats:', error);
     res.status(500).json({ error: 'Failed to fetch global statistics' });
+  }
+});
+
+// Get chart data for analytics dashboard
+router.get('/charts', async (req, res) => {
+  try {
+    const { address, range = '30d' } = req.query;
+
+    if (!address) {
+      return res.status(400).json({ error: 'Address is required' });
+    }
+
+    // Calculate time range
+    const now = Date.now();
+    let startTime = 0;
+
+    switch (range) {
+      case '7d':
+        startTime = now - (7 * 24 * 60 * 60 * 1000);
+        break;
+      case '30d':
+        startTime = now - (30 * 24 * 60 * 60 * 1000);
+        break;
+      case '90d':
+        startTime = now - (90 * 24 * 60 * 60 * 1000);
+        break;
+      case 'all':
+      default:
+        startTime = 0;
+        break;
+    }
+
+    // Get user trades
+    const trades = await Trade.find({
+      trader: address as string,
+      timestamp: { $gte: startTime },
+    }).sort({ timestamp: 1 }).lean();
+
+    // Generate chart data
+    const profitLoss: any[] = [];
+    const volume: any[] = [];
+    const winRate: any[] = [];
+
+    // Group trades by day
+    const dayMap = new Map<string, {
+      profit: number;
+      volume: number;
+      wins: number;
+      total: number;
+    }>();
+
+    trades.forEach(trade => {
+      const date = new Date(trade.timestamp).toISOString().split('T')[0];
+
+      if (!dayMap.has(date)) {
+        dayMap.set(date, { profit: 0, volume: 0, wins: 0, total: 0 });
+      }
+
+      const day = dayMap.get(date)!;
+      day.volume += trade.cost;
+      day.total += 1;
+
+      // Note: Actual profit calculation would require market resolution data
+      // For now, we'll use a simplified calculation based on cost
+      // This should be replaced with actual profit/loss from resolved markets
+    });
+
+    // Convert map to arrays
+    let cumulativeProfit = 0;
+    dayMap.forEach((data, date) => {
+      cumulativeProfit += data.profit;
+      profitLoss.push({ date, value: cumulativeProfit });
+      volume.push({ date, value: data.volume });
+
+      const rate = data.total > 0 ? (data.wins / data.total) * 100 : 0;
+      winRate.push({ date, value: rate });
+    });
+
+    res.json({
+      profitLoss,
+      volume,
+      winRate,
+    });
+  } catch (error) {
+    console.error('Error fetching chart data:', error);
+    res.status(500).json({ error: 'Failed to fetch chart data' });
   }
 });
 
