@@ -16,7 +16,31 @@ A next-generation prediction market platform that combines LMSR automated market
 
 ## 🏆 Hackathon Features (NEW)
 
-### 🖼️ **1. Media Provenance Verification**
+### 🎯 **1. Multi-Outcome Markets**
+- **2-10 possible outcomes** instead of just binary YES/NO
+- **LMSR pricing** extended to N outcomes: `C(q) = b * ln(sum(e^(q_i/b)))`
+- **Dynamic probabilities** calculated for each outcome
+- **Admin-only creation** via AdminCap system
+- Perfect for: *"Which team will win the championship?"* or *"Who will win the election?"*
+- **Comprehensive tests** with 8 test cases in `multi_outcome_tests.move`
+
+### 📈 **2. Price Prediction Markets**
+- **Crypto price forecasting** for BTC, ETH, SUI, SOL
+- **Timeframe options**: 1H, 12H, 24H, 1W, 1M
+- **Auto-generate price ranges** based on current price (±10% spread)
+- **Multi-outcome under the hood** using LMSR for pricing
+- **Admin-only creation** for quality control
+- Example: *"What will be BTC price in 24 hours?"* with ranges: `< $95k`, `$95k-$100k`, `> $100k`
+
+### 🛡️ **3. Admin Capability System**
+- **AdminCap** capability-based permissions
+- **Super admin** role with permanent privileges
+- **Add/remove admins** via admin management UI (`/admin`)
+- **On-chain registry** tracking all admin addresses
+- **Protection** - Super admin cannot be removed
+- **Comprehensive tests** with 9 test cases in `admin_tests.move`
+
+### 🖼️ **4. Media Provenance Verification**
 - **Upload images** and automatically extract metadata (EXIF, compression, dimensions)
 - **AI detection** of AI-generated content (missing EXIF, unusual patterns)
 - **SEAL encryption** of metadata for oracle-only access
@@ -24,7 +48,7 @@ A next-generation prediction market platform that combines LMSR automated market
 - Create markets like: *"This image is AI-generated"*
 - **Oracle analyzes** cryptographically-secured metadata to verify
 
-### 🛡️ **2. Multi-AI Oracle Reputation System**
+### 🤖 **5. Multi-AI Oracle Reputation System**
 - **On-chain reputation** tracking (accuracy, calibration, response time)
 - **Multi-oracle consensus** - Query GPT-4, Claude, Gemini in parallel
 - **Weighted voting** based on historical performance
@@ -32,26 +56,19 @@ A next-generation prediction market platform that combines LMSR automated market
 - **Trust scores** displayed on every resolved market
 - **Public audit trail** of all oracle decisions
 
-### 🔐 **3. Nautilus ZK Privacy Integration** (Documented)
+### 🔐 **6. Nautilus ZK Privacy Integration** (Documented)
 - **Private trading** with ZK-SNARKs (hide position sizes)
 - **Anonymous evidence** submission for whistleblowers
 - **Verifiable AI computation** with zkML proofs
 - Comprehensive integration plan with 4-6 week roadmap
 - See `NAUTILUS_ZK_PRIVACY_PLAN.md` for full technical spec
 
-### 💎 **4. Verified Data Marketplace**
+### 💎 **7. Verified Data Marketplace**
 - **Browse and purchase** oracle-verified evidence from resolved markets
 - **Filter** by confidence score, category, rating, downloads
 - **Monetize truth** - Sell verified datasets
 - **Provenance tracking** - Full audit trail
 - Accessible via `/marketplace` in navigation
-
-### 🤖 **5. Multi-Oracle Consensus**
-- **Parallel querying** of multiple AI providers
-- **Consensus algorithms** with reputation-weighted voting
-- **Individual vote tracking** on-chain
-- **High-stakes detection** - Automatic multi-oracle for large markets
-- **Transparency** - See how each AI voted
 
 ---
 
