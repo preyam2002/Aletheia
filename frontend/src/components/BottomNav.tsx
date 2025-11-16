@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, BarChart3, TrendingUp, Wallet } from 'lucide-react';
+import { Home, BarChart3, TrendingUp, Wallet, Database } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navigation = [
   { name: 'Markets', href: '/', icon: Home },
   { name: 'Explore', href: '/lmsr', icon: BarChart3 },
+  { name: 'Data', href: '/marketplace', icon: Database },
   { name: 'Earnings', href: '/earnings', icon: TrendingUp },
   { name: 'Portfolio', href: '/portfolio', icon: Wallet },
 ];
