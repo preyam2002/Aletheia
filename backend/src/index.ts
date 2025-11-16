@@ -12,6 +12,7 @@ import leaderboardRouter from "./routes/leaderboard";
 import aiRouter from "./routes/ai";
 import limitOrdersRouter from "./routes/limitOrders";
 import rewardsRouter from "./routes/rewards";
+import portfolioRouter from "./routes/portfolio";
 import { EventIndexer } from "./services/EventIndexer";
 import { initializeWebSocketService } from "./services/WebSocketService";
 
@@ -40,6 +41,7 @@ app.use("/api/leaderboard", leaderboardRouter);
 app.use("/api/ai", aiRouter);
 app.use("/api/limit-orders", limitOrdersRouter);
 app.use("/api/rewards", rewardsRouter);
+app.use("/api/portfolio", portfolioRouter);
 
 // Health check
 app.get("/health", (req, res) => {
