@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, TrendingUp, BarChart3, Menu, X, Wallet, CreditCard, Eye, Database, Shield, PlusCircle } from 'lucide-react';
+import { Home, TrendingUp, BarChart3, Menu, X, Wallet, CreditCard, Eye, Database, Shield, PlusCircle, Zap, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 const navigation = [
   { name: 'Markets', href: '/', icon: Home },
   { name: 'Create Market', href: '/create-market', icon: PlusCircle },
+  { name: 'Price Game', href: '/price-game', icon: Zap },
+  { name: 'Yield Vault', href: '/yield', icon: Sparkles },
   { name: 'All Markets', href: '/lmsr', icon: BarChart3 },
   { name: 'Data Marketplace', href: '/marketplace', icon: Database },
   { name: 'My Earnings', href: '/earnings', icon: TrendingUp },
