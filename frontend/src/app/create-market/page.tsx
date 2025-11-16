@@ -5,11 +5,12 @@ import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { AlertCircle, TrendingUp, Target, Binary } from "lucide-react";
+import { AlertCircle, TrendingUp, Target, Binary, Sparkles } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { LMSRCreateMarketForm } from "@/components/LMSRCreateMarketForm";
 import { MultiOutcomeMarketForm } from "@/components/MultiOutcomeMarketForm";
 import { PricePredictionMarketForm } from "@/components/PricePredictionMarketForm";
+import { YieldingMarketForm } from "@/components/YieldingMarketForm";
 
 export default function CreateMarketPage() {
   const [activeTab, setActiveTab] = useState("binary");
@@ -40,7 +41,8 @@ export default function CreateMarketPage() {
           <AlertDescription>
             <strong>Market Types:</strong> Binary markets are for YES/NO questions. Multi-outcome markets
             support 2-10 possible outcomes. Price prediction markets forecast cryptocurrency prices.
-            Multi-outcome and price prediction markets require admin permissions.
+            Yielding markets earn 5% APR on all bets. Multi-outcome, price prediction, and yielding markets
+            may require admin permissions.
           </AlertDescription>
         </Alert>
 
@@ -48,7 +50,7 @@ export default function CreateMarketPage() {
         <Card className="glassmorphic">
           <CardContent className="p-6">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-              <TabsList className="grid w-full grid-cols-3 h-auto p-1 bg-muted/50">
+              <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 h-auto p-1 bg-muted/50">
                 <TabsTrigger
                   value="binary"
                   className="flex flex-col items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
@@ -85,6 +87,20 @@ export default function CreateMarketPage() {
                       <Badge variant="secondary" className="text-[10px] px-1 py-0">Admin</Badge>
                     </div>
                     <div className="text-xs opacity-80">Crypto prices</div>
+                  </div>
+                </TabsTrigger>
+
+                <TabsTrigger
+                  value="yielding"
+                  className="flex flex-col items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                >
+                  <Sparkles className="h-5 w-5" />
+                  <div className="text-center">
+                    <div className="font-semibold flex items-center gap-1 justify-center">
+                      Yielding Market
+                      <Badge className="text-[10px] px-1 py-0 bg-gradient-to-r from-yellow-500 to-orange-500">5% APR</Badge>
+                    </div>
+                    <div className="text-xs opacity-80">Earn yield on bets</div>
                   </div>
                 </TabsTrigger>
               </TabsList>
@@ -131,12 +147,30 @@ export default function CreateMarketPage() {
                 </div>
                 <PricePredictionMarketForm />
               </TabsContent>
+
+              {/* Yielding Market */}
+              <TabsContent value="yielding" className="space-y-4">
+                <div className="mb-4">
+                  <h3 className="text-lg font-semibold mb-2 flex items-center gap-2">
+                    Yielding Market
+                    <Badge className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white">
+                      5% APR
+                    </Badge>
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    Create a long-term prediction market where all bets automatically earn 5% APR.
+                    Winners receive market winnings plus yield, while losers get yield as a consolation prize.
+                    Perfect for predictions spanning weeks or months. Minimum 7 days duration required.
+                  </p>
+                </div>
+                <YieldingMarketForm />
+              </TabsContent>
             </Tabs>
           </CardContent>
         </Card>
 
         {/* Additional Info */}
-        <div className="mt-6 grid md:grid-cols-3 gap-4">
+        <div className="mt-6 grid md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="glassmorphic">
             <CardContent className="p-4">
               <h4 className="font-semibold mb-2 flex items-center gap-2">
@@ -172,6 +206,19 @@ export default function CreateMarketPage() {
               <p className="text-xs text-muted-foreground">
                 All market data, evidence, and oracle resolutions are stored on-chain
                 for full transparency and verifiability.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="glassmorphic bg-gradient-to-br from-yellow-500/5 to-orange-500/5 border-yellow-500/20">
+            <CardContent className="p-4">
+              <h4 className="font-semibold mb-2 flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-yellow-500" />
+                Yield Earning
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Yielding markets automatically deposit all bets into a yield vault,
+                earning 5% APR. Even losers get consolation yield!
               </p>
             </CardContent>
           </Card>
