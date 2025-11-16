@@ -59,3 +59,4 @@ if (oraclePrivateKey) {
   console.log("   You can use SUI_TEST_PRIVATE_KEY if it's the same wallet");
 }
 
+

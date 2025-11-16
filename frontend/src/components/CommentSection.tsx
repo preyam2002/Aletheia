@@ -1,28 +1,56 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { useCurrentAccount, useSignAndExecuteTransaction } from '@mysten/dapp-kit';
-import { Transaction } from '@mysten/sui/transactions';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { Card } from '@/components/ui/card';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { MessageSquare, Send, Trash2, Reply, Loader2 } from 'lucide-react';
-import { uploadToWalrus } from '@/lib/walrus';
-import { fetchFromWalrus } from '@/lib/walrus';
+import { useEffect, useState } from "react";
+import {
+  useCurrentAccount,
+  useSignAndExecuteTransaction,
+} from "@mysten/dapp-kit";
+import { Transaction } from "@mysten/sui/transactions";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Card } from "@/components/ui/card";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  MessageSquare,
+  Send,
+  Trash2,
+  Reply,
+  Loader2,
+  Lock,
+  Unlock,
+  ThumbsUp,
+} from "lucide-react";
+import { uploadToWalrus } from "@/lib/walrus";
+import { fetchFromWalrus } from "@/lib/walrus";
+import {
+  encryptComment,
+  decryptComment,
+  encryptKeyForPurchaser,
+  EncryptedComment,
+} from "@/lib/commentEncryption";
+import { EncryptedData } from "@/lib/seal";
+import { suiClient } from "@/lib/suiClient";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
-const COMMENT_REGISTRY_ID = process.env.NEXT_PUBLIC_COMMENT_REGISTRY_ID || '';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
 interface Comment {
   _id: string;
-  commentId: number;
+  commentId: string; // Now an object ID (string) instead of number
   marketId: string;
   author: string;
   walrusCid: string;
   content?: string;
   timestamp: number;
-  parentId?: number;
+  parentId?: string; // Now an object ID (string) instead of number
+  isEncrypted?: boolean;
+  unlockPrice?: number;
+  purchasers?: string[];
+  authorKeyBlobId?: string; // Walrus CID for author's SEAL-encrypted key
+  purchaserKeyBlobId?: string; // Walrus CID for purchaser's SEAL-encrypted key
+  upvotes?: number;
+  upvoters?: string[];
 }
 
 interface CommentSectionProps {
@@ -34,10 +62,15 @@ export function CommentSection({ marketId }: CommentSectionProps) {
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
-  const [newComment, setNewComment] = useState('');
+  const [newComment, setNewComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [replyingTo, setReplyingTo] = useState<number | null>(null);
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [loadingContent, setLoadingContent] = useState<Set<string>>(new Set());
+  const [isEncrypted, setIsEncrypted] = useState(false);
+  const [unlockPrice, setUnlockPrice] = useState("");
+  const [purchasing, setPurchasing] = useState<Set<string>>(new Set());
+  const [decrypting, setDecrypting] = useState<Set<string>>(new Set());
+  const [upvoting, setUpvoting] = useState<Set<string>>(new Set());
 
   // Fetch comments from backend
   useEffect(() => {
@@ -45,13 +78,32 @@ export function CommentSection({ marketId }: CommentSectionProps) {
       try {
         setLoading(true);
         const response = await fetch(`${API_URL}/api/comments/${marketId}`);
-        if (!response.ok) throw new Error('Failed to fetch comments');
+        if (!response.ok) throw new Error("Failed to fetch comments");
         const data = await response.json();
+        console.log("📝 Fetched comments:", data);
+        // Debug: log encrypted comments
+        const encryptedComments = data.filter((c: Comment) => c.isEncrypted);
+        if (encryptedComments.length > 0) {
+          console.log(
+            "🔒 Encrypted comments found:",
+            encryptedComments.map((c: Comment) => ({
+              id: c.commentId,
+              isEncrypted: c.isEncrypted,
+              unlockPrice: c.unlockPrice,
+              purchasers: c.purchasers,
+            }))
+          );
+        }
         setComments(data);
 
-        // Fetch content from Walrus for each comment
+        // Fetch content from Walrus for each comment (skip encrypted comments without access)
         data.forEach(async (comment: Comment) => {
           if (comment.walrusCid && !comment.content) {
+            // Skip encrypted comments - they need to be decrypted separately
+            if (comment.isEncrypted) {
+              return;
+            }
+
             setLoadingContent((prev) => new Set(prev).add(comment._id));
             try {
               const content = await fetchFromWalrus(comment.walrusCid);
@@ -61,7 +113,7 @@ export function CommentSection({ marketId }: CommentSectionProps) {
                 )
               );
             } catch (error) {
-              console.error('Error fetching comment content:', error);
+              console.error("Error fetching comment content:", error);
             } finally {
               setLoadingContent((prev) => {
                 const newSet = new Set(prev);
@@ -72,7 +124,7 @@ export function CommentSection({ marketId }: CommentSectionProps) {
           }
         });
       } catch (error) {
-        console.error('Error fetching comments:', error);
+        console.error("Error fetching comments:", error);
       } finally {
         setLoading(false);
       }
@@ -92,25 +144,69 @@ export function CommentSection({ marketId }: CommentSectionProps) {
     try {
       setSubmitting(true);
 
-      // Upload comment to Walrus
-      const { cid: blobId } = await uploadToWalrus(newComment);
+      let blobId: string;
+      let authorKeyBlobId: string | undefined;
 
-      if (!COMMENT_REGISTRY_ID) {
-        alert('Comment registry not configured. Please deploy the comments contract first.');
-        return;
+      if (isEncrypted && unlockPrice) {
+        // Encrypt comment with SEAL
+        const { encrypted, aesKey } = await encryptComment(
+          newComment,
+          account.address
+        );
+
+        // Encrypt AES key with SEAL for author
+        const sealEncryptedKey = await encryptKeyForPurchaser(
+          aesKey,
+          account.address
+        );
+
+        // Upload encrypted content to Walrus
+        const encryptedContent = JSON.stringify(encrypted);
+        const { cid } = await uploadToWalrus(encryptedContent);
+        blobId = cid;
+
+        // Upload author's SEAL-encrypted key to Walrus
+        const keyBlob = JSON.stringify(sealEncryptedKey);
+        const { cid: keyCid } = await uploadToWalrus(keyBlob);
+        authorKeyBlobId = keyCid;
+      } else {
+        // Regular unencrypted comment
+        const { cid } = await uploadToWalrus(newComment);
+        blobId = cid;
       }
 
-      // Call Sui contract
+      // Call Sui contract - comment is automatically shared
       const tx = new Transaction();
-      tx.moveCall({
-        target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::post_comment`,
-        arguments: [
-          tx.object(COMMENT_REGISTRY_ID),
-          tx.pure.id(marketId),
-          tx.pure.string(blobId),
-          replyingTo !== null ? tx.pure.option('u64', replyingTo) : tx.pure.option('u64', null),
-        ],
-      });
+
+      if (isEncrypted && unlockPrice) {
+        const priceMist = parseFloat(unlockPrice) * 1e9; // Convert SUI to mist
+        tx.moveCall({
+          target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::post_encrypted_comment`,
+          arguments: [
+            tx.pure.id(marketId),
+            tx.pure.string(blobId),
+            replyingTo !== null
+              ? tx.pure.option("address", replyingTo)
+              : tx.pure.option("address", null),
+            tx.pure.u64(priceMist),
+          ],
+        });
+
+        // Store author's key after comment is created (need to get comment ID from transaction result)
+        // For now, we'll handle this in a follow-up transaction or via events
+        // TODO: Store author key after getting comment ID from transaction result
+      } else {
+        tx.moveCall({
+          target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::post_comment`,
+          arguments: [
+            tx.pure.id(marketId),
+            tx.pure.string(blobId),
+            replyingTo !== null
+              ? tx.pure.option("address", replyingTo)
+              : tx.pure.option("address", null),
+          ],
+        });
+      }
 
       await new Promise<void>((resolve, reject) => {
         signAndExecute(
@@ -118,8 +214,14 @@ export function CommentSection({ marketId }: CommentSectionProps) {
             transaction: tx,
           },
           {
-            onSuccess: () => {
-              setNewComment('');
+            onSuccess: async () => {
+              // Note: Author key storage will be handled via backend event indexing
+              // The backend can listen for CommentPosted events and call store_author_key
+              // For now, we'll refresh comments and the key can be stored later if needed
+
+              setNewComment("");
+              setIsEncrypted(false);
+              setUnlockPrice("");
               setReplyingTo(null);
               // Refresh comments after a short delay to allow indexing
               setTimeout(() => {
@@ -131,37 +233,233 @@ export function CommentSection({ marketId }: CommentSectionProps) {
               resolve();
             },
             onError: (error) => {
-              console.error('Transaction failed:', error);
-              alert('Failed to post comment. Please try again.');
+              console.error("Transaction failed:", error);
+              alert("Failed to post comment. Please try again.");
               reject(error);
             },
           }
         );
       });
     } catch (error) {
-      console.error('Error submitting comment:', error);
-      alert('Failed to post comment. Please try again.');
+      console.error("Error submitting comment:", error);
+      alert("Failed to post comment. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDeleteComment = async (commentId: number) => {
-    if (!account || !confirm('Are you sure you want to delete this comment?')) return;
+  const handlePurchaseComment = async (comment: Comment) => {
+    if (!account || !comment.isEncrypted || !comment.unlockPrice) return;
 
     try {
-      if (!COMMENT_REGISTRY_ID) {
-        alert('Comment registry not configured.');
+      setPurchasing((prev) => new Set(prev).add(comment.commentId));
+
+      // Price is already in mist from backend
+      const priceMist = BigInt(comment.unlockPrice);
+
+      const tx = new Transaction();
+      const [coin] = tx.splitCoins(tx.gas, [priceMist]);
+
+      // Purchase access - takes Comment object directly
+      tx.moveCall({
+        target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::purchase_comment_access`,
+        arguments: [
+          tx.object(comment.commentId), // Comment object ID
+          coin,
+        ],
+      });
+
+      await new Promise<void>((resolve, reject) => {
+        signAndExecute(
+          {
+            transaction: tx,
+          },
+          {
+            onSuccess: async () => {
+              // After purchase, we need to encrypt the AES key for the purchaser
+              // This requires the author's AES key from the encrypted content
+              // For now, we'll refresh comments - key storage will be handled separately
+              // TODO: Implement key encryption and storage after purchase
+              setTimeout(() => {
+                fetch(`${API_URL}/api/comments/${marketId}`)
+                  .then((res) => res.json())
+                  .then((data) => setComments(data))
+                  .catch(console.error);
+              }, 2000);
+              resolve();
+            },
+            onError: (error) => {
+              console.error("Purchase failed:", error);
+              alert("Failed to purchase comment access.");
+              reject(error);
+            },
+          }
+        );
+      });
+    } catch (error) {
+      console.error("Error purchasing comment:", error);
+      alert("Failed to purchase comment access.");
+    } finally {
+      setPurchasing((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(comment.commentId);
+        return newSet;
+      });
+    }
+  };
+
+  const handleDecryptComment = async (comment: Comment) => {
+    if (!account || !comment.isEncrypted) return;
+
+    try {
+      setDecrypting((prev) => new Set(prev).add(comment.commentId));
+
+      // Check if user has access
+      const hasAccess =
+        comment.author === account.address ||
+        (comment.purchasers && comment.purchasers.includes(account.address));
+
+      if (!hasAccess) {
+        // Don't show alert - the purchase button should be visible in the UI
+        // Just return early
         return;
       }
 
+      // Fetch encrypted content from Walrus
+      const encryptedContentStr = await fetchFromWalrus(comment.walrusCid);
+      const encrypted: EncryptedComment = JSON.parse(encryptedContentStr);
+
+      // Fetch SEAL-encrypted key
+      // For author: use authorKeyBlobId
+      // For purchaser: need to fetch their encrypted key from the comment's purchaser_keys table
+      let sealEncryptedKey: EncryptedData;
+
+      if (comment.author === account.address) {
+        // Author: fetch their key from authorKeyBlobId
+        if (!comment.authorKeyBlobId) {
+          throw new Error(
+            "Author key not found. The comment author needs to store their key."
+          );
+        }
+        const keyBlob = await fetchFromWalrus(comment.authorKeyBlobId);
+        sealEncryptedKey = JSON.parse(keyBlob);
+      } else {
+        // Purchaser: fetch their key from purchaserKeyBlobId
+        if (!comment.purchaserKeyBlobId) {
+          throw new Error(
+            "Your decryption key is not yet available. Please contact the comment author or wait for key distribution."
+          );
+        }
+        const keyBlob = await fetchFromWalrus(comment.purchaserKeyBlobId);
+        sealEncryptedKey = JSON.parse(keyBlob);
+      }
+
+      // Decrypt comment
+      const decryptedContent = await decryptComment(
+        encrypted,
+        sealEncryptedKey,
+        suiClient
+      );
+
+      // Update comment with decrypted content
+      setComments((prevComments) =>
+        prevComments.map((c) =>
+          c._id === comment._id ? { ...c, content: decryptedContent } : c
+        )
+      );
+    } catch (error) {
+      console.error("Error decrypting comment:", error);
+      const errorMessage =
+        error instanceof Error ? error.message : "Unknown error";
+      alert(`Failed to decrypt comment: ${errorMessage}`);
+    } finally {
+      setDecrypting((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(comment.commentId);
+        return newSet;
+      });
+    }
+  };
+
+  const handleUpvoteComment = async (comment: Comment) => {
+    if (!account) return;
+
+    // Check if user has already upvoted
+    if (comment.upvoters && comment.upvoters.includes(account.address)) {
+      return; // Already upvoted, can't upvote again
+    }
+
+    try {
+      setUpvoting((prev) => new Set(prev).add(comment.commentId));
+
       const tx = new Transaction();
+      // Upvote takes Comment object by mutable reference
+      tx.moveCall({
+        target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::upvote_comment`,
+        arguments: [
+          tx.object(comment.commentId), // Comment object ID
+        ],
+      });
+
+      await new Promise<void>((resolve, reject) => {
+        signAndExecute(
+          {
+            transaction: tx,
+          },
+          {
+            onSuccess: () => {
+              // Optimistically update the UI
+              setComments((prevComments) =>
+                prevComments.map((c) =>
+                  c.commentId === comment.commentId
+                    ? {
+                        ...c,
+                        upvotes: (c.upvotes || 0) + 1,
+                        upvoters: [...(c.upvoters || []), account.address],
+                      }
+                    : c
+                )
+              );
+              // Refresh comments after a short delay to get accurate data from backend
+              setTimeout(() => {
+                fetch(`${API_URL}/api/comments/${marketId}`)
+                  .then((res) => res.json())
+                  .then((data) => setComments(data))
+                  .catch(console.error);
+              }, 2000);
+              resolve();
+            },
+            onError: (error) => {
+              console.error("Upvote failed:", error);
+              alert("Failed to upvote comment.");
+              reject(error);
+            },
+          }
+        );
+      });
+    } catch (error) {
+      console.error("Error upvoting comment:", error);
+      alert("Failed to upvote comment.");
+    } finally {
+      setUpvoting((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(comment.commentId);
+        return newSet;
+      });
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    if (!account || !confirm("Are you sure you want to delete this comment?"))
+      return;
+
+    try {
+      const tx = new Transaction();
+      // Delete takes Comment object directly (by value, not reference)
       tx.moveCall({
         target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::delete_comment`,
         arguments: [
-          tx.object(COMMENT_REGISTRY_ID),
-          tx.pure.id(marketId),
-          tx.pure.u64(commentId),
+          tx.object(commentId), // Comment object ID
         ],
       });
 
@@ -185,8 +483,8 @@ export function CommentSection({ marketId }: CommentSectionProps) {
         );
       });
     } catch (error) {
-      console.error('Error deleting comment:', error);
-      alert('Failed to delete comment.');
+      console.error("Error deleting comment:", error);
+      alert("Failed to delete comment.");
     }
   };
 
@@ -206,11 +504,11 @@ export function CommentSection({ marketId }: CommentSectionProps) {
     if (days > 0) return `${days}d ago`;
     if (hours > 0) return `${hours}h ago`;
     if (minutes > 0) return `${minutes}m ago`;
-    return 'just now';
+    return "just now";
   };
 
   const topLevelComments = comments.filter((c) => !c.parentId);
-  const getReplies = (parentId: number) =>
+  const getReplies = (parentId: string) =>
     comments.filter((c) => c.parentId === parentId);
 
   if (loading) {
@@ -246,10 +544,46 @@ export function CommentSection({ marketId }: CommentSectionProps) {
             onChange={(e) => setNewComment(e.target.value)}
             className="bg-slate-800/50 border-slate-700 text-white placeholder:text-slate-500 min-h-[100px]"
           />
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="encrypt"
+                checked={isEncrypted}
+                onCheckedChange={(checked) =>
+                  setIsEncrypted(checked as boolean)
+                }
+              />
+              <label
+                htmlFor="encrypt"
+                className="text-sm text-slate-300 cursor-pointer flex items-center gap-1"
+              >
+                <Lock className="w-3 h-3" />
+                Encrypt (Premium)
+              </label>
+            </div>
+            {isEncrypted && (
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  placeholder="Price (SUI)"
+                  value={unlockPrice}
+                  onChange={(e) => setUnlockPrice(e.target.value)}
+                  className="w-24 bg-slate-800/50 border-slate-700 text-white"
+                  step="0.001"
+                  min="0"
+                />
+                <span className="text-xs text-slate-400">SUI</span>
+              </div>
+            )}
+          </div>
           <div className="flex justify-end">
             <Button
               onClick={handleSubmitComment}
-              disabled={!newComment.trim() || submitting}
+              disabled={
+                !newComment.trim() ||
+                submitting ||
+                (isEncrypted && !unlockPrice)
+              }
               className="bg-gray-700 hover:bg-gray-600"
             >
               {submitting ? (
@@ -301,23 +635,57 @@ export function CommentSection({ marketId }: CommentSectionProps) {
                           {formatTime(comment.timestamp)}
                         </span>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 items-center">
                         {account && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setReplyingTo(comment.commentId)}
-                            className="text-xs text-slate-400 hover:text-gray-300"
-                          >
-                            <Reply className="w-3 h-3 mr-1" />
-                            Reply
-                          </Button>
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleUpvoteComment(comment)}
+                              disabled={
+                                upvoting.has(comment.commentId) ||
+                                (comment.upvoters &&
+                                  comment.upvoters.includes(account.address))
+                              }
+                              className={`text-xs ${
+                                comment.upvoters &&
+                                comment.upvoters.includes(account.address)
+                                  ? "text-blue-400 hover:text-blue-300"
+                                  : "text-slate-400 hover:text-gray-300"
+                              }`}
+                            >
+                              {upvoting.has(comment.commentId) ? (
+                                <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                              ) : (
+                                <ThumbsUp
+                                  className={`w-3 h-3 mr-1 ${
+                                    comment.upvoters &&
+                                    comment.upvoters.includes(account.address)
+                                      ? "fill-current"
+                                      : ""
+                                  }`}
+                                />
+                              )}
+                              {comment.upvotes || 0}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setReplyingTo(comment.commentId)}
+                              className="text-xs text-slate-400 hover:text-gray-300"
+                            >
+                              <Reply className="w-3 h-3 mr-1" />
+                              Reply
+                            </Button>
+                          </>
                         )}
                         {account?.address === comment.author && (
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleDeleteComment(comment.commentId)}
+                            onClick={() =>
+                              handleDeleteComment(comment.commentId)
+                            }
                             className="text-xs text-slate-400 hover:text-gray-300"
                           >
                             <Trash2 className="w-3 h-3" />
@@ -326,13 +694,140 @@ export function CommentSection({ marketId }: CommentSectionProps) {
                       </div>
                     </div>
                     <div className="text-slate-300">
+                      {(comment.isEncrypted || comment.unlockPrice) && (
+                        <div className="mb-2 flex items-center gap-2 text-xs text-slate-400">
+                          <Lock className="w-3 h-3" />
+                          <span>Encrypted Comment</span>
+                          {comment.unlockPrice && (
+                            <span>
+                              • {(comment.unlockPrice / 1e9).toFixed(3)} SUI to
+                              unlock
+                            </span>
+                          )}
+                        </div>
+                      )}
                       {loadingContent.has(comment._id) ? (
                         <div className="flex items-center gap-2 text-slate-500">
                           <Loader2 className="w-4 h-4 animate-spin" />
                           Loading content...
                         </div>
+                      ) : comment.isEncrypted || comment.unlockPrice ? (
+                        // Encrypted comment - show purchase/decrypt UI
+                        <div className="space-y-2">
+                          {comment.content ? (
+                            // Show decrypted content if available
+                            <p className="whitespace-pre-wrap">
+                              {comment.content}
+                            </p>
+                          ) : (
+                            // Show purchase/decrypt UI if not decrypted
+                            <>
+                              <p className="text-slate-500 italic mb-2">
+                                🔒 This is an encrypted premium comment
+                              </p>
+                              {account ? (
+                                <div className="flex gap-2 flex-wrap">
+                                  {/* Check if user has access */}
+                                  {(() => {
+                                    const isAuthor =
+                                      comment.author === account.address;
+                                    const hasPurchased =
+                                      comment.purchasers &&
+                                      comment.purchasers.includes(
+                                        account.address
+                                      );
+                                    const hasAccess = isAuthor || hasPurchased;
+
+                                    if (hasAccess) {
+                                      // User has access - show decrypt button
+                                      return (
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={() =>
+                                            handleDecryptComment(comment)
+                                          }
+                                          disabled={decrypting.has(
+                                            comment.commentId
+                                          )}
+                                          className="text-xs"
+                                        >
+                                          {decrypting.has(comment.commentId) ? (
+                                            <>
+                                              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                              Decrypting...
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Unlock className="w-3 h-3 mr-1" />
+                                              Decrypt
+                                            </>
+                                          )}
+                                        </Button>
+                                      );
+                                    } else {
+                                      // User doesn't have access - show purchase button
+                                      return (
+                                        <Button
+                                          size="sm"
+                                          onClick={() =>
+                                            handlePurchaseComment(comment)
+                                          }
+                                          disabled={
+                                            purchasing.has(comment.commentId) ||
+                                            !comment.unlockPrice
+                                          }
+                                          className="text-xs bg-blue-600 hover:bg-blue-700 text-white"
+                                        >
+                                          {purchasing.has(comment.commentId) ? (
+                                            <>
+                                              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                              Purchasing...
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Lock className="w-3 h-3 mr-1" />
+                                              Purchase{" "}
+                                              {comment.unlockPrice
+                                                ? `(${(
+                                                    comment.unlockPrice / 1e9
+                                                  ).toFixed(3)} SUI)`
+                                                : ""}
+                                            </>
+                                          )}
+                                        </Button>
+                                      );
+                                    }
+                                  })()}
+                                </div>
+                              ) : (
+                                <div className="text-sm text-slate-400">
+                                  <p className="mb-2">
+                                    Connect your wallet to purchase and view
+                                    this encrypted comment
+                                  </p>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      alert(
+                                        "Please connect your wallet to purchase this comment"
+                                      );
+                                    }}
+                                    className="text-xs"
+                                  >
+                                    <Lock className="w-3 h-3 mr-1" />
+                                    Connect Wallet to Purchase
+                                  </Button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
                       ) : (
-                        <p className="whitespace-pre-wrap">{comment.content || 'Content unavailable'}</p>
+                        <p className="whitespace-pre-wrap">
+                          {comment.content || "Content unavailable"}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -359,16 +854,52 @@ export function CommentSection({ marketId }: CommentSectionProps) {
                               {formatTime(reply.timestamp)}
                             </span>
                           </div>
-                          {account?.address === reply.author && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleDeleteComment(reply.commentId)}
-                              className="text-xs text-slate-400 hover:text-gray-300"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </Button>
-                          )}
+                          <div className="flex gap-2 items-center">
+                            {account && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleUpvoteComment(reply)}
+                                disabled={
+                                  upvoting.has(reply.commentId) ||
+                                  (reply.upvoters &&
+                                    reply.upvoters.includes(account.address))
+                                }
+                                className={`text-xs ${
+                                  reply.upvoters &&
+                                  reply.upvoters.includes(account.address)
+                                    ? "text-blue-400 hover:text-blue-300"
+                                    : "text-slate-400 hover:text-gray-300"
+                                }`}
+                              >
+                                {upvoting.has(reply.commentId) ? (
+                                  <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                ) : (
+                                  <ThumbsUp
+                                    className={`w-3 h-3 mr-1 ${
+                                      reply.upvoters &&
+                                      reply.upvoters.includes(account.address)
+                                        ? "fill-current"
+                                        : ""
+                                    }`}
+                                  />
+                                )}
+                                {reply.upvotes || 0}
+                              </Button>
+                            )}
+                            {account?.address === reply.author && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                  handleDeleteComment(reply.commentId)
+                                }
+                                className="text-xs text-slate-400 hover:text-gray-300"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
+                            )}
+                          </div>
                         </div>
                         <div className="text-slate-300 text-sm">
                           {loadingContent.has(reply._id) ? (
@@ -377,7 +908,9 @@ export function CommentSection({ marketId }: CommentSectionProps) {
                               Loading...
                             </div>
                           ) : (
-                            <p className="whitespace-pre-wrap">{reply.content || 'Content unavailable'}</p>
+                            <p className="whitespace-pre-wrap">
+                              {reply.content || "Content unavailable"}
+                            </p>
                           )}
                         </div>
                       </div>

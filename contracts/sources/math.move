@@ -6,41 +6,18 @@ module aletheia::math;
 const PRECISION: u128 = 1_000_000_000_000_000_000; // 10^18
 #[allow(unused_const)]
 const E_PRECISION: u128 = 2_718_281_828_000_000_000; // e ≈ 2.718281828 in fixed-point
+const LN_2: u128 = 693_147_180_559_945_309;
 
 // Error codes
 const EInvalidInput: u64 = 2;
 const EDivisionByZero: u64 = 3;
+const EOverflow: u64 = 4;
+const SUI_SCALE: u128 = 1_000_000_000;
+const MAX_U64: u128 = 18_446_744_073_709_551_615u128;
 
-/// Multiply two fixed-point numbers
-/// Handles overflow by splitting large multiplications
+/// Safe fixed-point multiplication using 256-bit intermediate precision
 public fun fp_mul(a: u128, b: u128): u128 {
-    // Standard fixed-point multiplication: (a * b) / PRECISION
-    // To avoid overflow, we need to check if a * b would exceed max_u128
-    // max_u128 = 340282366920938463463374607431768211455 (2^128 - 1)
-
-    // If either operand is 0, result is 0
-    if (a == 0 || b == 0) {
-        return 0
-    };
-
-    // Check if a * b would overflow: a * b > max_u128
-    // This is equivalent to: a > max_u128 / b
-    let max_u128 = 340282366920938463463374607431768211455u128;
-
-    // Check if multiplication would overflow
-    // We check if a > max_u128 / b, which means a * b > max_u128
-    if (a > max_u128 / b) {
-        // Would overflow, use safe division to avoid runtime error
-        // Divide the larger value first to minimize precision loss
-        if (a > b) {
-            (a / PRECISION) * b
-        } else {
-            a * (b / PRECISION)
-        }
-    } else {
-        // Safe to multiply directly
-        (a * b) / PRECISION
-    }
+    mul_div_floor(a, b, PRECISION)
 }
 
 /// Divide two fixed-point numbers
@@ -100,97 +77,71 @@ public fun exp(x: u128): u128 {
     result
 }
 
-/// Calculate ln(x) using Taylor series
+/// Calculate natural logarithm using atanh series with higher accuracy.
 /// x should be in fixed-point format
-/// Accurate for 0.5 <= x <= 2.0
 public fun ln(x: u128): u128 {
     assert!(x > 0, EInvalidInput);
 
-    // For x close to 1, use: ln(x) = 2 × [(y) + (y³)/3 + (y⁵)/5 + ...]
-    // where y = (x-1)/(x+1)
-
-    // Special case: ln(1) = 0
     if (x == PRECISION) {
         return 0
     };
 
-    // For x far from 1, normalize first
-    // ln(x) = ln(m × 2^n) = ln(m) + n×ln(2)
-    // where 1 <= m < 2
+    let mut z = x;
+    let mut exponent_pos = 0u64;
+    let mut exponent_neg = 0u64;
 
-    let mut normalized = x;
-    let mut exponent = 0u128;
-
-    // Normalize to range [PRECISION, 2×PRECISION]
-    while (normalized < PRECISION / 2) {
-        normalized = normalized * 2;
-        exponent = exponent + 1;
+    // Normalize z into [PRECISION, 2 * PRECISION)
+    while (z < PRECISION) {
+        z = z * 2;
+        exponent_neg = exponent_neg + 1;
+    };
+    while (z >= 2 * PRECISION) {
+        z = z / 2;
+        exponent_pos = exponent_pos + 1;
     };
 
-    while (normalized > 2 * PRECISION) {
-        normalized = normalized / 2;
-        exponent = exponent + 1;
+    // y = (z - 1) / (z + 1) in fixed point
+    let numerator = if (z >= PRECISION) { z - PRECISION } else { PRECISION - z };
+    let denominator = z + PRECISION;
+    let y = fp_div(numerator, denominator);
+
+    if (z < PRECISION) {
+        // If original x < 1, y should be negative. For our LMSR usages x >= 1, skip.
+        assert!(false, EInvalidInput)
     };
 
-    // Now compute ln(normalized) using Taylor series
-    // ln(x) = (x-1) - (x-1)²/2 + (x-1)³/3 - (x-1)⁴/4 + ...
+    let y_squared = fp_mul(y, y);
+    let mut term = y; // y^(2k+1)
+    let mut sum = term;
+    let mut denominator_k = 1u128;
 
-    let y: u128;
-    let mut is_negative: bool;
-
-    if (normalized >= PRECISION) {
-        y = normalized - PRECISION;
-        is_negative = false;
-    } else {
-        y = PRECISION - normalized;
-        is_negative = true;
-    };
-
-    let mut result = 0u128;
-    let mut term = y;
-    let mut i = 1u128;
-
-    while (i <= 20) {
-        if (i % 2 == 1) {
-            result = result + (term / i);
-        } else {
-            if (result > term / i) {
-                result = result - (term / i);
-            } else {
-                result = (term / i) - result;
-                is_negative = !is_negative;
-            }
+    // Iterate odd terms: y + y^3/3 + y^5/5 + ...
+    while (denominator_k <= 39) {
+        term = fp_mul(term, y_squared);
+        denominator_k = denominator_k + 2;
+        let add = term / denominator_k;
+        sum = sum + add;
+        if (add < 1000) {
+            break
         };
-
-        term = fp_mul(term, y);
-        i = i + 1;
-
-        if (term < 1000) break;
     };
 
-    // Add back the exponent adjustment: n × ln(2)
-    // ln(2) ≈ 0.693147180559945309
-    let ln2 = 693147180_559945309u128;
+    let mut result = sum * 2; // ln(z)
 
-    if (exponent > 0) {
-        if (is_negative) {
-            if (result > exponent * ln2) {
-                result = result - exponent * ln2;
-            } else {
-                result = exponent * ln2 - result;
-                is_negative = false;
-            }
+    if (exponent_pos > 0) {
+        result = result + (exponent_pos as u128) * LN_2;
+    };
+
+    if (exponent_neg > 0) {
+        let adjust = (exponent_neg as u128) * LN_2;
+        if (result > adjust) {
+            result = result - adjust;
         } else {
-            result = result + exponent * ln2;
+            result = 0
         }
     };
 
-    if (is_negative) {
-        // Return 0 for negative results (shouldn't happen in valid range)
-        0
-    } else {
-        result
-    }
+    result
 }
 
 /// Calculate ln(a + b) for efficiency
@@ -207,14 +158,38 @@ public fun to_fixed(x: u64): u128 {
     (x as u128) * PRECISION
 }
 
+/// Convert an amount measured in MIST (1 SUI = 1_000_000_000) to fixed-point SUI.
+public fun to_fixed_from_mist(x: u64): u128 {
+    to_fixed(x) / SUI_SCALE
+}
+
 /// Convert from fixed-point to regular u64 (rounds down)
 public fun from_fixed(x: u128): u64 {
     (x / PRECISION) as u64
 }
 
+/// Convert a fixed-point SUI value to MIST.
+public fun from_fixed_to_mist(x: u128): u64 {
+    let mist = mul_div_floor(x, SUI_SCALE, PRECISION);
+    assert!(mist <= MAX_U64, EOverflow);
+    mist as u64
+}
+
 /// Get precision constant
 public fun precision(): u128 {
     PRECISION
+}
+
+fun mul_div_floor(a: u128, b: u128, denom: u128): u128 {
+    if (a == 0 || b == 0) {
+        return 0
+    };
+    let numerator = ((a as u256) * (b as u256));
+    let denom_256 = denom as u256;
+    let quotient = numerator / denom_256;
+    let high = quotient >> 128;
+    assert!(high == 0, EOverflow);
+    (quotient as u128)
 }
 
 #[test]
@@ -264,6 +239,16 @@ fun test_fixed_point() {
     // Test division: 10 / 2 = 5
     let quotient = fp_div(product, two);
     assert!(from_fixed(quotient) == 5, 1);
+}
+
+#[test]
+fun test_mist_conversion() {
+    let mist = 10_000_000u64; // 0.01 SUI
+    let fixed = to_fixed_from_mist(mist);
+    assert!(fixed == PRECISION / 100, 0);
+
+    let back = from_fixed_to_mist(fixed);
+    assert!(back == mist, 1);
 }
 
 #[test]
@@ -430,4 +415,111 @@ fun test_fp_mul_commutative() {
 
     assert!(result_ab == result_ba, 0);
     assert!(from_fixed(result_ab) == 91, 1); // 7 * 13 = 91
+}
+
+#[test]
+fun test_fp_mul_very_small_numbers() {
+    // Test with very small numbers (like 0.01 SUI = 10,000,000 MIST)
+    // 0.01 in fixed-point = 0.01 * PRECISION = 10^16
+    let very_small_1 = 10_000_000_000_000_000u128; // 0.01 in fixed-point
+    let very_small_2 = 10_000_000_000_000_000u128; // 0.01 in fixed-point
+    
+    // 0.01 * 0.01 = 0.0001
+    let result = fp_mul(very_small_1, very_small_2);
+    let expected = 10_000_000_000_000u128; // 0.0001 in fixed-point
+    // Allow small rounding error
+    let diff = if (result > expected) { result - expected } else { expected - result };
+    assert!(diff < 1000, 0); // Within small rounding error
+    
+    // Test with even smaller numbers
+    let tiny_1 = 1_000_000_000_000_000u128; // 0.001 in fixed-point
+    let tiny_2 = 1_000_000_000_000_000u128; // 0.001 in fixed-point
+    
+    // 0.001 * 0.001 = 0.000001
+    let result = fp_mul(tiny_1, tiny_2);
+    assert!(result > 0, 1); // Should not be zero
+    
+    // Test with one very small and one normal
+    let normal = to_fixed(1); // 1.0 in fixed-point
+    let result = fp_mul(very_small_1, normal);
+    assert!(result == very_small_1, 2); // 0.01 * 1 = 0.01
+    
+    // Test with extremely small numbers (0.0001 SUI = 100,000 MIST)
+    let extremely_small = 100_000_000_000_000u128; // 0.0001 in fixed-point
+    let result = fp_mul(extremely_small, extremely_small);
+    assert!(result > 0, 3); // Should not be zero
+}
+
+#[test]
+fun test_fp_mul_small_with_large() {
+    // Test small number * large number
+    let small = 10_000_000_000_000_000u128; // 0.01 in fixed-point
+    let large = to_fixed(1000); // 1000 in fixed-point
+    
+    // 0.01 * 1000 = 10
+    let result = fp_mul(small, large);
+    let expected = to_fixed(10);
+    let diff = if (result > expected) { result - expected } else { expected - result };
+    assert!(diff < PRECISION / 1000, 0); // Within 0.1% error
+}
+
+#[test]
+fun test_fp_mul_micro_amounts() {
+    // Test with micro amounts (1 MIST = 0.000000001 SUI)
+    // 1 MIST in fixed-point = 1 * PRECISION / 1_000_000_000 = PRECISION / 1e9
+    let one_mist_fixed = PRECISION / 1_000_000_000;
+    
+    // 1 MIST * 1 MIST should be very small but non-zero
+    let result = fp_mul(one_mist_fixed, one_mist_fixed);
+    assert!(result > 0, 0);
+    
+    // Test with 0.01 SUI (10,000,000 MIST) in fixed-point
+    let point_zero_one_sui = 10_000_000_000_000_000u128;
+    let result = fp_mul(point_zero_one_sui, one_mist_fixed);
+    assert!(result > 0, 1);
+}
+
+#[test]
+fun test_fp_mul_mixed_components() {
+    // Build fractional numbers using integer scaling
+    let a = to_fixed(225) / 100; // 2.25
+    let b = to_fixed(31) / 10; // 3.1
+
+    let result = fp_mul(a, b);
+    let expected = to_fixed(6975) / 1000; // 6.975
+
+    let diff = if (result > expected) { result - expected } else { expected - result };
+    assert!(diff < 1000, 0);
+}
+
+#[test]
+fun test_fp_mul_large_reduction() {
+    let large_a = to_fixed(500_000_000); // 5e8
+    let large_b = to_fixed(2); // 2
+
+    let result = fp_mul(large_a, large_b);
+    let expected = to_fixed(1_000_000_000); // 1e9
+
+    assert!(result == expected, 0);
+
+    // Ensure reduction works when denomination shares factors
+    let scaled = fp_mul(large_a, PRECISION / 10); // 5e8 * 0.1 = 5e7
+    let expected_scaled = to_fixed(50_000_000);
+    assert!(scaled == expected_scaled, 1);
+}
+
+#[test]
+#[expected_failure(abort_code = EOverflow)]
+fun test_fp_mul_overflow_abort() {
+    let max_val = std::u128::max_value!();
+    fp_mul(max_val, max_val);
+}
+
+#[test]
+#[expected_failure(abort_code = EOverflow)]
+fun test_fp_mul_large_multiple_regression() {
+    // Regression: both operands are large multiples of PRECISION and should currently overflow
+    let a = 159735700054000000000000000000u128;
+    let b = 921485215990000000000000000000u128;
+    fp_mul(a, b);
 }

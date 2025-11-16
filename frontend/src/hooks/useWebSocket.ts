@@ -49,6 +49,7 @@ interface UseWebSocketReturn {
   unsubscribe: (marketId: string) => void;
   onMarketCreated: (callback: (event: MarketEvent) => void) => () => void;
   onMarketResolved: (callback: (event: MarketEvent) => void) => () => void;
+  onMarketUpdated: (callback: (event: MarketEvent) => void) => () => void;
   onTradeExecuted: (callback: (event: TradeEvent) => void) => () => void;
   onProbabilityUpdate: (callback: (event: ProbabilityUpdate) => void) => () => void;
   onMarketUpdate: (callback: (event: ProbabilityUpdate) => void) => () => void;
@@ -152,6 +153,18 @@ export function useWebSocket(): UseWebSocketReturn {
     []
   );
 
+  const onMarketUpdated = useCallback(
+    (callback: (event: MarketEvent) => void) => {
+      if (!socketRef.current) return () => {};
+
+      socketRef.current.on('market_updated', callback);
+      return () => {
+        socketRef.current?.off('market_updated', callback);
+      };
+    },
+    []
+  );
+
   const onTradeExecuted = useCallback(
     (callback: (event: TradeEvent) => void) => {
       if (!socketRef.current) return () => {};
@@ -195,6 +208,7 @@ export function useWebSocket(): UseWebSocketReturn {
     unsubscribe,
     onMarketCreated,
     onMarketResolved,
+    onMarketUpdated,
     onTradeExecuted,
     onProbabilityUpdate,
     onMarketUpdate,

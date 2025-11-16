@@ -35,7 +35,9 @@ export function LMSRMarketList() {
       );
     }
 
-    return filtered;
+    return [...filtered].sort(
+      (a, b) => (b.createdAt || 0) - (a.createdAt || 0)
+    );
   }, [markets, filter, searchQuery]);
 
   if (loading) {

@@ -101,7 +101,7 @@ public struct MarketResolved has copy, drop {
 /// Create LMSR market
 /// liquidity_param (b) controls liquidity: larger b = more liquidity, less price impact
 /// Max loss = b × ln(2) ≈ 0.693 × b
-public fun create_market(
+public entry fun create_market(
     statement: String,
     close_time: u64,
     resolve_time: u64,
@@ -115,7 +115,7 @@ public fun create_market(
     let two = math::to_fixed(2);
     let ln_2 = math::ln(two);
     let initial_cost_fixed = math::fp_mul(b_fixed, ln_2);
-    let initial_cost = math::from_fixed(initial_cost_fixed);
+    let initial_cost = math::from_fixed_to_mist(initial_cost_fixed);
 
     let market_uid = object::new(ctx);
     let market_id = object::uid_to_inner(&market_uid);
@@ -163,8 +163,8 @@ fun calculate_fee(price: u64): u64 {
 /// Calculate LMSR cost function: C(q_yes, q_no) = b × ln(e^(q_yes/b) + e^(q_no/b))
 fun calculate_cost(b: u64, q_yes: u64, q_no: u64): u64 {
     let b_fixed = math::to_fixed(b);
-    let q_yes_fixed = math::to_fixed(q_yes);
-    let q_no_fixed = math::to_fixed(q_no);
+    let q_yes_fixed = math::to_fixed_from_mist(q_yes);
+    let q_no_fixed = math::to_fixed_from_mist(q_no);
 
     // q_yes/b and q_no/b
     let q_yes_over_b = math::fp_div(q_yes_fixed, b_fixed);
@@ -179,11 +179,11 @@ fun calculate_cost(b: u64, q_yes: u64, q_no: u64): u64 {
     let ln_sum = math::ln(sum);
     let cost_fixed = math::fp_mul(b_fixed, ln_sum);
 
-    math::from_fixed(cost_fixed)
+    math::from_fixed_to_mist(cost_fixed)
 }
 
 /// Buy YES shares
-public fun buy_yes(
+public entry fun buy_yes(
     market: &mut SimpleLMSRMarket,
     treasury: &mut ProtocolTreasury,
     quantity: u64,
@@ -252,7 +252,7 @@ public fun buy_yes(
 }
 
 /// Buy NO shares
-public fun buy_no(
+public entry fun buy_no(
     market: &mut SimpleLMSRMarket,
     treasury: &mut ProtocolTreasury,
     quantity: u64,
@@ -323,8 +323,8 @@ public fun buy_no(
 /// Get YES probability (in basis points: 0-10000)
 public fun get_probability_yes(market: &SimpleLMSRMarket): u64 {
     let b_fixed = math::to_fixed(market.liquidity_param);
-    let q_yes_fixed = math::to_fixed(market.q_yes);
-    let q_no_fixed = math::to_fixed(market.q_no);
+    let q_yes_fixed = math::to_fixed_from_mist(market.q_yes);
+    let q_no_fixed = math::to_fixed_from_mist(market.q_no);
 
     // P(YES) = e^(q_yes/b) / (e^(q_yes/b) + e^(q_no/b))
     let q_yes_over_b = math::fp_div(q_yes_fixed, b_fixed);
@@ -340,7 +340,17 @@ public fun get_probability_yes(market: &SimpleLMSRMarket): u64 {
     let ten_thousand = math::to_fixed(10000);
     let price_bp = math::fp_mul(probability, ten_thousand);
 
-    math::from_fixed(price_bp)
+    math::from_fixed_to_mist(price_bp)
+}
+
+#[test]
+fun test_calculate_cost_small_trade() {
+    let b = 1000;
+    let current = calculate_cost(b, 0, 0);
+    let new_cost = calculate_cost(b, 10_000_000, 0); // 0.01 SUI in MIST
+    assert!(new_cost > current, 0);
+    // Ensure cost is within reasonable bounds (less than 1 SUI for this scenario)
+    assert!(new_cost <= 1_000_000_000, 1);
 }
 
 /// Oracle capability for market resolution
@@ -393,6 +403,52 @@ public fun destroy_oracle_capability_for_testing(cap: OracleCapability) {
     object::delete(id);
 }
 
+#[test_only]
+public fun share_treasury_for_testing(treasury: ProtocolTreasury) {
+    transfer::share_object(treasury);
+}
+
+#[test_only]
+public fun market_balance_for_testing(market: &SimpleLMSRMarket): u64 {
+    balance::value(&market.balance)
+}
+
+#[test_only]
+public fun treasury_balance_for_testing(treasury: &ProtocolTreasury): u64 {
+    balance::value(&treasury.balance)
+}
+
+#[test_only]
+public fun calculate_cost_for_testing(b: u64, q_yes: u64, q_no: u64): u64 {
+    calculate_cost(b, q_yes, q_no)
+}
+
+#[test_only]
+public fun market_liquidity_for_testing(market: &SimpleLMSRMarket): u64 {
+    market.liquidity_param
+}
+
+#[test_only]
+public fun market_q_yes_for_testing(market: &SimpleLMSRMarket): u64 {
+    market.q_yes
+}
+
+#[test_only]
+public fun market_q_no_for_testing(market: &SimpleLMSRMarket): u64 {
+    market.q_no
+}
+
+#[test_only]
+/// Create protocol treasury for testing (bypasses init function)
+public fun create_treasury_for_testing(ctx: &mut TxContext): ProtocolTreasury {
+    ProtocolTreasury {
+        id: object::new(ctx),
+        balance: balance::zero(),
+        total_fees_collected: 0,
+        admin: ctx.sender(),
+    }
+}
+
 /// Event for resolution request
 public struct ResolutionRequested has copy, drop {
     market_id: ID,
@@ -401,7 +457,7 @@ public struct ResolutionRequested has copy, drop {
 }
 
 /// Request market resolution (anyone can call after resolve_time)
-public fun request_resolution(market: &SimpleLMSRMarket, ctx: &mut TxContext) {
+public entry fun request_resolution(market: &SimpleLMSRMarket, ctx: &mut TxContext) {
     assert!(ctx.epoch_timestamp_ms() >= market.resolve_time, EMarketNotResolved);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
 
@@ -446,7 +502,7 @@ public fun resolve_market(
 
 /// Redeem winning shares
 #[allow(lint(self_transfer))]
-public fun redeem(market: &mut SimpleLMSRMarket, ctx: &mut TxContext) {
+public entry fun redeem(market: &mut SimpleLMSRMarket, ctx: &mut TxContext) {
     let user = ctx.sender();
     redeem_internal(market, user, ctx);
 }

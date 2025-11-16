@@ -194,6 +194,45 @@ export class WebSocketService {
     this.io.emit('market_update', event);
   }
 
+  // Broadcast early resolution request updates
+  public broadcastEarlyResolutionRequested(
+    marketId: string,
+    requester: string,
+    sealBlobId: string,
+    statement?: string
+  ) {
+    const shortAddress =
+      requester.length > 10
+        ? `${requester.slice(0, 6)}...${requester.slice(-4)}`
+        : requester;
+
+    const updateEvent: MarketEvent = {
+      type: 'market_updated',
+      marketId,
+      timestamp: Date.now(),
+      data: {
+        hasEarlyResolutionRequest: true,
+        earlyResolutionRequester: requester,
+        earlyResolutionSealUrl: sealBlobId,
+      },
+    };
+
+    this.io.emit('market_updated', updateEvent);
+    this.io.to(`market:${marketId}`).emit('market_updated', updateEvent);
+
+    const activityEvent: ActivityEvent = {
+      type: 'activity',
+      id: `early_resolution_${marketId}_${Date.now()}`,
+      message: `Early resolution requested by ${shortAddress}`,
+      marketId,
+      marketStatement: statement,
+      timestamp: Date.now(),
+      icon: 'resolution',
+    };
+
+    this.io.emit('activity_feed', activityEvent);
+  }
+
   // Get connection stats
   public getStats() {
     return {

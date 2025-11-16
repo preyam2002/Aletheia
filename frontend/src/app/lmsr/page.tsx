@@ -3,7 +3,6 @@
 import { WalletButton } from '@/components/WalletButton';
 import { LMSRCreateMarketForm } from '@/components/LMSRCreateMarketForm';
 import { MarketDiscovery } from '@/components/MarketDiscovery';
-import { LiveActivityFeed } from '@/components/LiveActivityFeed';
 import { useLMSRMarkets } from '@/hooks/useLMSRMarkets';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -88,13 +87,8 @@ export default function LMSRPage() {
             type={error.includes('network') || error.includes('connection') ? 'network' : 'error'}
           />
         ) : (
-          <div className="grid gap-8 lg:grid-cols-[1fr,380px]">
-            <div>
-              <MarketDiscovery markets={markets} onRefresh={refetch} />
-            </div>
-            <div className="lg:sticky lg:top-4 lg:self-start">
-              <LiveActivityFeed />
-            </div>
+          <div>
+            <MarketDiscovery markets={markets} onRefresh={refetch} />
           </div>
         )}
       </div>

@@ -272,3 +272,4 @@ Add attestation verification to your Move contracts (see `docs/NAUTILUS_INTEGRAT
 - 🔒 More complex but provides cryptographic guarantees
 
 The current oracle is **fully functional** and ready to use! Nautilus is an optional security enhancement for production deployments.
+

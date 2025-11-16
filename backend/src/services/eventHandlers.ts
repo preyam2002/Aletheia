@@ -20,6 +20,7 @@ interface SharesPurchasedEvent {
   side: boolean;
   quantity: number;
   cost: number;
+  fee: number; // Fee collected from this trade
   new_probability: number;
 }
 
@@ -395,16 +396,44 @@ export async function handleEarlyResolutionRequestedEvents(
   for (const event of events) {
     try {
       const parsedEvent = event.parsedJson as EarlyResolutionRequestedEvent;
+      const requestTimestamp =
+        typeof parsedEvent.timestamp === "string"
+          ? parseInt(parsedEvent.timestamp, 10)
+          : parsedEvent.timestamp;
 
       // Update market to track early resolution request
-      await Market.updateOne(
+      const updatedMarket = await Market.findOneAndUpdate(
         { marketId: parsedEvent.market_id },
         {
-          hasEarlyResolutionRequest: true,
-          earlyResolutionRequestedAt: parsedEvent.timestamp,
-          earlyResolutionRequester: parsedEvent.requester,
-          earlyResolutionSealUrl: parsedEvent.seal_blob_id,
-        }
+          $set: {
+            hasEarlyResolutionRequest: true,
+            earlyResolutionRequestedAt: requestTimestamp,
+            earlyResolutionRequester: parsedEvent.requester,
+            earlyResolutionSealUrl: parsedEvent.seal_blob_id,
+          },
+        },
+        { new: true }
+      );
+
+      if (!updatedMarket) {
+        console.warn(
+          `⚠️  Market not found for early resolution request: ${parsedEvent.market_id}`
+        );
+        continue;
+      }
+
+      const wsService = getWebSocketService();
+      if (wsService) {
+        wsService.broadcastEarlyResolutionRequested(
+          parsedEvent.market_id,
+          parsedEvent.requester,
+          parsedEvent.seal_blob_id,
+          updatedMarket.statement
+        );
+      }
+
+      console.log(
+        "   ✅ Market metadata updated with early resolution request flags"
       );
 
       console.log(

@@ -1,25 +1,39 @@
 /**
- * Simple encryption for premium comments
- * Uses AES-GCM with a random key stored encrypted per purchaser
+ * SEAL-encrypted comments for premium content
+ * Uses SEAL (Sui Encrypted Archive Layer) for identity-based encryption
+ * Comment content is encrypted with AES, and the AES key is encrypted with SEAL
+ * for each authorized recipient (author and purchasers)
  */
 
-interface EncryptedComment {
-  encryptedContent: string; // Base64 encoded ciphertext
-  iv: string; // Base64 encoded IV
+import { SuiClient } from '@mysten/sui/client';
+import { encryptEvidence, decryptEvidence, EncryptedData } from './seal';
+import { suiClient } from './suiClient';
+
+export interface EncryptedComment {
+  encryptedContent: string; // Base64 encoded AES-encrypted content
+  iv: string; // Base64 encoded IV for AES encryption
+  sealKeyBlobId?: string; // Walrus CID for SEAL-encrypted key (for author)
   keyHint: string; // Hash for verification
 }
 
-/**
- * Encrypt comment content for premium comments
- * Returns encrypted content and encryption key
- */
-export async function encryptComment(plaintext: string): Promise<{
+export interface CommentEncryptionResult {
   encrypted: EncryptedComment;
-  key: string; // Base64 key to be stored on Walrus for purchasers
-}> {
+  aesKey: string; // Base64 AES key (for encrypting with SEAL for purchasers)
+}
+
+/**
+ * Encrypt comment content for premium comments using SEAL
+ * Returns encrypted content and AES key (which will be encrypted with SEAL for purchasers)
+ */
+export async function encryptComment(
+  plaintext: string,
+  authorAddress: string
+): Promise<CommentEncryptionResult> {
   try {
-    // Generate random encryption key
-    const key = await crypto.subtle.generateKey(
+    console.log('🔒 Encrypting comment with SEAL...');
+
+    // Step 1: Encrypt content with AES (symmetric encryption)
+    const aesKey = await crypto.subtle.generateKey(
       {
         name: 'AES-GCM',
         length: 256,
@@ -28,10 +42,7 @@ export async function encryptComment(plaintext: string): Promise<{
       ['encrypt', 'decrypt']
     );
 
-    // Generate random IV
     const iv = crypto.getRandomValues(new Uint8Array(12));
-
-    // Encrypt the plaintext
     const encoder = new TextEncoder();
     const data = encoder.encode(plaintext);
 
@@ -40,13 +51,21 @@ export async function encryptComment(plaintext: string): Promise<{
         name: 'AES-GCM',
         iv: iv,
       },
-      key,
+      aesKey,
       data
     );
 
-    // Export key to raw format
-    const exportedKey = await crypto.subtle.exportKey('raw', key);
+    // Export AES key
+    const exportedKey = await crypto.subtle.exportKey('raw', aesKey);
     const keyBytes = new Uint8Array(exportedKey);
+    const aesKeyBase64 = bytesToBase64(keyBytes);
+
+    // Step 2: Encrypt AES key with SEAL for author (so author can always decrypt)
+    const sealEncryptedKey = await encryptEvidence(
+      aesKeyBase64,
+      authorAddress,
+      suiClient
+    );
 
     // Create key hint (first 8 bytes of SHA-256 hash)
     const keyHash = await crypto.subtle.digest('SHA-256', keyBytes);
@@ -58,28 +77,50 @@ export async function encryptComment(plaintext: string): Promise<{
         iv: bytesToBase64(iv),
         keyHint,
       },
-      key: bytesToBase64(keyBytes),
+      aesKey: aesKeyBase64,
     };
   } catch (error) {
     console.error('Encryption error:', error);
-    throw new Error('Failed to encrypt comment');
+    throw new Error('Failed to encrypt comment with SEAL');
   }
 }
 
 /**
- * Decrypt comment content with provided key
+ * Encrypt AES key with SEAL for a purchaser
+ * This is called when a user purchases access to an encrypted comment
+ */
+export async function encryptKeyForPurchaser(
+  aesKeyBase64: string,
+  purchaserAddress: string
+): Promise<EncryptedData> {
+  try {
+    console.log(`🔒 Encrypting comment key with SEAL for purchaser ${purchaserAddress}...`);
+    return await encryptEvidence(aesKeyBase64, purchaserAddress, suiClient);
+  } catch (error) {
+    console.error('Error encrypting key for purchaser:', error);
+    throw new Error('Failed to encrypt key for purchaser');
+  }
+}
+
+/**
+ * Decrypt comment content using SEAL-encrypted key
  */
 export async function decryptComment(
   encrypted: EncryptedComment,
-  keyBase64: string
+  sealEncryptedKey: EncryptedData,
+  suiClient: SuiClient
 ): Promise<string> {
   try {
-    // Decode key and IV
-    const keyBytes = base64ToBytes(keyBase64);
+    console.log('🔓 Decrypting comment with SEAL...');
+
+    // Step 1: Decrypt AES key using SEAL
+    const aesKeyBase64 = await decryptEvidence(sealEncryptedKey, suiClient);
+
+    // Step 2: Decrypt content using AES key
+    const keyBytes = base64ToBytes(aesKeyBase64);
     const iv = base64ToBytes(encrypted.iv);
     const ciphertext = base64ToBytes(encrypted.encryptedContent);
 
-    // Import key
     const key = await crypto.subtle.importKey(
       'raw',
       keyBytes.buffer as ArrayBuffer,
@@ -91,7 +132,6 @@ export async function decryptComment(
       ['decrypt']
     );
 
-    // Decrypt
     const plaintext = await crypto.subtle.decrypt(
       {
         name: 'AES-GCM',
