@@ -2,6 +2,8 @@
 
 import { useState, useMemo } from 'react';
 import { LMSRMarketCard } from './LMSRMarketCard';
+import { YieldingMarketCard } from './YieldingMarketCard';
+import { MultiOutcomeMarketCard } from './MultiOutcomeMarketCard';
 import { useLMSRMarkets } from '@/hooks/useLMSRMarkets';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -43,13 +45,13 @@ export function LMSRMarketList() {
   if (loading) {
     return (
       <div>
-        <h2 className="text-2xl font-bold mb-6">LMSR Markets</h2>
+        <h2 className="text-2xl font-bold mb-6">Prediction Markets</h2>
         <Card className="glassmorphic">
           <CardContent className="text-center py-12">
             <div className="flex flex-col items-center gap-4">
               <Spinner size="lg" />
               <p className="text-muted-foreground">
-                Loading LMSR markets from blockchain...
+                Loading markets from blockchain...
               </p>
             </div>
           </CardContent>
@@ -61,7 +63,7 @@ export function LMSRMarketList() {
   if (error) {
     return (
       <div>
-        <h2 className="text-2xl font-bold mb-6">LMSR Markets</h2>
+        <h2 className="text-2xl font-bold mb-6">Prediction Markets</h2>
         <Card className="glassmorphic border-destructive/50">
           <CardContent className="text-center py-12">
             <p className="text-destructive mb-4">{error}</p>
@@ -77,7 +79,7 @@ export function LMSRMarketList() {
   return (
     <div>
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h2 className="text-2xl font-bold">LMSR Markets</h2>
+        <h2 className="text-2xl font-bold">Prediction Markets</h2>
         <Button
           onClick={async () => {
             setIsRefreshing(true);
@@ -132,9 +134,47 @@ export function LMSRMarketList() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {filteredMarkets.map((market) => (
-          <LMSRMarketCard key={market.id} market={market} onRefresh={refetch} />
-        ))}
+        {filteredMarkets.map((market) => {
+          // Render appropriate card based on market type
+          const marketType = (market as any).marketType || 'binary';
+
+          if (marketType === 'yielding') {
+            // Yielding market card with APR display
+            return (
+              <YieldingMarketCard
+                key={market.id}
+                market={{
+                  marketId: market.marketId,
+                  statement: market.statement,
+                  closeTime: market.closeTime,
+                  isResolved: market.isResolved,
+                  outcome: market.outcome,
+                  probabilityYes: market.probabilityYes || 5000,
+                  duration: (market as any).duration || 30,
+                  estimatedYield: (market as any).estimatedYield || 5,
+                }}
+              />
+            );
+          } else if (marketType === 'multi-outcome') {
+            // Multi-outcome market card
+            return (
+              <MultiOutcomeMarketCard
+                key={market.id}
+                market={{
+                  marketId: market.marketId,
+                  statement: market.statement,
+                  outcomes: (market as any).outcomes || [],
+                  closeTime: market.closeTime,
+                  isResolved: market.isResolved,
+                  winningOutcomeIndex: (market as any).winningOutcomeIndex,
+                }}
+              />
+            );
+          } else {
+            // Default binary LMSR market card
+            return <LMSRMarketCard key={market.id} market={market} onRefresh={refetch} />;
+          }
+        })}
       </div>
 
       {filteredMarkets.length === 0 && markets.length > 0 && (
