@@ -959,3 +959,375 @@ export async function handleMultiOutcomeMarketResolvedEvents(
     `✅ [EVENT HANDLER] Finished processing ${events.length} MultiOutcome MarketResolved event(s)`
   );
 }
+
+// Yielding market event interfaces
+interface YieldingMarketCreatedEvent {
+  market_id: string;
+  statement: string;
+  close_time: number;
+  yield_enabled: boolean;
+}
+
+interface YieldingSharesPurchasedEvent {
+  market_id: string;
+  buyer: string;
+  side: boolean;
+  shares: number;
+  cost: number;
+  deposited_to_vault: number;
+}
+
+interface YieldingMarketResolvedEvent {
+  market_id: string;
+  outcome: boolean;
+  total_yield_distributed: number;
+}
+
+interface WinningsRedeemedEvent {
+  market_id: string;
+  user: string;
+  market_payout: number;
+  yield_payout: number;
+  total_received: number;
+}
+
+interface YieldRedeemedEvent {
+  market_id: string;
+  user: string;
+  yield_amount: number;
+}
+
+// Yielding market event handlers
+export async function handleYieldingMarketCreatedEvents(
+  events: SuiEvent[],
+  client: SuiClient
+): Promise<void> {
+  console.log(
+    `💰 [EVENT HANDLER] Processing ${events.length} Yielding MarketCreated event(s)...`
+  );
+
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i];
+    const handlerStart = Date.now();
+    console.log(
+      `\n[${i + 1}/${events.length}] Processing Yielding MarketCreated event...`
+    );
+    console.log(`   Event ID: ${event.id.eventSeq}`);
+    console.log(`   Transaction: ${event.id.txDigest}`);
+    console.log(`   Timestamp: ${event.timestampMs}`);
+
+    try {
+      const parsedEvent = event.parsedJson as YieldingMarketCreatedEvent;
+      console.log(`   Market ID: ${parsedEvent.market_id}`);
+      console.log(
+        `   Statement: ${parsedEvent.statement.substring(0, 100)}${
+          parsedEvent.statement.length > 100 ? "..." : ""
+        }`
+      );
+      console.log(`   Yield Enabled: ${parsedEvent.yield_enabled}`);
+
+      // Check if market already exists
+      const existingMarket = await Market.findOne({
+        marketId: parsedEvent.market_id,
+      });
+
+      if (existingMarket) {
+        console.log(`   ⏭️  Market already indexed: ${parsedEvent.market_id}`);
+        continue;
+      }
+
+      console.log("   📝 Creating yielding market record...");
+      const market = new Market({
+        marketId: parsedEvent.market_id,
+        statement: parsedEvent.statement,
+        creator: event.sender || "",
+        createdAt: parseInt(event.timestampMs || "0"),
+        closeTime: parsedEvent.close_time,
+        resolveTime: 0, // Will be fetched from market object
+        walrusCid: "",
+        liquidityParam: 0, // Will be fetched from market object
+        maxLoss: 0,
+        isResolved: false,
+
+        // Yielding market specific fields
+        marketType: 'yielding',
+        yieldEnabled: true,
+      });
+
+      // Fetch full market object to get remaining details
+      console.log("   📥 Fetching market object from chain...");
+      try {
+        const fetchStart = Date.now();
+        const marketObject = await client.getObject({
+          id: parsedEvent.market_id,
+          options: { showContent: true },
+        });
+        const fetchTime = Date.now() - fetchStart;
+        console.log(`   ✅ Market object fetched in ${fetchTime}ms`);
+
+        if (marketObject.data && "content" in marketObject.data) {
+          const content = marketObject.data.content as any;
+          const fields = content.fields;
+
+          market.resolveTime = parseInt(fields.resolve_time);
+          market.liquidityParam = parseInt(fields.liquidity_param || "0");
+          console.log(
+            `   Close Time: ${new Date(market.closeTime).toISOString()}`
+          );
+          console.log(
+            `   Resolve Time: ${new Date(market.resolveTime).toISOString()}`
+          );
+          console.log(`   Liquidity Param: ${market.liquidityParam}`);
+
+          // Calculate market duration in days
+          const durationMs = market.closeTime - market.createdAt;
+          const durationDays = Math.floor(durationMs / (24 * 60 * 60 * 1000));
+          market.duration = durationDays;
+          console.log(`   Duration: ${durationDays} days`);
+        }
+      } catch (error) {
+        console.error(
+          `   ❌ Error fetching market object ${parsedEvent.market_id}:`
+        );
+        if (error instanceof Error) {
+          console.error(`      Error message: ${error.message}`);
+        }
+      }
+
+      console.log("   💾 Saving market to database...");
+      const saveStart = Date.now();
+      await market.save();
+      const saveTime = Date.now() - saveStart;
+      console.log(`   ✅ Market saved in ${saveTime}ms`);
+
+      // Broadcast market creation via WebSocket
+      const wsService = getWebSocketService();
+      if (wsService) {
+        wsService.broadcastMarketCreated(
+          parsedEvent.market_id,
+          parsedEvent.statement,
+          event.sender || ""
+        );
+      }
+
+      const totalTime = Date.now() - handlerStart;
+      console.log(
+        `✅ [EVENT HANDLER] Yielding market created: ${parsedEvent.market_id}`
+      );
+      console.log(`   Total processing time: ${totalTime}ms`);
+    } catch (error) {
+      const totalTime = Date.now() - handlerStart;
+      console.error(`❌ [EVENT HANDLER] Error handling Yielding MarketCreated event:`);
+      console.error(`   Processing time before error: ${totalTime}ms`);
+      if (error instanceof Error) {
+        console.error(`   Error message: ${error.message}`);
+        console.error(`   Error stack: ${error.stack}`);
+      }
+    }
+  }
+
+  console.log(
+    `✅ [EVENT HANDLER] Finished processing ${events.length} Yielding MarketCreated event(s)`
+  );
+}
+
+export async function handleYieldingSharesPurchasedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `💰 [EVENT HANDLER] Processing ${events.length} Yielding SharesPurchased event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as YieldingSharesPurchasedEvent;
+
+      // Check if trade already exists
+      const existingTrade = await Trade.findOne({
+        marketId: parsedEvent.market_id,
+        txDigest: event.id.txDigest,
+      });
+      if (existingTrade) {
+        console.log(`⏭️  Trade already indexed: ${event.id.txDigest}`);
+        continue;
+      }
+
+      // Create trade record
+      const timestamp = parseInt(event.timestampMs || "0");
+      await new Trade({
+        marketId: parsedEvent.market_id,
+        trader: parsedEvent.buyer,
+        side: parsedEvent.side,
+        quantity: parsedEvent.shares,
+        cost: parsedEvent.cost,
+        timestamp,
+        txDigest: event.id.txDigest,
+      }).save();
+
+      console.log(
+        `   ✅ Yielding market trade recorded: ${parsedEvent.side ? "YES" : "NO"}, Shares: ${parsedEvent.shares}, Deposited to vault: ${parsedEvent.deposited_to_vault}`
+      );
+
+      // Update market stats
+      await updateMarketStats(
+        parsedEvent.market_id,
+        parsedEvent.buyer,
+        parsedEvent.side,
+        parsedEvent.cost,
+        timestamp
+      );
+
+      // Update user stats
+      await updateUserStatsOnTrade(
+        parsedEvent.buyer,
+        parsedEvent.market_id,
+        parsedEvent.cost
+      );
+
+      // Broadcast trade via WebSocket
+      const wsService = getWebSocketService();
+      if (wsService) {
+        const market = await Market.findOne({ marketId: parsedEvent.market_id });
+        const statement = market?.statement || "Unknown market";
+
+        wsService.broadcastTrade(
+          parsedEvent.market_id,
+          parsedEvent.buyer,
+          parsedEvent.side ? "yes" : "no",
+          parsedEvent.cost,
+          0, // No probability for yielding markets
+          statement
+        );
+      }
+    } catch (error) {
+      console.error("Error handling Yielding SharesPurchased event:", error);
+    }
+  }
+
+  console.log(
+    `✅ [EVENT HANDLER] Finished processing ${events.length} Yielding SharesPurchased event(s)`
+  );
+}
+
+export async function handleYieldingMarketResolvedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `💰 [EVENT HANDLER] Processing ${events.length} Yielding MarketResolved event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as YieldingMarketResolvedEvent;
+
+      // Update market as resolved
+      const market = await Market.findOneAndUpdate(
+        { marketId: parsedEvent.market_id },
+        {
+          isResolved: true,
+          outcome: parsedEvent.outcome,
+          totalYieldDistributed: parsedEvent.total_yield_distributed,
+        },
+        { new: true }
+      );
+
+      console.log(
+        `   ✅ Yielding market resolved: ${parsedEvent.market_id}, Outcome: ${parsedEvent.outcome ? "YES" : "NO"}, Yield distributed: ${parsedEvent.total_yield_distributed}`
+      );
+
+      // Broadcast resolution via WebSocket
+      if (market) {
+        const wsService = getWebSocketService();
+        if (wsService) {
+          wsService.broadcastMarketResolved(
+            parsedEvent.market_id,
+            parsedEvent.outcome,
+            market.statement
+          );
+        }
+      }
+    } catch (error) {
+      console.error("Error handling Yielding MarketResolved event:", error);
+    }
+  }
+
+  console.log(
+    `✅ [EVENT HANDLER] Finished processing ${events.length} Yielding MarketResolved event(s)`
+  );
+}
+
+export async function handleWinningsRedeemedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `💰 [EVENT HANDLER] Processing ${events.length} WinningsRedeemed event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as WinningsRedeemedEvent;
+
+      console.log(
+        `   ✅ Winnings redeemed: User ${parsedEvent.user}, Market payout: ${parsedEvent.market_payout}, Yield payout: ${parsedEvent.yield_payout}, Total: ${parsedEvent.total_received}`
+      );
+
+      // Broadcast redemption via WebSocket
+      const wsService = getWebSocketService();
+      if (wsService) {
+        wsService.broadcast({
+          type: 'winnings_redeemed',
+          marketId: parsedEvent.market_id,
+          user: parsedEvent.user,
+          marketPayout: parsedEvent.market_payout,
+          yieldPayout: parsedEvent.yield_payout,
+          totalReceived: parsedEvent.total_received,
+        });
+      }
+    } catch (error) {
+      console.error("Error handling WinningsRedeemed event:", error);
+    }
+  }
+
+  console.log(
+    `✅ [EVENT HANDLER] Finished processing ${events.length} WinningsRedeemed event(s)`
+  );
+}
+
+export async function handleYieldRedeemedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `💰 [EVENT HANDLER] Processing ${events.length} YieldRedeemed event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as YieldRedeemedEvent;
+
+      console.log(
+        `   ✅ Yield redeemed (consolation): User ${parsedEvent.user}, Yield: ${parsedEvent.yield_amount}`
+      );
+
+      // Broadcast yield redemption via WebSocket
+      const wsService = getWebSocketService();
+      if (wsService) {
+        wsService.broadcast({
+          type: 'yield_redeemed',
+          marketId: parsedEvent.market_id,
+          user: parsedEvent.user,
+          yieldAmount: parsedEvent.yield_amount,
+        });
+      }
+    } catch (error) {
+      console.error("Error handling YieldRedeemed event:", error);
+    }
+  }
+
+  console.log(
+    `✅ [EVENT HANDLER] Finished processing ${events.length} YieldRedeemed event(s)`
+  );
+}

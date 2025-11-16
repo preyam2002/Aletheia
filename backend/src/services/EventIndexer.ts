@@ -18,6 +18,11 @@ import {
   handleMultiOutcomeMarketCreatedEvents,
   handleMultiOutcomeSharesPurchasedEvents,
   handleMultiOutcomeMarketResolvedEvents,
+  handleYieldingMarketCreatedEvents,
+  handleYieldingSharesPurchasedEvents,
+  handleYieldingMarketResolvedEvents,
+  handleWinningsRedeemedEvents,
+  handleYieldRedeemedEvents,
 } from "./eventHandlers";
 
 interface EventTracker {
@@ -138,6 +143,42 @@ export class EventIndexer {
           MoveEventType: `${packageId}::multi_outcome_lmsr::MarketResolved`,
         },
         handler: handleMultiOutcomeMarketResolvedEvents,
+      },
+      // Yielding market events
+      {
+        type: `${packageId}::yielding_market::MarketCreated`,
+        filter: {
+          MoveEventType: `${packageId}::yielding_market::MarketCreated`,
+        },
+        handler: handleYieldingMarketCreatedEvents,
+      },
+      {
+        type: `${packageId}::yielding_market::SharesPurchased`,
+        filter: {
+          MoveEventType: `${packageId}::yielding_market::SharesPurchased`,
+        },
+        handler: handleYieldingSharesPurchasedEvents,
+      },
+      {
+        type: `${packageId}::yielding_market::MarketResolved`,
+        filter: {
+          MoveEventType: `${packageId}::yielding_market::MarketResolved`,
+        },
+        handler: handleYieldingMarketResolvedEvents,
+      },
+      {
+        type: `${packageId}::yielding_market::WinningsRedeemed`,
+        filter: {
+          MoveEventType: `${packageId}::yielding_market::WinningsRedeemed`,
+        },
+        handler: handleWinningsRedeemedEvents,
+      },
+      {
+        type: `${packageId}::yielding_market::YieldRedeemed`,
+        filter: {
+          MoveEventType: `${packageId}::yielding_market::YieldRedeemed`,
+        },
+        handler: handleYieldRedeemedEvents,
       },
     ];
     console.log(`   Tracking ${this.eventTrackers.length} event type(s)`);
