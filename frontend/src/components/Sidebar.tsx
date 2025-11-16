@@ -17,6 +17,7 @@ const navigation = [
   { name: 'Leaderboard', href: '/leaderboard', icon: Trophy },
   { name: 'Analytics', href: '/analytics', icon: LineChart },
   { name: 'Rewards', href: '/rewards', icon: Gift },
+  { name: 'Referrals', href: '/referrals', icon: Gift },
   { name: 'Create Market', href: '/create-market', icon: PlusCircle },
   { name: 'Price Game', href: '/price-game', icon: Zap },
   { name: 'Yield Vault', href: '/yield', icon: Sparkles },
