@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+
 import {
   useCurrentAccount,
   useSignAndExecuteTransaction,
@@ -27,6 +28,7 @@ export function LMSRCreateMarketForm() {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
+  
 
   const [marketType, setMarketType] = useState<"text" | "media">("text");
   const [formData, setFormData] = useState({
@@ -42,6 +44,36 @@ export function LMSRCreateMarketForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState<string>("");
+
+  // Load data from AI suggestion query parameters
+  useEffect(() => {
+    // Get query params from URL in a safe way (avoid useSearchParams SSR issue)
+    if (typeof window === 'undefined') return;
+    
+    const params = new URLSearchParams(window.location.search);
+    const statement = params.get('statement');
+    const description = params.get('description');
+    const duration = params.get('duration');
+
+    if (statement) {
+      const durationDays = duration ? parseInt(duration) : 30;
+      const closeDate = new Date();
+      closeDate.setDate(closeDate.getDate() + durationDays);
+
+      const resolveDate = new Date(closeDate);
+      resolveDate.setDate(resolveDate.getDate() + 7); // 7 days after close for resolution
+
+      setFormData(prev => ({
+        ...prev,
+        statement: statement,
+        evidence: description || "",
+        closeTime: closeDate.toISOString().split('T')[0],
+        resolveTime: resolveDate.toISOString().split('T')[0],
+      }));
+
+      showToast("Form pre-filled from AI suggestion", "success");
+    }
+  }, [showToast]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
