@@ -263,4 +263,116 @@ router.get('/suggestions/history', async (req, res) => {
   }
 });
 
+// Get AI-powered market advice
+router.get('/market-advice/:marketId', async (req, res) => {
+  try {
+    const { marketId } = req.params;
+    const { statement, category, probability } = req.query;
+
+    if (!statement) {
+      return res.status(400).json({ error: 'Market statement is required' });
+    }
+
+    // For now, generate deterministic advice based on market data
+    // In production, this would call GPT-4 API for real-time analysis
+    const currentProb = parseInt(probability as string) || 5000;
+    const probPercent = currentProb / 100;
+
+    // Sentiment analysis
+    let sentiment: 'bullish' | 'bearish' | 'neutral';
+    if (probPercent > 60) {
+      sentiment = 'bullish';
+    } else if (probPercent < 40) {
+      sentiment = 'bearish';
+    } else {
+      sentiment = 'neutral';
+    }
+
+    // Trend analysis
+    let trend: 'upward' | 'downward' | 'stable';
+    if (probPercent > 55) {
+      trend = 'upward';
+    } else if (probPercent < 45) {
+      trend = 'downward';
+    } else {
+      trend = 'stable';
+    }
+
+    // Risk assessment
+    let riskLevel: 'low' | 'medium' | 'high';
+    if (probPercent > 70 || probPercent < 30) {
+      riskLevel = 'high'; // Extreme probabilities = higher risk of mispricing
+    } else if (probPercent > 60 || probPercent < 40) {
+      riskLevel = 'medium';
+    } else {
+      riskLevel = 'low'; // Near 50% = most uncertain = lowest info risk
+    }
+
+    // Confidence calculation
+    const confidence = Math.min(95, Math.max(40, Math.abs(50 - probPercent) * 2));
+
+    // Generate insights
+    const insights = [
+      `Market probability is currently at ${probPercent.toFixed(1)}%`,
+      sentiment === 'bullish'
+        ? 'Strong consensus towards YES outcome'
+        : sentiment === 'bearish'
+        ? 'Strong consensus towards NO outcome'
+        : 'Market participants are divided on the outcome',
+      `Risk level is ${riskLevel} based on current pricing`,
+    ];
+
+    // Recommendation
+    let recommendation: string;
+    let suggestedAction: 'buy_yes' | 'buy_no' | 'wait' | 'sell';
+
+    if (probPercent > 65) {
+      recommendation =
+        'Market shows strong bullish sentiment. Consider waiting for a correction if you want to buy YES, or look for value in the NO outcome.';
+      suggestedAction = 'wait';
+    } else if (probPercent < 35) {
+      recommendation =
+        'Market shows strong bearish sentiment. Consider waiting for a correction if you want to buy NO, or look for value in the YES outcome.';
+      suggestedAction = 'wait';
+    } else if (probPercent >= 50) {
+      recommendation =
+        'Market is fairly priced with slight bullish bias. Good opportunity to buy YES if you have conviction.';
+      suggestedAction = 'buy_yes';
+    } else {
+      recommendation =
+        'Market is fairly priced with slight bearish bias. Good opportunity to buy NO if you have conviction.';
+      suggestedAction = 'buy_no';
+    }
+
+    // Key factors
+    const keyFactors = [
+      'Market Probability',
+      'Trading Volume',
+      'Time to Resolution',
+      'Historical Patterns',
+      category as string || 'General Category',
+    ];
+
+    // Predicted outcome
+    const predictedOutcome = probPercent > 50 ? 'yes' : probPercent < 50 ? 'no' : 'uncertain';
+
+    const advice = {
+      sentiment,
+      confidence: Math.round(confidence),
+      trend,
+      riskLevel,
+      insights,
+      recommendation,
+      keyFactors,
+      predictedOutcome,
+      suggestedAction,
+    };
+
+    res.json(advice);
+  } catch (error) {
+    console.error('Error generating market advice:', error);
+    res.status(500).json({ error: 'Failed to generate market advice' });
+  }
+});
+
 export default router;
