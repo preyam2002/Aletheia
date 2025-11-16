@@ -33,6 +33,7 @@ import {
 import { useProbabilityHistory } from "@/hooks/useProbabilityHistory";
 import { CommentSection } from "@/components/CommentSection";
 import { AIMarketAdvice } from "@/components/AIMarketAdvice";
+import { MarketChart } from "@/components/MarketChart";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   withRetry,
@@ -672,6 +673,19 @@ export default function GraphPage() {
               )}
             </CardContent>
           </Card>
+        </motion.div>
+
+        {/* Advanced Market Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.45 }}
+          className="mb-6"
+        >
+          <MarketChart
+            marketId={marketId}
+            currentProbability={market.probabilityYes}
+          />
         </motion.div>
 
         {/* AI Market Advice */}
