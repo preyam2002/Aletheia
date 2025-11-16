@@ -22,6 +22,17 @@ export interface IMarket extends Document {
   sealEnabled?: boolean; // Use SEAL encryption
   nautilusEnabled?: boolean; // Use Nautilus TEE
   anonymizeTraders?: boolean; // Hide trader identities
+
+  // Multi-outcome market fields
+  marketType?: 'binary' | 'multi-outcome' | 'price-prediction';
+  outcomes?: string[]; // List of outcome options (for multi-outcome)
+  outcomeCount?: number; // Number of outcomes
+  winningOutcomeIndex?: number; // Index of winning outcome (for resolved multi-outcome)
+
+  // Price prediction fields
+  asset?: string; // BTC, ETH, SUI, SOL
+  timeframe?: number; // Timeframe in milliseconds
+  currentPrice?: number; // Current price when market was created
 }
 
 const MarketSchema: Schema = new Schema({
@@ -55,6 +66,22 @@ const MarketSchema: Schema = new Schema({
   sealEnabled: { type: Boolean, default: false },
   nautilusEnabled: { type: Boolean, default: false },
   anonymizeTraders: { type: Boolean, default: false },
+
+  // Multi-outcome market fields
+  marketType: {
+    type: String,
+    enum: ['binary', 'multi-outcome', 'price-prediction'],
+    default: 'binary',
+    index: true,
+  },
+  outcomes: { type: [String] }, // Array of outcome strings
+  outcomeCount: { type: Number },
+  winningOutcomeIndex: { type: Number },
+
+  // Price prediction fields
+  asset: { type: String, index: true }, // For filtering price prediction markets
+  timeframe: { type: Number },
+  currentPrice: { type: Number },
 });
 
 export default mongoose.model<IMarket>('Market', MarketSchema);

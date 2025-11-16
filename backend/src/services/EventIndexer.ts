@@ -15,6 +15,9 @@ import {
   handleCommentUpvotedEvents,
   handleCommentPurchasedEvents,
   handleCommentDeletedEvents,
+  handleMultiOutcomeMarketCreatedEvents,
+  handleMultiOutcomeSharesPurchasedEvents,
+  handleMultiOutcomeMarketResolvedEvents,
 } from "./eventHandlers";
 
 interface EventTracker {
@@ -113,6 +116,28 @@ export class EventIndexer {
           MoveEventType: `${packageId}::comments::CommentDeleted`,
         },
         handler: handleCommentDeletedEvents,
+      },
+      // Multi-outcome market events
+      {
+        type: `${packageId}::multi_outcome_lmsr::MarketCreated`,
+        filter: {
+          MoveEventType: `${packageId}::multi_outcome_lmsr::MarketCreated`,
+        },
+        handler: handleMultiOutcomeMarketCreatedEvents,
+      },
+      {
+        type: `${packageId}::multi_outcome_lmsr::SharesPurchased`,
+        filter: {
+          MoveEventType: `${packageId}::multi_outcome_lmsr::SharesPurchased`,
+        },
+        handler: handleMultiOutcomeSharesPurchasedEvents,
+      },
+      {
+        type: `${packageId}::multi_outcome_lmsr::MarketResolved`,
+        filter: {
+          MoveEventType: `${packageId}::multi_outcome_lmsr::MarketResolved`,
+        },
+        handler: handleMultiOutcomeMarketResolvedEvents,
       },
     ];
     console.log(`   Tracking ${this.eventTrackers.length} event type(s)`);
