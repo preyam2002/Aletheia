@@ -14,6 +14,7 @@ import limitOrdersRouter from "./routes/limitOrders";
 import rewardsRouter from "./routes/rewards";
 import portfolioRouter from "./routes/portfolio";
 import priceHistoryRouter from "./routes/priceHistory";
+import socialRouter from "./routes/social";
 import { EventIndexer } from "./services/EventIndexer";
 import { initializeWebSocketService } from "./services/WebSocketService";
 
@@ -44,6 +45,7 @@ app.use("/api/limit-orders", limitOrdersRouter);
 app.use("/api/rewards", rewardsRouter);
 app.use("/api/portfolio", portfolioRouter);
 app.use("/api/price-history", priceHistoryRouter);
+app.use("/api/social", socialRouter);
 
 // Health check
 app.get("/health", (req, res) => {
