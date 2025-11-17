@@ -53,6 +53,9 @@ export default function LMSRPage() {
       const tx = new Transaction();
       const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(fundingSUI)]);
 
+      // Set gas budget to prevent automatic budget calculation issues
+      tx.setGasBudget(20_000_000); // 0.02 SUI
+
       tx.moveCall({
         target: `${PACKAGE_ID}::lmsr_simple::create_market`,
         arguments: [

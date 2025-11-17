@@ -260,6 +260,9 @@ export function CommentSection({ marketId }: CommentSectionProps) {
       const tx = new Transaction();
       const [coin] = tx.splitCoins(tx.gas, [priceMist]);
 
+      // Set gas budget to prevent automatic budget calculation issues
+      tx.setGasBudget(20_000_000); // 0.02 SUI
+
       // Purchase access - takes Comment object directly
       tx.moveCall({
         target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::purchase_comment_access`,

@@ -88,6 +88,9 @@ export function MultiOutcomeMarketForm() {
       const fundingSUI = Math.floor(parseFloat(initialFunding) * 1_000_000_000);
       const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(fundingSUI)]);
 
+      // Set gas budget to prevent automatic budget calculation issues
+      tx.setGasBudget(20_000_000); // 0.02 SUI
+
       // Note: This requires the AdminCap - in production, check if user has admin cap
       // For now, this will fail if user doesn't have AdminCap
       tx.moveCall({

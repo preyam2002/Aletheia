@@ -186,6 +186,9 @@ export default function GraphPage() {
     const tx = new Transaction();
     const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(totalMist)]);
 
+    // Set gas budget to prevent automatic budget calculation issues
+    tx.setGasBudget(20_000_000); // 0.02 SUI
+
     // Calculate approximate quantity (simplified)
     const quantity = Math.floor(amount * 1_000_000_000);
 

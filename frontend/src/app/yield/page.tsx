@@ -80,6 +80,9 @@ export default function YieldPage() {
       const amountInMist = Math.floor(parseFloat(depositAmount) * 1_000_000_000);
       const [depositCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(amountInMist)]);
 
+      // Set gas budget to prevent automatic budget calculation issues
+      tx.setGasBudget(20_000_000); // 0.02 SUI
+
       tx.moveCall({
         target: `${PACKAGE_ID}::yield_vault::deposit`,
         arguments: [

@@ -103,6 +103,9 @@ export function PricePredictionMarketForm() {
       const fundingSUI = Math.floor(parseFloat(initialFunding) * 1_000_000_000);
       const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(fundingSUI)]);
 
+      // Set gas budget to prevent automatic budget calculation issues
+      tx.setGasBudget(20_000_000); // 0.02 SUI
+
       // Current price in smallest units (e.g., cents for USD)
       const priceInCents = Math.floor(parseFloat(currentPrice) * 100);
 
