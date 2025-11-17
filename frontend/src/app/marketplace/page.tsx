@@ -2,12 +2,35 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Database, ShieldCheck, Star, TrendingUp, Filter, Search } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Database,
+  ShieldCheck,
+  Star,
+  TrendingUp,
+  Filter,
+  Search,
+  Loader2,
+} from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/useToast";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
 interface VerifiedEvidence {
   id: string;
@@ -28,66 +51,65 @@ interface VerifiedEvidence {
 
 export default function DataMarketplace() {
   const [evidence, setEvidence] = useState<VerifiedEvidence[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [sortBy, setSortBy] = useState("recent");
+  const { showToast } = useToast();
 
-  // Mock data - in production, fetch from backend
+  // Fetch data from backend
   useEffect(() => {
-    const mockEvidence: VerifiedEvidence[] = [
-      {
-        id: "1",
-        marketId: "market-1",
-        statement: "Bitcoin reached $100k on Dec 31, 2024",
-        evidenceType: "text",
-        verifiedBy: "AI Oracle GPT-4",
-        verificationDate: Date.now() - 86400000,
-        oracleConfidence: 0.98,
-        outcome: true,
-        price: 0.5,
-        downloads: 42,
-        rating: 4.8,
-        category: "Crypto",
-      },
-      {
-        id: "2",
-        marketId: "market-2",
-        statement: "This image is AI-generated",
-        evidenceType: "media",
-        verifiedBy: "Multi-Oracle Consensus",
-        verificationDate: Date.now() - 172800000,
-        oracleConfidence: 0.95,
-        outcome: true,
-        price: 1.0,
-        downloads: 28,
-        rating: 4.9,
-        category: "Media Verification",
-        mediaBlobId: "walrus-cid-123",
-        metadataHash: "0x123...abc",
-      },
-    ];
-    setEvidence(mockEvidence);
-  }, []);
+    fetchEvidence();
+  }, [categoryFilter, sortBy]);
 
-  const filteredEvidence = evidence
-    .filter((e) =>
-      (categoryFilter === "all" || e.category === categoryFilter) &&
-      (searchQuery === "" || e.statement.toLowerCase().includes(searchQuery.toLowerCase()))
-    )
-    .sort((a, b) => {
-      switch (sortBy) {
-        case "recent":
-          return b.verificationDate - a.verificationDate;
-        case "popular":
-          return b.downloads - a.downloads;
-        case "rating":
-          return b.rating - a.rating;
-        case "confidence":
-          return b.oracleConfidence - a.oracleConfidence;
-        default:
-          return 0;
+  const fetchEvidence = async () => {
+    try {
+      setLoading(true);
+      const params = new URLSearchParams();
+
+      if (categoryFilter !== "all") {
+        params.append("category", categoryFilter);
       }
-    });
+      if (searchQuery) {
+        params.append("search", searchQuery);
+      }
+      params.append("sortBy", sortBy);
+
+      const response = await fetch(
+        `${API_URL}/api/marketplace?${params.toString()}`
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch verified evidence");
+      }
+
+      const data = await response.json();
+      setEvidence(data);
+    } catch (error: any) {
+      console.error("Error fetching evidence:", error);
+      showToast("Failed to load verified data", "error");
+      setEvidence([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Debounced search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchQuery !== undefined) {
+        fetchEvidence();
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const filteredEvidence = evidence.filter(
+    (e) =>
+      searchQuery === "" ||
+      e.statement.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
     <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
@@ -115,8 +137,16 @@ export default function DataMarketplace() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Total Datasets</p>
-                  <p className="text-2xl font-bold font-data">{evidence.length}</p>
+                  <p className="text-sm text-muted-foreground">
+                    Total Datasets
+                  </p>
+                  <p className="text-2xl font-bold font-data">
+                    {loading ? (
+                      <Loader2 className="h-6 w-6 animate-spin" />
+                    ) : (
+                      evidence.length
+                    )}
+                  </p>
                 </div>
                 <ShieldCheck className="h-8 w-8 text-green-500" />
               </div>
@@ -127,11 +157,24 @@ export default function DataMarketplace() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Avg Confidence</p>
+                  <p className="text-sm text-muted-foreground">
+                    Avg Confidence
+                  </p>
                   <p className="text-2xl font-bold font-data">
-                    {evidence.length > 0
-                      ? (evidence.reduce((sum, e) => sum + e.oracleConfidence, 0) / evidence.length * 100).toFixed(1)
-                      : "0"}%
+                    {loading ? (
+                      <Loader2 className="h-6 w-6 animate-spin" />
+                    ) : evidence.length > 0 ? (
+                      `${(
+                        (evidence.reduce(
+                          (sum, e) => sum + e.oracleConfidence,
+                          0
+                        ) /
+                          evidence.length) *
+                        100
+                      ).toFixed(1)}%`
+                    ) : (
+                      "0%"
+                    )}
                   </p>
                 </div>
                 <TrendingUp className="h-8 w-8 text-primary" />
@@ -143,9 +186,15 @@ export default function DataMarketplace() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Total Downloads</p>
+                  <p className="text-sm text-muted-foreground">
+                    Total Downloads
+                  </p>
                   <p className="text-2xl font-bold font-data">
-                    {evidence.reduce((sum, e) => sum + e.downloads, 0)}
+                    {loading ? (
+                      <Loader2 className="h-6 w-6 animate-spin" />
+                    ) : (
+                      evidence.reduce((sum, e) => sum + e.downloads, 0)
+                    )}
                   </p>
                 </div>
                 <Database className="h-8 w-8 text-accent" />
@@ -159,10 +208,19 @@ export default function DataMarketplace() {
                 <div>
                   <p className="text-sm text-muted-foreground">Avg Rating</p>
                   <p className="text-2xl font-bold font-data flex items-center gap-1">
-                    {evidence.length > 0
-                      ? (evidence.reduce((sum, e) => sum + e.rating, 0) / evidence.length).toFixed(1)
-                      : "0"}
-                    <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
+                    {loading ? (
+                      <Loader2 className="h-6 w-6 animate-spin" />
+                    ) : evidence.length > 0 ? (
+                      <>
+                        {(
+                          evidence.reduce((sum, e) => sum + e.rating, 0) /
+                          evidence.length
+                        ).toFixed(1)}
+                        <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
+                      </>
+                    ) : (
+                      "0"
+                    )}
                   </p>
                 </div>
                 <Star className="h-8 w-8 text-yellow-500" />
@@ -195,9 +253,12 @@ export default function DataMarketplace() {
                 <SelectContent>
                   <SelectItem value="all">All Categories</SelectItem>
                   <SelectItem value="Crypto">Crypto</SelectItem>
-                  <SelectItem value="Media Verification">Media Verification</SelectItem>
+                  <SelectItem value="Media Verification">
+                    Media Verification
+                  </SelectItem>
                   <SelectItem value="Politics">Politics</SelectItem>
                   <SelectItem value="Science">Science</SelectItem>
+                  <SelectItem value="General">General</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -218,81 +279,100 @@ export default function DataMarketplace() {
         </Card>
 
         {/* Evidence Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredEvidence.map((item, idx) => (
-            <motion.div
-              key={item.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.1 }}
-            >
-              <Card className="transition-transform cursor-pointer h-full">
-                <CardHeader>
-                  <div className="flex items-start justify-between mb-2">
-                    <Badge variant={item.outcome ? "default" : "destructive"}>
-                      {item.outcome ? "VERIFIED TRUE" : "VERIFIED FALSE"}
-                    </Badge>
-                    <div className="flex items-center gap-1 text-sm">
-                      <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
-                      <span className="font-data">{item.rating}</span>
-                    </div>
-                  </div>
-                  <CardTitle className="text-lg line-clamp-2">{item.statement}</CardTitle>
-                  <CardDescription className="text-xs">
-                    {item.category} • {new Date(item.verificationDate).toLocaleDateString()}
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent>
-                  <div className="space-y-3">
-                    {/* Oracle Info */}
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Verified by:</span>
-                      <span className="font-medium">{item.verifiedBy}</span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Confidence:</span>
-                      <Badge variant="outline" className="font-data">
-                        {(item.oracleConfidence * 100).toFixed(1)}%
+        {loading ? (
+          <div className="flex justify-center items-center py-20">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+          </div>
+        ) : filteredEvidence.length > 0 ? (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredEvidence.map((item, idx) => (
+              <motion.div
+                key={item.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.1 }}
+              >
+                <Card className="glassmorphic hover:scale-105 transition-transform cursor-pointer h-full">
+                  <CardHeader>
+                    <div className="flex items-start justify-between mb-2">
+                      <Badge variant={item.outcome ? "default" : "destructive"}>
+                        {item.outcome ? "VERIFIED TRUE" : "VERIFIED FALSE"}
                       </Badge>
-                    </div>
-
-                    {item.evidenceType === "media" && (
-                      <div className="text-xs text-muted-foreground">
-                        <div>Media Hash: {item.metadataHash?.substring(0, 16)}...</div>
-                      </div>
-                    )}
-
-                    {/* Stats */}
-                    <div className="flex items-center justify-between pt-3 border-t border-border">
-                      <div className="text-sm text-muted-foreground">
-                        {item.downloads} downloads
-                      </div>
-                      <div className="text-lg font-bold font-data text-primary">
-                        {item.price} SUI
+                      <div className="flex items-center gap-1 text-sm">
+                        <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
+                        <span className="font-data">{item.rating}</span>
                       </div>
                     </div>
+                    <CardTitle className="text-lg line-clamp-2">
+                      {item.statement}
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      {item.category} •{" "}
+                      {new Date(item.verificationDate).toLocaleDateString()}
+                    </CardDescription>
+                  </CardHeader>
 
-                    {/* Purchase Button */}
-                    <Button className="w-full" variant="default">
-                      <ShieldCheck className="h-4 w-4 mr-2" />
-                      Purchase Dataset
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {/* Oracle Info */}
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">
+                          Verified by:
+                        </span>
+                        <span className="font-medium text-xs">
+                          {item.verifiedBy}
+                        </span>
+                      </div>
 
-        {filteredEvidence.length === 0 && (
-          <Card className="">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">
+                          Confidence:
+                        </span>
+                        <Badge variant="outline" className="font-data">
+                          {(item.oracleConfidence * 100).toFixed(1)}%
+                        </Badge>
+                      </div>
+
+                      {item.evidenceType === "media" && item.metadataHash && (
+                        <div className="text-xs text-muted-foreground">
+                          <div>
+                            Media Hash: {item.metadataHash.substring(0, 16)}...
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Stats */}
+                      <div className="flex items-center justify-between pt-3 border-t border-border">
+                        <div className="text-sm text-muted-foreground">
+                          {item.downloads} downloads
+                        </div>
+                        <div className="text-lg font-bold font-data text-primary">
+                          {item.price.toFixed(2)} SUI
+                        </div>
+                      </div>
+
+                      {/* Purchase Button */}
+                      <Button className="w-full" variant="default">
+                        <ShieldCheck className="h-4 w-4 mr-2" />
+                        Purchase Dataset
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        ) : (
+          <Card className="glassmorphic">
             <CardContent className="p-12 text-center">
               <Database className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-xl font-semibold mb-2">No verified data found</h3>
+              <h3 className="text-xl font-semibold mb-2">
+                No verified data found
+              </h3>
               <p className="text-muted-foreground">
-                Try adjusting your search or filters
+                {searchQuery
+                  ? "Try adjusting your search or filters"
+                  : "Verified data from resolved markets will appear here"}
               </p>
             </CardContent>
           </Card>
