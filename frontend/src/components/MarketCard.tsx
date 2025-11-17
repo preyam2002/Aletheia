@@ -131,6 +131,9 @@ export function MarketCard({ market }: MarketCardProps) {
     const tx = new Transaction();
     const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(amount * 1_000_000_000)]);
 
+    // Set gas budget to prevent automatic budget calculation issues
+    tx.setGasBudget(20_000_000); // 0.02 SUI
+
     if (stakeSide) {
       // Buy YES tokens
       tx.moveCall({

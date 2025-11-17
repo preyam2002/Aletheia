@@ -83,6 +83,9 @@ export function MultiOutcomeTradingPanel({
       const estimatedCost = Math.floor(parseFloat(shareAmount) * 1_000_000_000); // 1 SUI per share estimate
       const [paymentCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(estimatedCost)]);
 
+      // Set gas budget to prevent automatic budget calculation issues
+      tx.setGasBudget(20_000_000); // 0.02 SUI
+
       tx.moveCall({
         target: `${PACKAGE_ID}::multi_outcome_lmsr::buy_shares`,
         arguments: [
