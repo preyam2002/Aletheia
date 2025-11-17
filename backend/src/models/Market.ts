@@ -22,6 +22,23 @@ export interface IMarket extends Document {
   sealEnabled?: boolean; // Use SEAL encryption
   nautilusEnabled?: boolean; // Use Nautilus TEE
   anonymizeTraders?: boolean; // Hide trader identities
+
+  // Multi-outcome market fields
+  marketType?: 'binary' | 'multi-outcome' | 'price-prediction' | 'yielding';
+  outcomes?: string[]; // List of outcome options (for multi-outcome)
+  outcomeCount?: number; // Number of outcomes
+  winningOutcomeIndex?: number; // Index of winning outcome (for resolved multi-outcome)
+
+  // Price prediction fields
+  asset?: string; // BTC, ETH, SUI, SOL
+  timeframe?: number; // Timeframe in milliseconds
+  currentPrice?: number; // Current price when market was created
+
+  // Yielding market fields
+  yieldEnabled?: boolean; // Whether bets earn yield
+  duration?: number; // Market duration in days
+  totalYieldDistributed?: number; // Total yield distributed to users
+  estimatedYield?: number; // Estimated APR for the market
 }
 
 const MarketSchema: Schema = new Schema({
@@ -55,6 +72,28 @@ const MarketSchema: Schema = new Schema({
   sealEnabled: { type: Boolean, default: false },
   nautilusEnabled: { type: Boolean, default: false },
   anonymizeTraders: { type: Boolean, default: false },
+
+  // Multi-outcome market fields
+  marketType: {
+    type: String,
+    enum: ['binary', 'multi-outcome', 'price-prediction', 'yielding'],
+    default: 'binary',
+    index: true,
+  },
+  outcomes: { type: [String] }, // Array of outcome strings
+  outcomeCount: { type: Number },
+  winningOutcomeIndex: { type: Number },
+
+  // Price prediction fields
+  asset: { type: String, index: true }, // For filtering price prediction markets
+  timeframe: { type: Number },
+  currentPrice: { type: Number },
+
+  // Yielding market fields
+  yieldEnabled: { type: Boolean, default: false },
+  duration: { type: Number }, // Market duration in days
+  totalYieldDistributed: { type: Number },
+  estimatedYield: { type: Number }, // APR in percentage
 });
 
 export default mongoose.model<IMarket>('Market', MarketSchema);

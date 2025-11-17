@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+
 import {
   useCurrentAccount,
   useSignAndExecuteTransaction,
@@ -17,12 +18,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MediaUploadWithMetadata } from "./MediaUploadWithMetadata";
+import { type MediaMetadata, formatMetadataForDisplay } from "@/lib/mediaMetadata";
+import { encryptEvidence } from "@/lib/seal";
+import { suiClient } from "@/lib/suiClient";
 
 export function LMSRCreateMarketForm() {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
+  
 
+  const [marketType, setMarketType] = useState<"text" | "media">("text");
   const [formData, setFormData] = useState({
     statement: "",
     closeTime: "",
@@ -31,9 +39,41 @@ export function LMSRCreateMarketForm() {
     liquidityParam: "1000", // Default b=1000
     initialFunding: "700", // Default ~700 SUI for b=1000
   });
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaMetadata, setMediaMetadata] = useState<MediaMetadata | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState<string>("");
+
+  // Load data from AI suggestion query parameters
+  useEffect(() => {
+    // Get query params from URL in a safe way (avoid useSearchParams SSR issue)
+    if (typeof window === 'undefined') return;
+    
+    const params = new URLSearchParams(window.location.search);
+    const statement = params.get('statement');
+    const description = params.get('description');
+    const duration = params.get('duration');
+
+    if (statement) {
+      const durationDays = duration ? parseInt(duration) : 30;
+      const closeDate = new Date();
+      closeDate.setDate(closeDate.getDate() + durationDays);
+
+      const resolveDate = new Date(closeDate);
+      resolveDate.setDate(resolveDate.getDate() + 7); // 7 days after close for resolution
+
+      setFormData(prev => ({
+        ...prev,
+        statement: statement,
+        evidence: description || "",
+        closeTime: closeDate.toISOString().split('T')[0],
+        resolveTime: resolveDate.toISOString().split('T')[0],
+      }));
+
+      showToast("Form pre-filled from AI suggestion", "success");
+    }
+  }, [showToast]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,13 +128,79 @@ export function LMSRCreateMarketForm() {
       // Prepare evidence data
       setCurrentStep("Preparing evidence...");
       setUploadProgress(10);
-      const evidenceData = JSON.stringify({
-        statement: formData.statement,
-        evidence: formData.evidence,
-        creator: account.address,
-        timestamp: Date.now(),
-        marketType: "LMSR",
-      });
+
+      let evidenceData: string;
+      let mediaBlobId: string | null = null;
+
+      if (marketType === "media" && mediaFile && mediaMetadata) {
+        // Upload media file to Walrus first
+        setCurrentStep("Uploading media file to Walrus...");
+        const mediaArrayBuffer = await mediaFile.arrayBuffer();
+        const mediaBlob = new Blob([mediaArrayBuffer], { type: mediaFile.type });
+        const mediaFormData = new FormData();
+        mediaFormData.append("file", mediaBlob);
+
+        const mediaUploadResponse = await fetch("/api/walrus/upload", {
+          method: "POST",
+          body: mediaFormData,
+        });
+
+        if (!mediaUploadResponse.ok) {
+          throw new Error("Failed to upload media to Walrus");
+        }
+
+        const mediaResult = await mediaUploadResponse.json();
+        mediaBlobId = mediaResult.cid;
+        setUploadProgress(20);
+
+        // Get oracle address for SEAL encryption
+        const oracleAddress = process.env.NEXT_PUBLIC_ORACLE_ADDRESS;
+        if (!oracleAddress) {
+          throw new Error("Oracle address not configured");
+        }
+
+        // Encrypt metadata with SEAL for oracle-only access
+        setCurrentStep("Encrypting metadata with SEAL...");
+        const metadataJson = formatMetadataForDisplay(mediaMetadata);
+        const encryptedMetadata = await encryptEvidence(metadataJson, oracleAddress, suiClient);
+
+        // Upload encrypted metadata to Walrus
+        const encryptedBlob = new Blob([JSON.stringify(encryptedMetadata)], { type: "application/json" });
+        const encryptedFormData = new FormData();
+        encryptedFormData.append("file", encryptedBlob);
+
+        const encryptedUploadResponse = await fetch("/api/walrus/upload", {
+          method: "POST",
+          body: encryptedFormData,
+        });
+
+        if (!encryptedUploadResponse.ok) {
+          throw new Error("Failed to upload encrypted metadata");
+        }
+
+        const encryptedResult = await encryptedUploadResponse.json();
+        const encryptedMetadataBlobId = encryptedResult.cid;
+
+        evidenceData = JSON.stringify({
+          statement: formData.statement,
+          marketType: "MEDIA_VERIFICATION",
+          mediaType: mediaFile.type,
+          mediaBlobId: mediaBlobId,
+          encryptedMetadataBlobId: encryptedMetadataBlobId,
+          mediaHash: mediaMetadata.hash.sha256,
+          creator: account.address,
+          timestamp: Date.now(),
+        });
+      } else {
+        // Regular text market
+        evidenceData = JSON.stringify({
+          statement: formData.statement,
+          evidence: formData.evidence,
+          creator: account.address,
+          timestamp: Date.now(),
+          marketType: "LMSR",
+        });
+      }
 
       // Upload evidence to Walrus
       setCurrentStep("Uploading evidence to Walrus...");
@@ -216,20 +322,74 @@ export function LMSRCreateMarketForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="statement">Market Statement</Label>
-            <Input
-              id="statement"
-              type="text"
-              value={formData.statement}
-              onChange={(e) =>
-                setFormData({ ...formData, statement: e.target.value })
-              }
-              placeholder="e.g., Bitcoin will reach $100k by end of 2025"
-              required
-              disabled={isSubmitting}
-            />
-          </div>
+          {/* Market Type Selection */}
+          <Tabs value={marketType} onValueChange={(v) => setMarketType(v as "text" | "media")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="text">Text Claim</TabsTrigger>
+              <TabsTrigger value="media">Media Verification</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="text" className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label htmlFor="statement">Market Statement</Label>
+                <Input
+                  id="statement"
+                  type="text"
+                  value={formData.statement}
+                  onChange={(e) =>
+                    setFormData({ ...formData, statement: e.target.value })
+                  }
+                  placeholder="e.g., Bitcoin will reach $100k by end of 2025"
+                  required
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="evidence">Evidence / Context</Label>
+                <Textarea
+                  id="evidence"
+                  value={formData.evidence}
+                  onChange={(e) =>
+                    setFormData({ ...formData, evidence: e.target.value })
+                  }
+                  placeholder="Provide evidence or context for this claim..."
+                  required
+                  disabled={isSubmitting}
+                  rows={4}
+                />
+              </div>
+            </TabsContent>
+
+            <TabsContent value="media" className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label htmlFor="media-statement">Claim About Media</Label>
+                <Input
+                  id="media-statement"
+                  type="text"
+                  value={formData.statement}
+                  onChange={(e) =>
+                    setFormData({ ...formData, statement: e.target.value })
+                  }
+                  placeholder="e.g., This image is AI-generated"
+                  required
+                  disabled={isSubmitting}
+                />
+                <p className="text-xs text-muted-foreground">
+                  What claim are you making about the authenticity of this media?
+                </p>
+              </div>
+
+              <MediaUploadWithMetadata
+                onMediaSelected={(file, metadata) => {
+                  setMediaFile(file);
+                  setMediaMetadata(metadata);
+                }}
+                acceptedTypes="image/*"
+                maxSizeMB={10}
+              />
+            </TabsContent>
+          </Tabs>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -303,21 +463,6 @@ export function LMSRCreateMarketForm() {
                 disabled={isSubmitting}
               />
             </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="evidence">Evidence (Text)</Label>
-            <Textarea
-              id="evidence"
-              value={formData.evidence}
-              onChange={(e) =>
-                setFormData({ ...formData, evidence: e.target.value })
-              }
-              placeholder="Provide evidence or context for this claim..."
-              required
-              className="min-h-[100px]"
-              disabled={isSubmitting}
-            />
           </div>
 
           {isSubmitting && (

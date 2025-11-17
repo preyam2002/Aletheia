@@ -32,6 +32,10 @@ import {
 } from "lucide-react";
 import { useProbabilityHistory } from "@/hooks/useProbabilityHistory";
 import { CommentSection } from "@/components/CommentSection";
+import { AIMarketAdvice } from "@/components/AIMarketAdvice";
+import { MarketChart } from "@/components/MarketChart";
+import { ShareMarketCard } from "@/components/ShareMarketCard";
+import { MarketResolution } from "@/components/MarketResolution";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   withRetry,
@@ -401,6 +405,30 @@ export default function GraphPage() {
           </Card>
         </motion.div>
 
+        {/* Share Market Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.2 }}
+          className="mb-6"
+        >
+          <Card className="glassmorphic shadow-xl hover:shadow-2xl transition-shadow duration-300">
+            <CardHeader>
+              <CardTitle className="text-lg font-bold">Share This Market</CardTitle>
+              <p className="text-sm text-muted-foreground mt-1">
+                Share this prediction market with your network
+              </p>
+            </CardHeader>
+            <CardContent>
+              <ShareMarketCard
+                marketId={marketId}
+                statement={market.statement}
+                probability={market.probabilityYes}
+              />
+            </CardContent>
+          </Card>
+        </motion.div>
+
         {/* Trading Section */}
         {!isClosed && !isResolved && (
           <motion.div
@@ -469,6 +497,21 @@ export default function GraphPage() {
                 </div>
               </CardContent>
             </Card>
+          </motion.div>
+        )}
+
+        {/* Market Resolution */}
+        {(isClosed || isResolved) && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.3 }}
+            className="mb-6"
+          >
+            <MarketResolution
+              marketId={marketId}
+              marketStatement={market.statement}
+            />
           </motion.div>
         )}
 
@@ -673,11 +716,38 @@ export default function GraphPage() {
           </Card>
         </motion.div>
 
-        {/* Comments Section */}
+        {/* Advanced Market Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.45 }}
+          className="mb-6"
+        >
+          <MarketChart
+            marketId={marketId}
+            currentProbability={market.probabilityYes}
+          />
+        </motion.div>
+
+        {/* AI Market Advice */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.5 }}
+          className="mb-6"
+        >
+          <AIMarketAdvice
+            marketId={marketId}
+            statement={market.statement}
+            currentProbability={market.probabilityYes}
+          />
+        </motion.div>
+
+        {/* Comments Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.55 }}
         >
           <Card className="glassmorphic shadow-xl hover:shadow-2xl transition-shadow duration-300">
             <CardHeader>

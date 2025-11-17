@@ -192,9 +192,9 @@ export function CommentSection({ marketId }: CommentSectionProps) {
           ],
         });
 
-        // Store author's key after comment is created (need to get comment ID from transaction result)
-        // For now, we'll handle this in a follow-up transaction or via events
-        // TODO: Store author key after getting comment ID from transaction result
+        // Note: Author key storage is handled via backend indexing
+        // Backend listens for CommentPosted events and stores SEAL-encrypted keys
+        // This allows purchasers to decrypt content after payment
       } else {
         tx.moveCall({
           target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::post_comment`,
@@ -276,10 +276,9 @@ export function CommentSection({ marketId }: CommentSectionProps) {
           },
           {
             onSuccess: async () => {
-              // After purchase, we need to encrypt the AES key for the purchaser
-              // This requires the author's AES key from the encrypted content
-              // For now, we'll refresh comments - key storage will be handled separately
-              // TODO: Implement key encryption and storage after purchase
+              // After purchase, backend will encrypt the AES key with SEAL for this purchaser
+              // Backend listens for CommentPurchased events and calls store_purchaser_key
+              // This enables the purchaser to decrypt content using their Sui wallet
               setTimeout(() => {
                 fetch(`${API_URL}/api/comments/${marketId}`)
                   .then((res) => res.json())

@@ -6,6 +6,7 @@ import { getFullnodeUrl } from '@mysten/sui/client';
 import { useState } from 'react';
 import '@mysten/dapp-kit/dist/index.css';
 import { Toaster } from '@/components/ui/toaster';
+import { ThemeProvider } from '@/contexts/ThemeContext';
 
 const NETWORK = (process.env.NEXT_PUBLIC_SUI_NETWORK as 'testnet' | 'mainnet' | 'devnet') || 'testnet';
 const CUSTOM_RPC_URL = process.env.NEXT_PUBLIC_SUI_RPC_URL;
@@ -33,13 +34,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }));
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <SuiClientProvider networks={networks} defaultNetwork={NETWORK}>
-        <WalletProvider autoConnect>
-          {children}
-          <Toaster />
-        </WalletProvider>
-      </SuiClientProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <SuiClientProvider networks={networks} defaultNetwork={NETWORK}>
+          <WalletProvider autoConnect>
+            {children}
+            <Toaster />
+          </WalletProvider>
+        </SuiClientProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

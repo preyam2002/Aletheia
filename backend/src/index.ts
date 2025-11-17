@@ -8,6 +8,15 @@ import marketsRouter from "./routes/markets";
 import usersRouter from "./routes/users";
 import commentsRouter from "./routes/comments";
 import analyticsRouter from "./routes/analytics";
+import leaderboardRouter from "./routes/leaderboard";
+import aiRouter from "./routes/ai";
+import limitOrdersRouter from "./routes/limitOrders";
+import rewardsRouter from "./routes/rewards";
+import portfolioRouter from "./routes/portfolio";
+import priceHistoryRouter from "./routes/priceHistory";
+import socialRouter from "./routes/social";
+import referralsRouter from "./routes/referrals";
+import resolutionsRouter from "./routes/resolutions";
 import { EventIndexer } from "./services/EventIndexer";
 import { initializeWebSocketService } from "./services/WebSocketService";
 
@@ -32,6 +41,15 @@ app.use("/api/markets", marketsRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/comments", commentsRouter);
 app.use("/api/analytics", analyticsRouter);
+app.use("/api/leaderboard", leaderboardRouter);
+app.use("/api/ai", aiRouter);
+app.use("/api/limit-orders", limitOrdersRouter);
+app.use("/api/rewards", rewardsRouter);
+app.use("/api/portfolio", portfolioRouter);
+app.use("/api/price-history", priceHistoryRouter);
+app.use("/api/social", socialRouter);
+app.use("/api/referrals", referralsRouter);
+app.use("/api/resolutions", resolutionsRouter);
 
 // Health check
 app.get("/health", (req, res) => {

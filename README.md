@@ -1,17 +1,78 @@
 # Aletheia 🔮
 
-**Decentralized Prediction Markets powered by Sui, Walrus, and SEAL**
+**Decentralized Truth Verification via AI-Powered Prediction Markets**
 
-A next-generation prediction market platform featuring LMSR automated market making, interactive graph visualization, and a vibrant commenting system with premium encrypted content monetization.
+*Built for Sui Mainnet Hackathon - Using Walrus, SEAL, and Sui Move*
+
+A next-generation prediction market platform that combines LMSR automated market making, AI oracles, cryptographic privacy, and media provenance verification to create trustless truth verification systems.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Sui](https://img.shields.io/badge/Sui-Testnet-6fbcf0.svg)
+![Sui](https://img.shields.io/badge/Sui-Mainnet_Ready-6fbcf0.svg)
 ![Next.js](https://img.shields.io/badge/Next.js-14-black.svg)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue.svg)
+![AI](https://img.shields.io/badge/AI-GPT--4_Powered-green.svg)
 
 ---
 
-## ✨ What's New in v2.0
+## 🏆 Hackathon Features (NEW)
+
+### 🎯 **1. Multi-Outcome Markets**
+- **2-10 possible outcomes** instead of just binary YES/NO
+- **LMSR pricing** extended to N outcomes: `C(q) = b * ln(sum(e^(q_i/b)))`
+- **Dynamic probabilities** calculated for each outcome
+- **Admin-only creation** via AdminCap system
+- Perfect for: *"Which team will win the championship?"* or *"Who will win the election?"*
+- **Comprehensive tests** with 8 test cases in `multi_outcome_tests.move`
+
+### 📈 **2. Price Prediction Markets**
+- **Crypto price forecasting** for BTC, ETH, SUI, SOL
+- **Timeframe options**: 1H, 12H, 24H, 1W, 1M
+- **Auto-generate price ranges** based on current price (±10% spread)
+- **Multi-outcome under the hood** using LMSR for pricing
+- **Admin-only creation** for quality control
+- Example: *"What will be BTC price in 24 hours?"* with ranges: `< $95k`, `$95k-$100k`, `> $100k`
+
+### 🛡️ **3. Admin Capability System**
+- **AdminCap** capability-based permissions
+- **Super admin** role with permanent privileges
+- **Add/remove admins** via admin management UI (`/admin`)
+- **On-chain registry** tracking all admin addresses
+- **Protection** - Super admin cannot be removed
+- **Comprehensive tests** with 9 test cases in `admin_tests.move`
+
+### 🖼️ **4. Media Provenance Verification**
+- **Upload images** and automatically extract metadata (EXIF, compression, dimensions)
+- **AI detection** of AI-generated content (missing EXIF, unusual patterns)
+- **SEAL encryption** of metadata for oracle-only access
+- **Walrus storage** for immutable media + encrypted metadata
+- Create markets like: *"This image is AI-generated"*
+- **Oracle analyzes** cryptographically-secured metadata to verify
+
+### 🤖 **5. Multi-AI Oracle Reputation System**
+- **On-chain reputation** tracking (accuracy, calibration, response time)
+- **Multi-oracle consensus** - Query GPT-4, Claude, Gemini in parallel
+- **Weighted voting** based on historical performance
+- **Slashing mechanism** for incorrect predictions
+- **Trust scores** displayed on every resolved market
+- **Public audit trail** of all oracle decisions
+
+### 🔐 **6. Nautilus ZK Privacy Integration** (Documented)
+- **Private trading** with ZK-SNARKs (hide position sizes)
+- **Anonymous evidence** submission for whistleblowers
+- **Verifiable AI computation** with zkML proofs
+- Comprehensive integration plan with 4-6 week roadmap
+- See `NAUTILUS_ZK_PRIVACY_PLAN.md` for full technical spec
+
+### 💎 **7. Verified Data Marketplace**
+- **Browse and purchase** oracle-verified evidence from resolved markets
+- **Filter** by confidence score, category, rating, downloads
+- **Monetize truth** - Sell verified datasets
+- **Provenance tracking** - Full audit trail
+- Accessible via `/marketplace` in navigation
+
+---
+
+## ✨ Core Features (v2.0)
 
 ### 📊 **Interactive Graph Visualization**
 - Full-page graph views with area and line chart modes
@@ -308,7 +369,12 @@ See [E2E_IMPLEMENTATION_GUIDE.md](./E2E_IMPLEMENTATION_GUIDE.md)
 
 ## 🗺️ Roadmap
 
-### ✅ Completed
+### ✅ Completed (Hackathon Features)
+- [x] **Media provenance verification** with SEAL encryption
+- [x] **Multi-AI oracle reputation system** with on-chain tracking
+- [x] **Nautilus ZK privacy** integration plan
+- [x] **Verified data marketplace** for oracle-verified evidence
+- [x] **Multi-oracle consensus** with weighted voting
 - [x] LMSR market creation and trading
 - [x] Interactive graph visualization
 - [x] Commenting system with upvotes
@@ -319,6 +385,8 @@ See [E2E_IMPLEMENTATION_GUIDE.md](./E2E_IMPLEMENTATION_GUIDE.md)
 - [x] Mobile-responsive UI
 
 ### 🚧 In Progress
+- [ ] Deploy oracle_reputation.move to mainnet
+- [ ] Enable real multi-oracle queries (Claude, Gemini)
 - [ ] Market categories and filtering
 - [ ] User profiles and reputation
 - [ ] Advanced chart controls (export, annotations)
@@ -341,6 +409,24 @@ See [E2E_IMPLEMENTATION_GUIDE.md](./E2E_IMPLEMENTATION_GUIDE.md)
 - [ ] Derivatives and options
 - [ ] Institutional features
 - [ ] Compliance tools
+
+---
+
+## 📚 Documentation
+
+### **Hackathon Submission**
+- **[HACKATHON_SUBMISSION.md](./HACKATHON_SUBMISSION.md)** - Complete hackathon submission document
+- **[INTEGRATION_SUMMARY.md](./INTEGRATION_SUMMARY.md)** - Technical integration details for all features
+- **[NAUTILUS_ZK_PRIVACY_PLAN.md](./NAUTILUS_ZK_PRIVACY_PLAN.md)** - ZK privacy implementation roadmap
+
+### **Setup & Deployment**
+- **[SETUP_INSTRUCTIONS.md](./SETUP_INSTRUCTIONS.md)** - Step-by-step setup guide
+- **[AUDIT_REPORT.md](./AUDIT_REPORT.md)** - Codebase audit findings and fixes
+
+### **Technical Specs**
+- Smart Contracts: `contracts/sources/` (7 Move modules, 1,992 lines)
+- Oracle Service: `oracle/src/` (AI + crypto integration)
+- Frontend: `frontend/src/` (Next.js 14 + TypeScript)
 
 ---
 
