@@ -344,6 +344,86 @@ router.get('/recommended-markets/:address', async (req, res) => {
   }
 });
 
+// Get suggested traders to follow
+router.get('/suggested-traders/:address', async (req, res) => {
+  try {
+    const { address } = req.params;
+    const { limit = 10 } = req.query;
+
+    // Get who the user is already following
+    const alreadyFollowing = await Follow.find({ follower: address }).lean();
+    const followingAddresses = alreadyFollowing.map(f => f.following);
+    followingAddresses.push(address); // Don't suggest yourself
+
+    // Find traders who are followed by people you follow (2nd degree connections)
+    const secondDegreeFollows = await Follow.find({
+      follower: { $in: followingAddresses },
+      following: { $nin: followingAddresses }, // Not already following
+    }).lean();
+
+    // Count how many of your follows follow each trader
+    const connectionCounts: { [key: string]: number } = {};
+    secondDegreeFollows.forEach((follow: any) => {
+      connectionCounts[follow.following] = (connectionCounts[follow.following] || 0) + 1;
+    });
+
+    // Get suggested traders sorted by connection count
+    let suggestedAddresses = Object.entries(connectionCounts)
+      .sort(([, a], [, b]) => (b as number) - (a as number))
+      .map(([addr]) => addr)
+      .slice(0, Number(limit) * 2); // Get extra in case some don't have stats
+
+    // If not enough 2nd degree connections, fill with top traders
+    if (suggestedAddresses.length < Number(limit)) {
+      const topByFollowers = await Follow.aggregate([
+        {
+          $group: {
+            _id: '$following',
+            followerCount: { $sum: 1 },
+          },
+        },
+        { $sort: { followerCount: -1 } },
+        { $limit: Number(limit) * 2 },
+      ]);
+
+      const topAddresses = topByFollowers
+        .map((t: any) => t._id)
+        .filter((addr: string) => !followingAddresses.includes(addr) && !suggestedAddresses.includes(addr));
+
+      suggestedAddresses = [...suggestedAddresses, ...topAddresses].slice(0, Number(limit) * 2);
+    }
+
+    // Enrich with trader data
+    const enrichedTraders = await Promise.all(
+      suggestedAddresses.slice(0, Number(limit)).map(async (traderAddress: string) => {
+        const [user, followersCount, followingCount, totalTrades] = await Promise.all([
+          User.findOne({ address: traderAddress }).lean(),
+          Follow.countDocuments({ following: traderAddress }),
+          Follow.countDocuments({ follower: traderAddress }),
+          Trade.countDocuments({ trader: traderAddress }),
+        ]);
+
+        return {
+          address: traderAddress,
+          username: user?.username,
+          followersCount,
+          followingCount,
+          totalTrades,
+          mutualConnections: connectionCounts[traderAddress] || 0,
+        };
+      })
+    );
+
+    // Filter out traders with no activity
+    const activeTraders = enrichedTraders.filter(t => t.totalTrades > 0 || t.followersCount > 0);
+
+    res.json({ traders: activeTraders });
+  } catch (error) {
+    console.error('Error fetching suggested traders:', error);
+    res.status(500).json({ error: 'Failed to fetch suggested traders' });
+  }
+});
+
 // Get top traders (by followers)
 router.get('/top-traders', async (req, res) => {
   try {

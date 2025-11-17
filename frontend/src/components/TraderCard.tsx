@@ -20,11 +20,12 @@ interface TraderCardProps {
   trader: Trader;
   currentUserAddress?: string;
   onFollowChange?: () => void;
+  showMutualConnections?: number;
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
-export function TraderCard({ trader, currentUserAddress, onFollowChange }: TraderCardProps) {
+export function TraderCard({ trader, currentUserAddress, onFollowChange, showMutualConnections }: TraderCardProps) {
   const [isFollowing, setIsFollowing] = useState(false);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
@@ -125,6 +126,11 @@ export function TraderCard({ trader, currentUserAddress, onFollowChange }: Trade
             <p className="text-xs text-muted-foreground font-mono mt-1">
               {trader.address.slice(0, 12)}...{trader.address.slice(-12)}
             </p>
+            {showMutualConnections !== undefined && showMutualConnections > 0 && (
+              <Badge variant="secondary" className="mt-2 text-xs">
+                {showMutualConnections} mutual {showMutualConnections === 1 ? 'connection' : 'connections'}
+              </Badge>
+            )}
           </div>
 
           {currentUserAddress && !isCurrentUser && (

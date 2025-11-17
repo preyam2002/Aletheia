@@ -17,6 +17,7 @@ interface Trader {
   totalTrades: number;
   followersCount: number;
   followingCount: number;
+  mutualConnections?: number;
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
@@ -27,9 +28,10 @@ export default function TradersPage() {
   const [searchResults, setSearchResults] = useState<Trader[]>([]);
   const [topTraders, setTopTraders] = useState<Trader[]>([]);
   const [following, setFollowing] = useState<Trader[]>([]);
+  const [suggestedTraders, setSuggestedTraders] = useState<Trader[]>([]);
   const [loading, setLoading] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [activeTab, setActiveTab] = useState('top');
+  const [activeTab, setActiveTab] = useState('suggested');
   const [topTradersPage, setTopTradersPage] = useState(1);
   const [hasMoreTopTraders, setHasMoreTopTraders] = useState(true);
 
@@ -45,6 +47,7 @@ export default function TradersPage() {
   useEffect(() => {
     if (account?.address) {
       fetchFollowing();
+      fetchSuggestedTraders();
     }
   }, [account?.address]);
 
@@ -87,6 +90,18 @@ export default function TradersPage() {
       setFollowing(data.following || []);
     } catch (error) {
       console.error('Error fetching following:', error);
+    }
+  };
+
+  const fetchSuggestedTraders = async () => {
+    if (!account?.address) return;
+
+    try {
+      const response = await fetch(`${API_URL}/social/suggested-traders/${account.address}?limit=15`);
+      const data = await response.json();
+      setSuggestedTraders(data.traders || []);
+    } catch (error) {
+      console.error('Error fetching suggested traders:', error);
     }
   };
 
@@ -166,7 +181,11 @@ export default function TradersPage() {
         <Card className="glassmorphic">
           <CardContent className="p-6">
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="grid w-full grid-cols-3 mb-6">
+              <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 mb-6">
+                <TabsTrigger value="suggested" className="flex items-center gap-2">
+                  <Users className="h-4 w-4" />
+                  Suggested
+                </TabsTrigger>
                 <TabsTrigger value="top" className="flex items-center gap-2">
                   <TrendingUp className="h-4 w-4" />
                   Top Traders
@@ -180,6 +199,42 @@ export default function TradersPage() {
                   Search Results
                 </TabsTrigger>
               </TabsList>
+
+              {/* Suggested Traders */}
+              <TabsContent value="suggested" className="space-y-4">
+                {!account ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Connect your wallet to see suggested traders
+                  </div>
+                ) : suggestedTraders.length > 0 ? (
+                  <>
+                    <div className="mb-4 p-4 rounded-lg bg-primary/10 border border-primary/20">
+                      <p className="text-sm text-muted-foreground">
+                        Suggested based on your network and trading activity
+                      </p>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {suggestedTraders.map((trader) => (
+                        <TraderCard
+                          key={trader.address}
+                          trader={trader}
+                          currentUserAddress={account?.address}
+                          onFollowChange={() => {
+                            handleFollowChange();
+                            fetchSuggestedTraders(); // Refresh suggestions
+                          }}
+                          showMutualConnections={trader.mutualConnections}
+                        />
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <p className="mb-2">No suggestions available yet</p>
+                    <p className="text-sm">Follow some traders to get personalized recommendations</p>
+                  </div>
+                )}
+              </TabsContent>
 
               {/* Top Traders */}
               <TabsContent value="top" className="space-y-4">
