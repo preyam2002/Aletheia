@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { Info, TrendingUp } from "lucide-react";
 import { calculateTotalCost, formatSuiAmount } from "@/lib/fees";
 
@@ -15,56 +14,50 @@ export function FeeBreakdown({ amount, showDetails = true, className = "" }: Fee
 
   if (!showDetails) {
     return (
-      <div className={`text-sm text-muted-foreground ${className}`}>
-        Total: <span className="font-semibold text-foreground">{formatSuiAmount(total)}</span> tokens
+      <div className={`brutalist-mono text-sm ${className}`}>
+        TOTAL: <span className="font-bold">{formatSuiAmount(total)}</span> TOKENS
         {" "}
-        <span className="text-xs opacity-70">(incl. {feePercentage} fee)</span>
+        <span className="text-xs opacity-60">(INCL. {feePercentage} FEE)</span>
       </div>
     );
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: -10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={`space-y-3 ${className}`}
-    >
+    <div className={`space-y-0 ${className}`}>
       {/* Fee Info Banner */}
-      <div className="flex items-start gap-2 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
-        <Info className="h-4 w-4 text-blue-400 mt-0.5 flex-shrink-0" />
-        <div className="text-xs text-blue-300">
-          A small <span className="font-semibold">{feePercentage}</span> trading fee helps maintain the platform and ensures sustainable operations.
+      <div className="flex items-start gap-3 p-4 border-4 border-foreground bg-background mb-0">
+        <Info className="h-4 w-4 mt-0.5 flex-shrink-0" strokeWidth={3} />
+        <div className="brutalist-mono text-xs uppercase">
+          A SMALL <span className="font-bold">{feePercentage}</span> TRADING FEE HELPS MAINTAIN THE PLATFORM
         </div>
       </div>
 
       {/* Cost Breakdown */}
-      <div className="space-y-2 p-4 rounded-xl bg-gradient-to-br from-primary/5 via-transparent to-accent/5 border border-border/50">
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">Base Cost</span>
-          <span className="font-mono font-medium">{formatSuiAmount(price)}</span>
+      <div className="space-y-0 border-4 border-t-0 border-foreground p-4">
+        <div className="flex items-center justify-between brutalist-mono text-sm py-2 border-b-2 border-foreground">
+          <span className="uppercase">BASE COST</span>
+          <span className="font-bold">{formatSuiAmount(price)}</span>
         </div>
 
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground flex items-center gap-1">
-            Trading Fee
+        <div className="flex items-center justify-between brutalist-mono text-sm py-2 border-b-2 border-foreground">
+          <span className="uppercase flex items-center gap-1">
+            TRADING FEE
             <span className="text-xs opacity-60">({feePercentage})</span>
           </span>
-          <span className="font-mono font-medium text-blue-400">+{formatSuiAmount(fee)}</span>
+          <span className="font-bold">+{formatSuiAmount(fee)}</span>
         </div>
 
-        <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent my-2" />
-
-        <div className="flex items-center justify-between">
-          <span className="font-semibold text-foreground flex items-center gap-1">
-            <TrendingUp className="h-4 w-4 text-primary" />
-            Total Cost
+        <div className="flex items-center justify-between brutalist-mono py-3">
+          <span className="font-bold uppercase flex items-center gap-2">
+            <TrendingUp className="h-4 w-4" strokeWidth={3} />
+            TOTAL COST
           </span>
-          <span className="text-lg font-bold font-mono bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+          <span className="text-lg font-bold">
             {formatSuiAmount(total)}
           </span>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -76,8 +69,8 @@ export function InlineFeeDisplay({ amount }: InlineFeeDisplayProps) {
   const { fee, feePercentage } = calculateTotalCost(amount);
 
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-      + {formatSuiAmount(fee)} fee
+    <span className="inline-flex items-center gap-1 brutalist-mono text-xs uppercase">
+      + {formatSuiAmount(fee)} FEE
       <span className="opacity-60">({feePercentage})</span>
     </span>
   );

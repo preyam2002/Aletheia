@@ -618,3 +618,64 @@ body {
   opacity: 0.5 !important;
   cursor: not-allowed !important;
 }
+
+/* Additional Brutalist Patterns */
+.brutalist-stripe {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 10px,
+    currentColor 10px,
+    currentColor 11px
+  );
+  opacity: 0.1;
+}
+
+.brutalist-grid-bg {
+  background-image:
+    linear-gradient(currentColor 2px, transparent 2px),
+    linear-gradient(90deg, currentColor 2px, transparent 2px);
+  background-size: 50px 50px;
+  opacity: 0.05;
+}
+
+.brutalist-noise {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  opacity: 0.03;
+}
+
+.brutalist-border-stack {
+  box-shadow: 
+    4px 4px 0 0 currentColor,
+    8px 8px 0 0 currentColor;
+}
+
+.brutalist-text-stack {
+  text-shadow:
+    2px 2px 0 currentColor,
+    4px 4px 0 currentColor;
+}
+
+/* Brutalist Focus States */
+*:focus-visible {
+  outline: 4px solid hsl(var(--foreground)) !important;
+  outline-offset: 2px !important;
+}
+
+/* Remove default focus rings */
+button:focus,
+a:focus,
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 4px solid hsl(var(--foreground)) !important;
+  outline-offset: 2px !important;
+}
