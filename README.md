@@ -48,13 +48,16 @@ A next-generation prediction market platform that combines automated market maki
 - Create markets like: *"This image is AI-generated"*
 - **Oracle analyzes** cryptographically-secured metadata to verify
 
-### 🤖 **5. Multi-AI Oracle Reputation System**
-- **On-chain reputation** tracking (accuracy, calibration, response time)
-- **Multi-oracle consensus** - Query GPT-4, Claude, Gemini in parallel
-- **Weighted voting** based on historical performance
-- **Slashing mechanism** for incorrect predictions
-- **Trust scores** displayed on every resolved market
-- **Public audit trail** of all oracle decisions
+### 🤖 **5. Multi-Oracle System with Consensus Voting** ⭐ **NEW**
+- **Three Oracle Types**: AI-powered, Admin-controlled, and Hybrid (AI+Human)
+- **Consensus-Based Resolution**: Configurable vote requirements and consensus thresholds
+- **Multi-Oracle SEAL Encryption**: Orders encrypted separately for each oracle for redundancy
+- **Real-Time Performance Tracking**: Trust scores, accuracy rates, response times
+- **Admin Dashboard**: Comprehensive analytics for liquidity, P/L, fees, and risk metrics
+- **Oracle Management UI**: Create, activate, deactivate, and monitor oracles
+- **Resolution Voting**: Oracle operators vote on market outcomes with confidence ratings
+- **Automated Trust Scoring**: Based on historical accuracy and resolution performance
+- **See**: [ORACLE_QUICK_START.md](./ORACLE_QUICK_START.md) for complete setup guide
 
 ### 🔐 **6. Nautilus ZK Privacy Integration** (Documented)
 - **Private trading** with ZK-SNARKs (hide position sizes)
@@ -143,10 +146,17 @@ cd backend && npm run dev
 cd frontend && npm run dev
 ```
 
-5. **Open App**
+5. **Seed Oracle System** (Optional)
+```bash
+cd backend
+npm run seed:oracles  # Creates 5 sample oracles (AI + Admin + Hybrid)
+```
+
+6. **Open App**
 Visit `http://localhost:3000`
 
 📖 **Detailed Instructions**: See [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md)
+🔮 **Oracle System Setup**: See [ORACLE_QUICK_START.md](./ORACLE_QUICK_START.md)
 
 ---
 
