@@ -1,5 +1,7 @@
 import express from 'express';
 import { EarlyResolution } from '../models/EarlyResolution';
+import { EarlyResolutionVote } from '../models/EarlyResolutionVote';
+import { Oracle } from '../models/Oracle';
 
 const router = express.Router();
 
@@ -65,6 +67,152 @@ router.get('/user/:address', async (req, res) => {
   } catch (error) {
     console.error('Error fetching user early resolution requests:', error);
     res.status(500).json({ error: 'Failed to fetch user early resolution requests' });
+  }
+});
+
+// Submit oracle vote on early resolution
+router.post('/:id/vote', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { oracleId, oracleAddress, oracleName, vote, confidence, reasoning } = req.body;
+
+    if (!oracleId || !oracleAddress || !oracleName || !vote || confidence === undefined || !reasoning) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    const earlyResolution = await EarlyResolution.findById(id);
+
+    if (!earlyResolution) {
+      return res.status(404).json({ error: 'Early resolution not found' });
+    }
+
+    if (earlyResolution.status !== 'voting') {
+      return res.status(400).json({ error: 'Early resolution is not in voting state' });
+    }
+
+    // Check if voting deadline has passed
+    if (earlyResolution.votingDeadline && new Date() > earlyResolution.votingDeadline) {
+      return res.status(400).json({ error: 'Voting deadline has passed' });
+    }
+
+    // Verify oracle exists and is active
+    const oracle = await Oracle.findOne({ oracleId, isActive: true });
+    if (!oracle) {
+      return res.status(403).json({ error: 'Oracle not found or inactive' });
+    }
+
+    // Check if oracle already voted
+    const existingVote = await EarlyResolutionVote.findOne({
+      earlyResolutionId: id,
+      oracleId,
+    });
+
+    if (existingVote) {
+      return res.status(400).json({ error: 'Oracle has already voted on this request' });
+    }
+
+    // Create vote
+    const voteRecord = new EarlyResolutionVote({
+      earlyResolutionId: id,
+      marketId: earlyResolution.marketId,
+      oracleId,
+      oracleAddress,
+      oracleName,
+      vote,
+      confidence,
+      reasoning,
+    });
+
+    await voteRecord.save();
+
+    // Update vote counts
+    if (vote === 'approve') {
+      earlyResolution.approveVotes += 1;
+    } else if (vote === 'reject') {
+      earlyResolution.rejectVotes += 1;
+    } else if (vote === 'abstain') {
+      earlyResolution.abstainVotes += 1;
+    }
+
+    // Check if consensus is reached
+    const totalVotes = earlyResolution.approveVotes + earlyResolution.rejectVotes + earlyResolution.abstainVotes;
+
+    if (totalVotes >= earlyResolution.requiredVotes) {
+      // Calculate consensus (excluding abstains)
+      const decidingVotes = earlyResolution.approveVotes + earlyResolution.rejectVotes;
+      const consensusPercentage = decidingVotes > 0
+        ? (earlyResolution.approveVotes / decidingVotes) * 100
+        : 0;
+
+      if (consensusPercentage >= earlyResolution.requiredConsensus) {
+        earlyResolution.status = 'approved';
+        earlyResolution.resolvedAt = new Date();
+      } else if ((earlyResolution.rejectVotes / decidingVotes) * 100 >= earlyResolution.requiredConsensus) {
+        earlyResolution.status = 'rejected';
+        earlyResolution.resolvedAt = new Date();
+      }
+    }
+
+    await earlyResolution.save();
+
+    res.json({
+      success: true,
+      vote: voteRecord,
+      earlyResolution: {
+        id: earlyResolution._id,
+        status: earlyResolution.status,
+        approveVotes: earlyResolution.approveVotes,
+        rejectVotes: earlyResolution.rejectVotes,
+        abstainVotes: earlyResolution.abstainVotes,
+      },
+    });
+  } catch (error) {
+    console.error('Error submitting early resolution vote:', error);
+    res.status(500).json({ error: 'Failed to submit vote' });
+  }
+});
+
+// Get votes for an early resolution
+router.get('/:id/votes', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const votes = await EarlyResolutionVote.find({ earlyResolutionId: id })
+      .sort({ submittedAt: 1 });
+
+    res.json({ votes });
+  } catch (error) {
+    console.error('Error fetching early resolution votes:', error);
+    res.status(500).json({ error: 'Failed to fetch votes' });
+  }
+});
+
+// Get pending votes for an oracle
+router.get('/pending/oracle/:oracleId', async (req, res) => {
+  try {
+    const { oracleId } = req.params;
+
+    // Find all voting early resolutions
+    const votingResolutions = await EarlyResolution.find({ status: 'voting' })
+      .sort({ createdAt: -1 });
+
+    // Filter out ones the oracle has already voted on
+    const pendingVotes = [];
+    for (const resolution of votingResolutions) {
+      const hasVoted = await EarlyResolutionVote.findOne({
+        earlyResolutionId: resolution._id,
+        oracleId,
+      });
+
+      if (!hasVoted) {
+        pendingVotes.push(resolution);
+      }
+    }
+
+    res.json({ pendingVotes });
+  } catch (error) {
+    console.error('Error fetching pending votes for oracle:', error);
+    res.status(500).json({ error: 'Failed to fetch pending votes' });
   }
 });
 

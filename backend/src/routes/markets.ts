@@ -286,24 +286,33 @@ router.post('/:marketId/early-resolution', async (req, res) => {
       return res.status(400).json({ error: 'Market already resolved' });
     }
 
-    // Check if there's already a pending request for this market
+    // Check if there's already a voting/pending request for this market
     const existingRequest = await EarlyResolution.findOne({
       marketId,
-      status: 'pending',
+      status: { $in: ['pending', 'voting'] },
     });
 
     if (existingRequest) {
       return res.status(400).json({ error: 'Early resolution already requested for this market' });
     }
 
-    // Create early resolution request
+    // Create early resolution request with voting
+    const votingDeadline = new Date();
+    votingDeadline.setHours(votingDeadline.getHours() + 24); // 24 hour voting period
+
     const earlyResolution = new EarlyResolution({
       marketId,
       requester,
       sealBlobId,
       depositTxDigest,
       depositAmount: 1000000000, // 1 SUI in MIST
-      status: 'pending',
+      status: 'voting',
+      votingDeadline,
+      requiredVotes: 3,
+      requiredConsensus: 66, // 66% approval needed
+      approveVotes: 0,
+      rejectVotes: 0,
+      abstainVotes: 0,
     });
 
     await earlyResolution.save();

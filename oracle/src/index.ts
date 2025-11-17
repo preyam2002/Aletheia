@@ -8,6 +8,7 @@ import { EarlyResolutionHandler } from "./earlyResolutionHandler";
 import { AutoResolutionHandler } from "./autoResolutionHandler";
 import { AutoDistributionService } from "./autoDistribution";
 import { MarketResolvedHandler } from "./marketResolvedHandler";
+import { OracleReputationService } from "./oracleReputationService";
 import mongoDB from "./mongodb/index";
 
 dotenv.config();
@@ -15,6 +16,7 @@ dotenv.config();
 const SUI_RPC_URL =
   process.env.SUI_RPC_URL || "https://fullnode.testnet.sui.io:443";
 const PACKAGE_ID = process.env.PACKAGE_ID || "";
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:4001";
 
 async function main() {
   console.log("🔮 Starting Aletheia Oracle Service...");
@@ -73,6 +75,15 @@ async function main() {
     PACKAGE_ID
   );
 
+  // Initialize oracle reputation service
+  const oracleReputationService = new OracleReputationService(
+    suiClient,
+    keypair,
+    PACKAGE_ID,
+    process.env.ORACLE_REGISTRY_ID || "",
+    BACKEND_URL
+  );
+
   // Initialize early resolution handler
   const POLLING_INTERVAL_MS = parseInt(
     process.env.POLLING_INTERVAL_MS || "5000"
@@ -83,7 +94,8 @@ async function main() {
     PACKAGE_ID,
     process.env.ORACLE_CAP_ID || "",
     autoDistribution,
-    POLLING_INTERVAL_MS
+    POLLING_INTERVAL_MS,
+    BACKEND_URL
   );
 
   // Initialize auto-resolution handler (checks for markets past resolve_time)
