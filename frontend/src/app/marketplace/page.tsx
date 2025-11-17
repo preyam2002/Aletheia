@@ -108,60 +108,74 @@ export default function DataMarketplace() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-<<<<<<< HEAD
-  const filteredEvidence = evidence.filter(
-    (e) =>
-      searchQuery === "" ||
-      e.statement.toLowerCase().includes(searchQuery.toLowerCase())
-=======
   const handlePurchase = async (item: VerifiedEvidence) => {
     if (!account) {
-      showToast('Please connect your wallet first', 'error');
+      showToast("Please connect your wallet first", "error");
       return;
     }
 
     try {
       setPurchasing(item.id);
 
-      const response = await fetch(`${API_URL}/api/marketplace/${item.marketId}/purchase`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          buyer: account.address,
-          // transactionDigest: txDigest, // TODO: Add on-chain payment
-        }),
-      });
+      const response = await fetch(
+        `${API_URL}/api/marketplace/${item.marketId}/purchase`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            buyer: account.address,
+            // transactionDigest: txDigest, // TODO: Add on-chain payment
+          }),
+        }
+      );
 
       if (!response.ok) {
-        throw new Error('Purchase failed');
+        throw new Error("Purchase failed");
       }
 
       const data = await response.json();
 
-      showToast('Dataset purchased successfully!', 'success');
+      showToast("Dataset purchased successfully!", "success");
 
       // Download the evidence
       if (data.evidenceUrl) {
         // For now, just show success - actual download would require Walrus integration
-        console.log('Evidence URL:', data.evidenceUrl);
+        console.log("Evidence URL:", data.evidenceUrl);
       }
 
       // Refresh evidence list to update download count
       fetchEvidence();
     } catch (error: unknown) {
-      console.error('Purchase error:', error);
-      showToast('Failed to purchase dataset', 'error');
+      console.error("Purchase error:", error);
+      showToast("Failed to purchase dataset", "error");
     } finally {
       setPurchasing(null);
     }
   };
 
-  const filteredEvidence = evidence.filter((e) =>
-    searchQuery === "" || e.statement.toLowerCase().includes(searchQuery.toLowerCase())
->>>>>>> e721f52 (feat: Implement download tracking for Data Marketplace)
-  );
+  const filteredEvidence = evidence
+    .filter(
+      (e) =>
+        (categoryFilter === "all" || e.category === categoryFilter) &&
+        (searchQuery === "" ||
+          e.statement.toLowerCase().includes(searchQuery.toLowerCase()))
+    )
+    .sort((a, b) => {
+      switch (sortBy) {
+        case "recent":
+          return b.verificationDate - a.verificationDate;
+        case "popular":
+          return b.downloads - a.downloads;
+        case "rating":
+          return b.rating - a.rating;
+        case "confidence":
+          return b.oracleConfidence - a.oracleConfidence;
+        default:
+          return 0;
+      }
+    });
 
   return (
     <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
@@ -418,7 +432,7 @@ export default function DataMarketplace() {
                         ) : (
                           <>
                             <ShieldCheck className="h-4 w-4 mr-2" />
-                            {account ? 'Purchase Dataset' : 'Connect Wallet'}
+                            {account ? "Purchase Dataset" : "Connect Wallet"}
                           </>
                         )}
                       </Button>

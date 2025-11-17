@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { AlertCircle, TrendingUp, Target, Binary, Sparkles } from "lucide-react";
+import { AlertCircle, Target, TrendingUp, Binary, Sparkles } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { BinaryMarketForm } from "@/components/BinaryMarketForm";
 import { MultiOutcomeMarketForm } from "@/components/MultiOutcomeMarketForm";

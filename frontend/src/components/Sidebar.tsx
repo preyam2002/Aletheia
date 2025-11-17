@@ -2,22 +2,25 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, TrendingUp, BarChart3, Menu, X, Wallet, CreditCard, Eye, Database, Shield, PlusCircle, Zap, Sparkles, Search, Trophy, LineChart, Gift, Activity, Users, Scale } from 'lucide-react';
+import { Home, TrendingUp, BarChart3, Menu, X, Wallet, CreditCard, Eye, Database, Shield, PlusCircle, Zap, Sparkles, Search, Trophy, LineChart, Gift, Activity, Users, Scale, UserSearch, Rss } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { useActivityNotifications } from '@/hooks/useActivityNotifications';
 
 const navigation = [
   { name: 'Markets', href: '/', icon: Home },
   { name: 'Discover', href: '/discover', icon: Search },
+  { name: 'Activity Feed', href: '/feed', icon: Rss },
+  { name: 'Traders', href: '/traders', icon: UserSearch },
   { name: 'Portfolio Tracker', href: '/portfolio-tracker', icon: Activity },
   { name: 'Social', href: '/social', icon: Users },
   { name: 'Resolutions', href: '/resolutions', icon: Scale },
   { name: 'Leaderboard', href: '/leaderboard', icon: Trophy },
   { name: 'Analytics', href: '/analytics', icon: LineChart },
-  { name: 'Rewards', href: '/rewards', icon: Gift },
   { name: 'Referrals', href: '/referrals', icon: Gift },
   { name: 'Create Market', href: '/create-market', icon: PlusCircle },
   { name: 'Price Game', href: '/price-game', icon: Zap },
@@ -34,6 +37,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const { unreadCount } = useActivityNotifications();
 
   // Detect mobile screen size
   useEffect(() => {
@@ -169,6 +173,14 @@ export function Sidebar() {
                 >
                   <item.icon className="h-4 w-4" />
                   <span>{item.name}</span>
+                  {item.href === '/feed' && unreadCount > 0 && (
+                    <Badge
+                      variant="destructive"
+                      className="ml-auto h-5 min-w-[20px] px-1 text-xs"
+                    >
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </Badge>
+                  )}
                   {isActive && (
                     <span className="ml-auto">→</span>
                   )}

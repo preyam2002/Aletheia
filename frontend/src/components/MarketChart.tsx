@@ -96,13 +96,22 @@ export function MarketChart({ marketId, currentProbability }: MarketChartProps) 
       {
         label: 'YES Probability',
         data: priceData.map(d => d.probabilityYes / 100),
-        borderColor: 'rgb(99, 102, 241)',
-        backgroundColor: 'rgba(99, 102, 241, 0.1)',
+        borderColor: 'rgb(16, 185, 129)',
+        backgroundColor: (context: any) => {
+          const ctx = context.chart.ctx;
+          const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+          gradient.addColorStop(0, 'rgba(16, 185, 129, 0.4)');
+          gradient.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+          return gradient;
+        },
         fill: true,
         tension: 0.4,
         pointRadius: 0,
-        pointHoverRadius: 6,
-        borderWidth: 2,
+        pointHoverRadius: 8,
+        pointHoverBackgroundColor: 'rgb(16, 185, 129)',
+        pointHoverBorderColor: 'white',
+        pointHoverBorderWidth: 2,
+        borderWidth: 3,
       },
     ],
   };
@@ -114,21 +123,40 @@ export function MarketChart({ marketId, currentProbability }: MarketChartProps) 
       mode: 'index' as const,
       intersect: false,
     },
+    animation: {
+      duration: 1000,
+      easing: 'easeInOutQuart' as const,
+    },
     plugins: {
       legend: {
         display: false,
       },
       tooltip: {
-        backgroundColor: 'rgba(0, 0, 0, 0.8)',
-        padding: 12,
-        titleColor: 'rgb(255, 255, 255)',
-        bodyColor: 'rgb(200, 200, 200)',
-        borderColor: 'rgb(99, 102, 241)',
-        borderWidth: 1,
-        displayColors: false,
+        enabled: true,
+        backgroundColor: 'rgba(0, 0, 0, 0.9)',
+        padding: 16,
+        titleColor: 'rgb(16, 185, 129)',
+        titleFont: {
+          size: 14,
+          weight: 'bold' as const,
+        },
+        bodyColor: 'rgb(229, 231, 235)',
+        bodyFont: {
+          size: 13,
+        },
+        borderColor: 'rgb(16, 185, 129)',
+        borderWidth: 2,
+        displayColors: true,
+        boxWidth: 8,
+        boxHeight: 8,
+        usePointStyle: true,
         callbacks: {
           label: function(context: any) {
-            return `Probability: ${context.parsed.y.toFixed(2)}%`;
+            return `YES: ${context.parsed.y.toFixed(2)}%`;
+          },
+          afterLabel: function(context: any) {
+            const noProb = 100 - context.parsed.y;
+            return `NO: ${noProb.toFixed(2)}%`;
           },
         },
       },
@@ -137,14 +165,18 @@ export function MarketChart({ marketId, currentProbability }: MarketChartProps) 
       x: {
         display: true,
         grid: {
-          display: false,
+          display: true,
           color: 'rgba(255, 255, 255, 0.05)',
+          drawBorder: false,
         },
         ticks: {
-          color: 'rgba(255, 255, 255, 0.5)',
+          color: 'rgba(255, 255, 255, 0.6)',
           maxRotation: 0,
           autoSkip: true,
           maxTicksLimit: 8,
+          font: {
+            size: 11,
+          },
         },
       },
       y: {
@@ -153,11 +185,15 @@ export function MarketChart({ marketId, currentProbability }: MarketChartProps) 
         max: 100,
         grid: {
           color: 'rgba(255, 255, 255, 0.05)',
+          drawBorder: false,
         },
         ticks: {
-          color: 'rgba(255, 255, 255, 0.5)',
+          color: 'rgba(255, 255, 255, 0.6)',
           callback: function(value: any) {
             return value + '%';
+          },
+          font: {
+            size: 11,
           },
         },
       },
@@ -167,18 +203,18 @@ export function MarketChart({ marketId, currentProbability }: MarketChartProps) 
   return (
     <Card className="glassmorphic">
       <CardHeader>
-        <div className="flex items-center justify-between flex-wrap gap-4">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <CardTitle className="flex items-center gap-2 mb-2">
-              <Calendar className="h-5 w-5 text-primary" />
+            <CardTitle className="flex items-center gap-2 mb-2 text-lg md:text-xl">
+              <Calendar className="h-4 w-4 md:h-5 md:w-5 text-primary" />
               Price History
             </CardTitle>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl font-bold font-data">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xl md:text-2xl font-bold font-data">
                 {(currentProbability / 100).toFixed(2)}%
               </span>
               {change.value !== 0 && (
-                <Badge variant={change.value > 0 ? 'default' : 'destructive'} className="gap-1">
+                <Badge variant={change.value > 0 ? 'default' : 'destructive'} className="gap-1 text-xs">
                   {change.value > 0 ? (
                     <TrendingUp className="h-3 w-3" />
                   ) : (
@@ -191,14 +227,14 @@ export function MarketChart({ marketId, currentProbability }: MarketChartProps) 
           </div>
 
           {/* Time Range Selector */}
-          <div className="flex gap-2">
+          <div className="flex gap-1 md:gap-2 w-full md:w-auto overflow-x-auto pb-2 md:pb-0">
             {(['1d', '7d', '30d', '90d', 'all'] as const).map((r) => (
               <Button
                 key={r}
                 size="sm"
                 variant={range === r ? 'default' : 'outline'}
                 onClick={() => setRange(r)}
-                className="min-w-[50px]"
+                className="min-w-[45px] md:min-w-[50px] text-xs md:text-sm flex-shrink-0"
               >
                 {r === 'all' ? 'All' : r.toUpperCase()}
               </Button>
@@ -206,20 +242,20 @@ export function MarketChart({ marketId, currentProbability }: MarketChartProps) 
           </div>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-2 md:p-6">
         {loading ? (
-          <div className="h-[300px] flex items-center justify-center">
-            <div className="text-muted-foreground">Loading chart data...</div>
+          <div className="h-[250px] md:h-[300px] flex items-center justify-center">
+            <div className="text-muted-foreground text-sm md:text-base">Loading chart data...</div>
           </div>
         ) : priceData.length === 0 ? (
-          <div className="h-[300px] flex items-center justify-center">
+          <div className="h-[250px] md:h-[300px] flex items-center justify-center">
             <div className="text-center">
-              <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <p className="text-muted-foreground">No historical data available yet</p>
+              <Calendar className="h-10 w-10 md:h-12 md:w-12 text-muted-foreground mx-auto mb-4" />
+              <p className="text-muted-foreground text-sm md:text-base">No historical data available yet</p>
             </div>
           </div>
         ) : (
-          <div className="h-[300px]">
+          <div className="h-[250px] md:h-[300px]">
             <Line data={chartData} options={chartOptions} />
           </div>
         )}
