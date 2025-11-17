@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -16,7 +17,10 @@ import {
   Legend,
   Filler,
 } from 'chart.js';
-import { TrendingUp, TrendingDown, Calendar } from 'lucide-react';
+import zoomPlugin from 'chartjs-plugin-zoom';
+// @ts-ignore - No types available for chartjs-plugin-crosshair
+import CrosshairPlugin from 'chartjs-plugin-crosshair';
+import { TrendingUp, TrendingDown, Calendar, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 
 ChartJS.register(
   CategoryScale,
@@ -26,7 +30,9 @@ ChartJS.register(
   Title,
   Tooltip,
   Legend,
-  Filler
+  Filler,
+  zoomPlugin,
+  CrosshairPlugin
 );
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
@@ -48,6 +54,7 @@ export function MarketChart({ marketId, currentProbability }: MarketChartProps) 
   const [priceData, setPriceData] = useState<PriceDataPoint[]>([]);
   const [range, setRange] = useState<'1d' | '7d' | '30d' | '90d' | 'all'>('7d');
   const [loading, setLoading] = useState(true);
+  const chartRef = React.useRef<any>(null);
 
   useEffect(() => {
     loadPriceHistory();
@@ -116,6 +123,24 @@ export function MarketChart({ marketId, currentProbability }: MarketChartProps) 
     ],
   };
 
+  const handleResetZoom = () => {
+    if (chartRef.current) {
+      chartRef.current.resetZoom();
+    }
+  };
+
+  const handleZoomIn = () => {
+    if (chartRef.current) {
+      chartRef.current.zoom(1.1);
+    }
+  };
+
+  const handleZoomOut = () => {
+    if (chartRef.current) {
+      chartRef.current.zoom(0.9);
+    }
+  };
+
   const chartOptions = {
     responsive: true,
     maintainAspectRatio: false,
@@ -130,6 +155,43 @@ export function MarketChart({ marketId, currentProbability }: MarketChartProps) 
     plugins: {
       legend: {
         display: false,
+      },
+      crosshair: {
+        line: {
+          color: 'rgba(16, 185, 129, 0.5)',
+          width: 1,
+          dashPattern: [5, 5],
+        },
+        sync: {
+          enabled: false,
+        },
+        zoom: {
+          enabled: false,
+        },
+        snap: {
+          enabled: true,
+        },
+      },
+      zoom: {
+        pan: {
+          enabled: true,
+          mode: 'x' as const,
+          modifierKey: 'shift' as const,
+        },
+        zoom: {
+          wheel: {
+            enabled: true,
+            speed: 0.1,
+          },
+          pinch: {
+            enabled: true,
+          },
+          mode: 'x' as const,
+        },
+        limits: {
+          x: { min: 'original' as const, max: 'original' as const },
+          y: { min: 0, max: 100 },
+        },
       },
       tooltip: {
         enabled: true,
@@ -255,9 +317,29 @@ export function MarketChart({ marketId, currentProbability }: MarketChartProps) 
             </div>
           </div>
         ) : (
-          <div className="h-[250px] md:h-[300px]">
-            <Line data={chartData} options={chartOptions} />
-          </div>
+          <>
+            <div className="h-[250px] md:h-[300px]">
+              <Line ref={chartRef} data={chartData} options={chartOptions} />
+            </div>
+            {/* Zoom Controls */}
+            <div className="flex items-center justify-center gap-2 mt-4 pt-4 border-t border-border/50">
+              <Button size="sm" variant="outline" onClick={handleZoomIn} className="gap-1">
+                <ZoomIn className="h-3 w-3" />
+                Zoom In
+              </Button>
+              <Button size="sm" variant="outline" onClick={handleZoomOut} className="gap-1">
+                <ZoomOut className="h-3 w-3" />
+                Zoom Out
+              </Button>
+              <Button size="sm" variant="outline" onClick={handleResetZoom} className="gap-1">
+                <Maximize2 className="h-3 w-3" />
+                Reset
+              </Button>
+              <span className="text-xs text-muted-foreground ml-2">
+                💡 Scroll to zoom • Shift+Drag to pan
+              </span>
+            </div>
+          </>
         )}
       </CardContent>
     </Card>

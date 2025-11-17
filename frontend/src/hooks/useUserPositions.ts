@@ -26,7 +26,7 @@ interface UseUserPositionsReturn {
   refetch: () => Promise<void>;
 }
 
-export function useUserPositions(markets: LMSRMarket[]): UseUserPositionsReturn {
+export function useUserPositions(markets: any[]): UseUserPositionsReturn {
   const account = useCurrentAccount();
   const suiClient = useSuiClient();
   const [positions, setPositions] = useState<UserPosition[]>([]);

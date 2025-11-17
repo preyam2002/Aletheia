@@ -128,6 +128,12 @@ export function MarketCard({ market }: MarketCardProps) {
       return;
     }
 
+    // Check if pool IDs are available
+    if (!market.yesPoolId || !market.noPoolId) {
+      showToast("Market pools not initialized", "error");
+      return;
+    }
+
     setIsBuying(true);
 
     const tx = new Transaction();
@@ -197,6 +203,12 @@ export function MarketCard({ market }: MarketCardProps) {
         `You don't have any ${side ? "YES" : "NO"} tokens to sell`,
         "error"
       );
+      return;
+    }
+
+    // Check if pool IDs are available
+    if (!market.yesPoolId || !market.noPoolId) {
+      showToast("Market pools not initialized", "error");
       return;
     }
 
@@ -328,6 +340,12 @@ export function MarketCard({ market }: MarketCardProps) {
         } tokens (market resolved as ${market.outcome ? "YES" : "NO"})`,
         "error"
       );
+      return;
+    }
+
+    // Check if pool IDs are available
+    if (!market.yesPoolId || !market.noPoolId) {
+      showToast("Market pools not initialized", "error");
       return;
     }
 
@@ -497,7 +515,7 @@ export function MarketCard({ market }: MarketCardProps) {
                   <p className="text-xs text-foreground mb-1">YES</p>
                   <p className="text-2xl font-bold">{yesOdds.toFixed(1)}%</p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {(market.yesPool / 1_000_000_000).toFixed(2)} tokens
+                    {((market.yesPool ?? 0) / 1_000_000_000).toFixed(2)} tokens
                   </p>
                   <Progress value={yesOdds} className="mt-2 h-1" />
                 </Card>
@@ -506,7 +524,7 @@ export function MarketCard({ market }: MarketCardProps) {
                   <p className="text-xs text-foreground mb-1">NO</p>
                   <p className="text-2xl font-bold">{noOdds.toFixed(1)}%</p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {(market.noPool / 1_000_000_000).toFixed(2)} tokens
+                    {((market.noPool ?? 0) / 1_000_000_000).toFixed(2)} tokens
                   </p>
                   <Progress value={noOdds} className="mt-2 h-1" />
                 </Card>
