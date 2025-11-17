@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { TrendingUp, TrendingDown, Clock, DollarSign, Zap, Trophy, Info, AlertCircle, CheckCircle } from "lucide-react";
+import { TrendingUp, TrendingDown, Clock, DollarSign, Zap, Trophy, Info, AlertCircle, CheckCircle, Shield } from "lucide-react";
 import { useToast } from "@/hooks/useToast";
 import { PriceChart } from "@/components/PriceChart";
 import { Input } from "@/components/ui/input";
@@ -192,7 +192,7 @@ export default function PriceGamePage() {
       signAndExecute(
         { transaction: tx },
         {
-          onSuccess: async (result) => {
+          onSuccess: async (result: any) => {
             showToast(`Game started! Predicting ${prediction} for ${selectedAsset}`, "success");
 
             // Find the created GameSession object
@@ -341,10 +341,10 @@ export default function PriceGamePage() {
           {/* Left Column - Stats */}
           <div className="space-y-4">
             {/* Stats Card */}
-            <Card className="">
+            <Card className="glassmorphic border-primary/20 shadow-lg">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Trophy className="h-5 w-5 text-yellow-500" />
+                  <Trophy className="h-5 w-5 text-yellow-500 animate-pulse" />
                   Platform Stats
                 </CardTitle>
               </CardHeader>
@@ -373,10 +373,10 @@ export default function PriceGamePage() {
             </Card>
 
             {/* How to Play */}
-            <Card className="">
+            <Card className="glassmorphic border-primary/20 shadow-lg">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Info className="h-4 w-4" />
+                  <Info className="h-4 w-4 text-primary" />
                   How to Play
                 </CardTitle>
               </CardHeader>
@@ -400,7 +400,7 @@ export default function PriceGamePage() {
           {/* Center Column - Chart & Game */}
           <div className="lg:col-span-2 space-y-4">
             {/* Asset Selection */}
-            <Card className="">
+            <Card className="glassmorphic border-primary/20 shadow-lg">
               <CardContent className="p-4">
                 <Tabs value={selectedAsset} onValueChange={(v) => setSelectedAsset(v as Asset)}>
                   <TabsList className="grid w-full grid-cols-3">
@@ -428,7 +428,7 @@ export default function PriceGamePage() {
             </Card>
 
             {/* Price Display */}
-            <Card className="">
+            <Card className="glassmorphic border-primary/20 shadow-lg">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between mb-4">
                   <div>
@@ -460,7 +460,7 @@ export default function PriceGamePage() {
             </Card>
 
             {/* Game Controls */}
-            <Card className="">
+            <Card className="glassmorphic border-primary/20 shadow-lg">
               <CardContent className="p-6">
                 <AnimatePresence mode="wait">
                   {!gameSession || gameSession.isFinished ? (

@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useFavoriteMarkets } from '@/hooks/useFavoriteMarkets';
 
 interface MarketDiscoveryProps {
-  markets: LMSRMarket[];
+  markets: Market[];
   onRefresh: () => void;
 }
 
