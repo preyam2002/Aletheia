@@ -6,8 +6,10 @@ import { Search, Users, TrendingUp, Activity } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
 import { TraderCard } from '@/components/TraderCard';
 import { useCurrentAccount } from '@mysten/dapp-kit';
+import { useDebounce } from '@/hooks/useDebounce';
 
 interface Trader {
   address: string;
@@ -26,7 +28,13 @@ export default function TradersPage() {
   const [topTraders, setTopTraders] = useState<Trader[]>([]);
   const [following, setFollowing] = useState<Trader[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [activeTab, setActiveTab] = useState('top');
+  const [topTradersPage, setTopTradersPage] = useState(1);
+  const [hasMoreTopTraders, setHasMoreTopTraders] = useState(true);
+
+  // Debounce search query
+  const debouncedSearchQuery = useDebounce(searchQuery, 500);
 
   // Fetch top traders
   useEffect(() => {
@@ -40,12 +48,29 @@ export default function TradersPage() {
     }
   }, [account?.address]);
 
-  const fetchTopTraders = async () => {
+  // Handle debounced search
+  useEffect(() => {
+    if (debouncedSearchQuery.length >= 3) {
+      performSearch(debouncedSearchQuery);
+    } else {
+      setSearchResults([]);
+    }
+  }, [debouncedSearchQuery]);
+
+  const fetchTopTraders = async (page = 1) => {
     try {
-      setLoading(true);
-      const response = await fetch(`${API_URL}/social/top-traders?limit=20`);
+      setLoading(page === 1);
+      const limit = 20;
+      const response = await fetch(`${API_URL}/social/top-traders?limit=${limit}`);
       const data = await response.json();
-      setTopTraders(data.topTraders || []);
+
+      if (page === 1) {
+        setTopTraders(data.topTraders || []);
+      } else {
+        setTopTraders(prev => [...prev, ...(data.topTraders || [])]);
+      }
+
+      setHasMoreTopTraders((data.topTraders || []).length === limit);
     } catch (error) {
       console.error('Error fetching top traders:', error);
     } finally {
@@ -65,28 +90,29 @@ export default function TradersPage() {
     }
   };
 
-  const handleSearch = async (query: string) => {
-    setSearchQuery(query);
-
-    if (query.length < 3) {
-      setSearchResults([]);
-      return;
-    }
-
+  const performSearch = async (query: string) => {
     try {
-      setLoading(true);
+      setSearching(true);
       const response = await fetch(
         `${API_URL}/social/search?query=${encodeURIComponent(query)}&limit=20`
       );
       const data = await response.json();
       setSearchResults(data.traders || []);
-      setActiveTab('search');
+      if (data.traders && data.traders.length > 0) {
+        setActiveTab('search');
+      }
     } catch (error) {
       console.error('Error searching traders:', error);
       setSearchResults([]);
     } finally {
-      setLoading(false);
+      setSearching(false);
     }
+  };
+
+  const handleLoadMoreTopTraders = () => {
+    const nextPage = topTradersPage + 1;
+    setTopTradersPage(nextPage);
+    fetchTopTraders(nextPage);
   };
 
   const handleFollowChange = () => {
@@ -124,9 +150,14 @@ export default function TradersPage() {
                 type="text"
                 placeholder="Search traders by address or username..."
                 value={searchQuery}
-                onChange={(e) => handleSearch(e.target.value)}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10"
               />
+              {searching && (
+                <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -157,16 +188,29 @@ export default function TradersPage() {
                     Loading top traders...
                   </div>
                 ) : topTraders.length > 0 ? (
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {topTraders.map((trader) => (
-                      <TraderCard
-                        key={trader.address}
-                        trader={trader}
-                        currentUserAddress={account?.address}
-                        onFollowChange={handleFollowChange}
-                      />
-                    ))}
-                  </div>
+                  <>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {topTraders.map((trader) => (
+                        <TraderCard
+                          key={trader.address}
+                          trader={trader}
+                          currentUserAddress={account?.address}
+                          onFollowChange={handleFollowChange}
+                        />
+                      ))}
+                    </div>
+                    {hasMoreTopTraders && (
+                      <div className="text-center pt-4">
+                        <Button
+                          variant="outline"
+                          onClick={handleLoadMoreTopTraders}
+                          disabled={loading}
+                        >
+                          {loading ? 'Loading...' : 'Load More'}
+                        </Button>
+                      </div>
+                    )}
+                  </>
                 ) : (
                   <div className="text-center py-8 text-muted-foreground">
                     No traders found

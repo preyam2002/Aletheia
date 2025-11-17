@@ -65,17 +65,17 @@ export function WalletButton() {
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
-          className="flex items-center gap-3 px-4 py-2 h-auto glassmorphic hover:bg-accent/50 transition-all"
+          className="flex items-center gap-2 md:gap-3 px-2 md:px-4 py-2 h-auto glassmorphic hover:bg-accent/50 transition-all"
         >
-          <Wallet className="h-5 w-5 text-primary" />
-          <div className="flex flex-col items-start">
+          <Wallet className="h-5 w-5 text-primary flex-shrink-0" />
+          <div className="flex flex-col items-start min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-medium">
+              <span className="text-xs md:text-sm font-medium truncate">
                 {balanceLoading ? '...' : `${balance} SUI`}
               </span>
             </div>
-            <span className="text-xs text-muted-foreground">
-              {account.address.slice(0, 6)}...{account.address.slice(-4)}
+            <span className="text-[10px] md:text-xs text-muted-foreground truncate max-w-[80px] md:max-w-none">
+              {account.address.slice(0, 4)}...{account.address.slice(-3)}
             </span>
           </div>
         </Button>

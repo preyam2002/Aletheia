@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, TrendingUp, BarChart3, Menu, X, Wallet, CreditCard, Eye, Database, Shield, PlusCircle, Zap, Sparkles, Search, Trophy, LineChart, Gift, Activity, Users, Scale, UserSearch } from 'lucide-react';
+import { Home, TrendingUp, BarChart3, Menu, X, Wallet, CreditCard, Eye, Database, Shield, PlusCircle, Zap, Sparkles, Search, Trophy, LineChart, Gift, Activity, Users, Scale, UserSearch, Rss } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 const navigation = [
   { name: 'Markets', href: '/', icon: Home },
   { name: 'Discover', href: '/discover', icon: Search },
+  { name: 'Activity Feed', href: '/feed', icon: Rss },
   { name: 'Traders', href: '/traders', icon: UserSearch },
   { name: 'Portfolio Tracker', href: '/portfolio-tracker', icon: Activity },
   { name: 'Social', href: '/social', icon: Users },
