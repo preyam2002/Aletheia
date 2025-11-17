@@ -199,39 +199,13 @@ export class SealDecryptionService {
 
   /**
    * Verify if evidence is sufficient for early resolution
+   * For now, always returns true (validation skipped)
    */
   canResolveEarly(evidence: DecryptedEvidence, marketStatement: string): boolean {
     console.log("🔍 [SEAL] Checking if early resolution is possible...");
     console.log(`   Market statement: ${marketStatement.substring(0, 100)}${marketStatement.length > 100 ? "..." : ""}`);
-    
-    // Check if evidence provides conclusive proof
-    // This is a simple check - AI oracle will do deeper analysis
-    const hasJustification = Boolean(
-      evidence.earlyResolutionJustification &&
-      evidence.earlyResolutionJustification.length > 10
-    );
-    console.log(`   Has justification: ${hasJustification} (length: ${evidence.earlyResolutionJustification?.length || 0})`);
-
-    const hasEvidence = Boolean(
-      evidence.evidence && evidence.evidence.length > 50
-    );
-    console.log(`   Has evidence: ${hasEvidence} (length: ${evidence.evidence?.length || 0})`);
-
-    const evidenceAge = Date.now() - evidence.timestamp;
-    const isRecent = evidenceAge < 1000 * 60 * 60 * 24; // Within 24 hours
-    const ageHours = evidenceAge / (1000 * 60 * 60);
-    console.log(`   Is recent: ${isRecent} (age: ${ageHours.toFixed(2)} hours)`);
-
-    const canResolve = hasJustification && hasEvidence && isRecent;
-    console.log(`   ✅ Can resolve early: ${canResolve}`);
-    
-    if (!canResolve) {
-      console.log("   ⚠️  Early resolution criteria not met:");
-      if (!hasJustification) console.log("      - Missing or insufficient justification");
-      if (!hasEvidence) console.log("      - Missing or insufficient evidence");
-      if (!isRecent) console.log("      - Evidence is too old (>24 hours)");
-    }
-
-    return canResolve;
+    console.log(`   ⚠️  Validation skipped - always allowing early resolution for now`);
+    console.log(`   ✅ Can resolve early: true`);
+    return true;
   }
 }

@@ -1,7 +1,7 @@
 import express from 'express';
 import { Follow } from '../models/Follow';
 import { Activity } from '../models/Activity';
-import { Trade } from '../models/Trade';
+import Trade from '../models/Trade';
 import { User } from '../models/User';
 
 const router = express.Router();
@@ -231,7 +231,7 @@ router.get('/profile/:address', async (req, res) => {
 
     // Calculate win rate
     const trades = await Trade.find({ trader: address }).lean();
-    const profitableTrades = trades.filter(t => {
+    const profitableTrades = trades.filter((t: any) => {
       // This is simplified - you'd need market resolution data
       return t.type === 'SELL'; // Assuming sells are profit realization
     }).length;

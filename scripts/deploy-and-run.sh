@@ -38,20 +38,24 @@ update_env_var() {
     local file=$1
     local key=$2
     local value=$3
-    
+
     # Create file if it doesn't exist
     if [ ! -f "$file" ]; then
         touch "$file"
     fi
-    
+
+    # Escape special characters for sed replacement string
+    # Escape backslashes first, then ampersands, then forward slashes (in case | is in value)
+    local escaped_value=$(echo "$value" | sed 's/[&/\]/\\&/g')
+
     if grep -q "^${key}=" "$file" 2>/dev/null; then
         # Update existing variable
         if [[ "$OSTYPE" == "darwin"* ]]; then
             # macOS
-            sed -i '' "s|^${key}=.*|${key}=${value}|" "$file"
+            sed -i '' "s|^${key}=.*|${key}=${escaped_value}|" "$file"
         else
             # Linux
-            sed -i "s|^${key}=.*|${key}=${value}|" "$file"
+            sed -i "s|^${key}=.*|${key}=${escaped_value}|" "$file"
         fi
     else
         # Add new variable
@@ -198,10 +202,12 @@ else
     # Attempt deployment and capture both stdout and stderr
     # Temporarily disable exit on error to capture the output even if it fails
     print_info "Publishing package..."
+    print_info "Command: sui client publish --gas-budget 2000000000 --json"
+    print_info "Working directory: $(pwd)"
     set +e
     # Capture stderr separately for error messages, stdout for JSON
     # Note: sui client publish --json outputs JSON to stdout, but build messages go to stderr
-    DEPLOY_OUTPUT=$(sui client publish --gas-budget 200000000 --json 2>/tmp/sui_deploy_stderr.txt)
+    DEPLOY_OUTPUT=$(sui client publish --json 2>/tmp/sui_deploy_stderr.txt)
     DEPLOY_EXIT_CODE=$?
     DEPLOY_STDERR=$(cat /tmp/sui_deploy_stderr.txt 2>/dev/null || echo "")
     set -e
@@ -210,9 +216,21 @@ else
     if [ $DEPLOY_EXIT_CODE -ne 0 ]; then
         print_error "Deployment failed with exit code $DEPLOY_EXIT_CODE"
         echo ""
-        echo "Error output:"
-        echo "$DEPLOY_STDERR" | grep -i "error" || echo "$DEPLOY_STDERR"
+        echo "Full error output:"
+        echo "=================="
+        if [ ! -z "$DEPLOY_STDERR" ]; then
+            echo "$DEPLOY_STDERR"
+        else
+            echo "(No error output captured)"
+        fi
         echo ""
+        
+        # Also check stdout for errors (sometimes errors go to stdout)
+        if [ ! -z "$DEPLOY_OUTPUT" ]; then
+            echo "Command output:"
+            echo "$DEPLOY_OUTPUT" | head -20
+            echo ""
+        fi
         
         # Check for specific error types
         if echo "$DEPLOY_STDERR" | grep -qi "InsufficientGas"; then
@@ -224,8 +242,29 @@ else
             print_info "You can request testnet SUI from: https://discord.com/channels/916379725201563759/971488439931392130"
         elif echo "$DEPLOY_STDERR" | grep -qi "UserCancelled"; then
             print_error "Deployment was cancelled by user"
+        elif echo "$DEPLOY_STDERR" | grep -qi "BuildError\|CompilationError\|SyntaxError"; then
+            print_error "Contract compilation error. Please check the build output above."
+        elif echo "$DEPLOY_STDERR" | grep -qi "DependencyError"; then
+            print_error "Dependency error. Please check your Move.toml and dependencies."
         else
-            print_error "Unknown deployment error. Please check the output above."
+            print_error "Unknown deployment error. Full error output shown above."
+            print_info "Common issues:"
+            echo "  - Insufficient gas balance"
+            echo "  - Network connectivity issues"
+            echo "  - Contract compilation errors"
+            echo "  - Missing dependencies"
+        fi
+        rm -f /tmp/sui_deploy_stderr.txt
+        exit 1
+    fi
+
+    # Check if we got valid JSON output
+    if [ -z "$DEPLOY_OUTPUT" ] || [ "$DEPLOY_OUTPUT" = "null" ]; then
+        print_error "Deployment completed but no output received"
+        echo "This might indicate a silent failure. Check the error output above."
+        if [ ! -z "$DEPLOY_STDERR" ]; then
+            echo "Stderr output:"
+            echo "$DEPLOY_STDERR"
         fi
         rm -f /tmp/sui_deploy_stderr.txt
         exit 1
@@ -234,13 +273,32 @@ else
     # Clean up temp file
     rm -f /tmp/sui_deploy_stderr.txt
 
+    # Validate JSON output before parsing
+    if ! echo "$DEPLOY_OUTPUT" | jq empty 2>/dev/null; then
+        print_error "Deployment output is not valid JSON"
+        echo "Raw output (first 500 chars):"
+        echo "$DEPLOY_OUTPUT" | head -c 500
+        echo ""
+        echo "This might indicate the deployment command failed silently."
+        exit 1
+    fi
+
     # Extract Package ID from JSON output (stdout only, stderr was captured separately)
     PACKAGE_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "published") | .packageId' 2>/dev/null)
 
     if [ -z "$PACKAGE_ID" ] || [ "$PACKAGE_ID" = "null" ]; then
         print_error "Failed to extract Package ID from deployment output"
-        echo "Deployment output:"
-        echo "$DEPLOY_OUTPUT"
+        echo ""
+        echo "This might mean:"
+        echo "  - The package was not published successfully"
+        echo "  - The JSON structure is different than expected"
+        echo ""
+        echo "Deployment output (first 1000 chars):"
+        echo "$DEPLOY_OUTPUT" | head -c 1000
+        echo ""
+        echo ""
+        echo "Full JSON structure:"
+        echo "$DEPLOY_OUTPUT" | jq '.' 2>/dev/null | head -50 || echo "(Could not parse as JSON)"
         exit 1
     fi
 

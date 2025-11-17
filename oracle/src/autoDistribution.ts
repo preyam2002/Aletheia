@@ -16,9 +16,7 @@ export class AutoDistributionService {
   /**
    * Find all participants in a market by querying SharesPurchased events
    */
-  private async findMarketParticipants(
-    marketId: string
-  ): Promise<Set<string>> {
+  private async findMarketParticipants(marketId: string): Promise<Set<string>> {
     const participants = new Set<string>();
 
     try {
@@ -30,15 +28,18 @@ export class AutoDistributionService {
 
       // Query all SharesPurchased events for this market
       while (hasNextPage) {
-        const { data, nextCursor, hasNextPage: hasMore } =
-          await this.client.queryEvents({
-            query: {
-              MoveEventType: eventType,
-            },
-            cursor: cursor || undefined,
-            limit: 50,
-            order: "ascending",
-          });
+        const {
+          data,
+          nextCursor,
+          hasNextPage: hasMore,
+        } = await this.client.queryEvents({
+          query: {
+            MoveEventType: eventType,
+          },
+          cursor: cursor || undefined,
+          limit: 50,
+          order: "ascending",
+        });
 
         for (const event of data) {
           const eventData = event.parsedJson as {
@@ -95,11 +96,20 @@ export class AutoDistributionService {
         return false;
       }
 
-      const outcome = (fields.outcome as { vec: boolean[] }).vec[0];
+      const outcomeField = fields.outcome as { vec: boolean[] } | undefined;
+      if (!outcomeField || !outcomeField.vec || outcomeField.vec.length === 0) {
+        return false;
+      }
+
+      const outcome = outcomeField.vec[0];
 
       // Check if user has shares in the winning side
-      const yesSharesTable = fields.yes_shares as { fields: { id: { id: string } } };
-      const noSharesTable = fields.no_shares as { fields: { id: { id: string } } };
+      const yesSharesTable = fields.yes_shares as {
+        fields: { id: { id: string } };
+      };
+      const noSharesTable = fields.no_shares as {
+        fields: { id: { id: string } };
+      };
 
       // We need to call the view functions to check user shares
       const tx = new Transaction();
@@ -158,7 +168,12 @@ export class AutoDistributionService {
       // Check if transaction was successful
       const status = result.effects?.status?.status;
       if (status === "success") {
-        console.log(`   ✅ Redeemed for ${user.slice(0, 10)}... (digest: ${result.digest.substring(0, 16)}...)`);
+        console.log(
+          `   ✅ Redeemed for ${user.slice(
+            0,
+            10
+          )}... (digest: ${result.digest.substring(0, 16)}...)`
+        );
         return true;
       } else {
         console.log(`   ⚠️  Transaction status: ${status}`);
@@ -173,16 +188,21 @@ export class AutoDistributionService {
         errorMessage.includes("not a winner") ||
         errorMessage.includes("5") // ENotWinner error code
       ) {
-        console.log(`   ℹ️  User ${user.slice(0, 10)}... has no winning shares to redeem`);
+        console.log(
+          `   ℹ️  User ${user.slice(0, 10)}... has no winning shares to redeem`
+        );
         return false;
       }
 
-      console.error(`   ❌ Error redeeming for ${user.slice(0, 10)}...:`, errorMessage);
+      console.error(
+        `   ❌ Error redeeming for ${user.slice(0, 10)}...:`,
+        errorMessage
+      );
       if (error.stack) {
         console.error(`   Stack: ${error.stack}`);
       }
-      // Re-throw so we can track errors
-      throw error;
+      // Swallow the error and continue with other users
+      return false;
     }
   }
 
@@ -190,8 +210,13 @@ export class AutoDistributionService {
    * Automatically distribute winnings to all participants after market resolution
    */
   async distributeWinnings(marketId: string): Promise<void> {
+    let creator: string | undefined;
+    let distributionError: Error | null = null;
+
     try {
-      console.log(`\n💰 Starting automatic distribution for market ${marketId}...`);
+      console.log(
+        `\n💰 Starting automatic distribution for market ${marketId}...`
+      );
 
       // Verify market is resolved
       const marketObject = await this.client.getObject({
@@ -211,13 +236,45 @@ export class AutoDistributionService {
       };
       const fields = content.fields;
 
+      // Store creator for liquidity reclamation
+      creator = fields.creator as string;
+
       const isResolved = fields.is_resolved as boolean;
       if (!isResolved) {
         console.log("   ❌ Market not yet resolved");
         throw new Error(`Market ${marketId} is not yet resolved`);
       }
 
-      const outcome = (fields.outcome as { vec: boolean[] }).vec[0];
+      // Debug: Log the outcome field structure
+      console.log(
+        `   Debug - outcome field:`,
+        JSON.stringify(fields.outcome, null, 2)
+      );
+
+      const outcomeField = fields.outcome as { vec: boolean[] } | undefined;
+      if (!outcomeField) {
+        console.log("   ❌ Market outcome field is missing");
+        console.log("   Available fields:", Object.keys(fields));
+        throw new Error(`Market ${marketId} outcome field is missing`);
+      }
+
+      if (!outcomeField.vec) {
+        console.log("   ❌ Market outcome vec is missing");
+        console.log("   Outcome field structure:", outcomeField);
+        throw new Error(`Market ${marketId} outcome vec is missing`);
+      }
+
+      if (outcomeField.vec.length === 0) {
+        console.log("   ❌ Market outcome is None (not set)");
+        console.log(
+          "   This can happen if the market was resolved incorrectly"
+        );
+        throw new Error(
+          `Market ${marketId} outcome is None (not set) - market may have been resolved incorrectly`
+        );
+      }
+
+      const outcome = outcomeField.vec[0];
       console.log(`   Outcome: ${outcome ? "YES" : "NO"}`);
 
       // Find all participants
@@ -226,9 +283,7 @@ export class AutoDistributionService {
 
       if (participants.size === 0) {
         console.log("   ⚠️  No participants found - nothing to distribute");
-        // Still try to reclaim liquidity
-        await this.reclaimLiquidity(marketId, fields.creator as string);
-        return;
+        return; // Liquidity reclamation will happen in finally block
       }
 
       console.log(`   Found ${participants.size} participant(s) to check`);
@@ -248,7 +303,11 @@ export class AutoDistributionService {
           }
         } catch (error) {
           errorCount++;
-          console.error(`   ❌ Error redeeming for ${user.slice(0, 10)}...:`, error);
+          console.error(
+            `   ❌ Error redeeming for ${user.slice(0, 10)}...:`,
+            error
+          );
+          // Continue with next user - error is already logged
         }
       }
 
@@ -257,17 +316,35 @@ export class AutoDistributionService {
       console.log(`   Skipped (no winning shares): ${skipCount}`);
       console.log(`   Errors: ${errorCount}`);
       console.log(`   Total participants: ${participants.size}`);
-
-      // Reclaim remaining liquidity for the market creator
-      console.log("   🔄 Reclaiming remaining liquidity...");
-      await this.reclaimLiquidity(marketId, fields.creator as string);
     } catch (error) {
-      console.error("❌ Error in automatic distribution:", error);
-      if (error instanceof Error) {
-        console.error(`   Error message: ${error.message}`);
-        console.error(`   Error stack: ${error.stack}`);
+      distributionError =
+        error instanceof Error ? error : new Error(String(error));
+      console.error("❌ Error in automatic distribution:", distributionError);
+      if (distributionError instanceof Error) {
+        console.error(`   Error message: ${distributionError.message}`);
+        console.error(`   Error stack: ${distributionError.stack}`);
       }
-      throw error; // Re-throw so callers know distribution failed
+      // Don't re-throw - we'll continue to reclaim liquidity
+    } finally {
+      // Always reclaim liquidity, even if there were errors
+      if (creator) {
+        console.log("   🔄 Reclaiming remaining liquidity...");
+        try {
+          await this.reclaimLiquidity(marketId, creator);
+        } catch (error) {
+          console.error("   ❌ Error reclaiming liquidity:", error);
+          // Don't throw - we've already logged the error
+        }
+      } else {
+        console.log("   ⚠️  Could not reclaim liquidity - creator not found");
+      }
+
+      // If there was a distribution error, log it but don't throw
+      if (distributionError) {
+        console.log(
+          "   ⚠️  Distribution had errors, but market is resolved. Users can manually redeem."
+        );
+      }
     }
   }
 
@@ -303,13 +380,18 @@ export class AutoDistributionService {
       console.log(`   ✅ Liquidity reclaimed! (digest: ${result.digest})`);
     } catch (error: any) {
       // Check if error is because there's no remaining balance
-      if (error.message?.includes("INSUFFICIENT_COIN_BALANCE") ||
-          error.message?.includes("0 balance")) {
+      if (
+        error.message?.includes("INSUFFICIENT_COIN_BALANCE") ||
+        error.message?.includes("0 balance")
+      ) {
         console.log(`   ℹ️  No remaining balance to reclaim`);
         return;
       }
 
-      console.error(`   ❌ Error reclaiming liquidity:`, error.message || error);
+      console.error(
+        `   ❌ Error reclaiming liquidity:`,
+        error.message || error
+      );
     }
   }
 }

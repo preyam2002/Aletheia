@@ -1,11 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useCurrentAccount, useSignAndExecuteTransaction, useSuiClient } from '@mysten/dapp-kit';
+import { useCurrentAccount, useSignAndExecuteTransaction } from '@mysten/dapp-kit';
 import { Transaction } from '@mysten/sui/transactions';
 import { PACKAGE_ID } from '@/lib/suiClient';
-import { encryptEvidence } from '@/lib/seal';
-import { uploadToWalrus } from '@/lib/walrus';
 import { useToast } from '@/hooks/useToast';
 import { extractTransactionError } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -18,7 +16,7 @@ import { Spinner } from '@/components/ui/spinner';
 interface EarlyResolutionFormProps {
   marketId: string;
   marketStatement: string;
-  oraclePublicKey: string; // Oracle's public key for SEAL encryption
+  oraclePublicKey: string; // Oracle's public key for SEAL encryption (not used for now)
 }
 
 export function EarlyResolutionForm({
@@ -27,7 +25,6 @@ export function EarlyResolutionForm({
   oraclePublicKey,
 }: EarlyResolutionFormProps) {
   const account = useCurrentAccount();
-  const suiClient = useSuiClient();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
 
@@ -52,11 +49,11 @@ export function EarlyResolutionForm({
 
     setIsSubmitting(true);
     setProgress(0);
-    setCurrentStep('Preparing encrypted evidence...');
+    setCurrentStep('Preparing evidence...');
 
     try {
-      // Step 1: Prepare evidence data
-      setProgress(10);
+      // Prepare evidence data (without SEAL encryption)
+      setProgress(30);
       const evidenceData = {
         statement: marketStatement,
         evidence,
@@ -65,39 +62,13 @@ export function EarlyResolutionForm({
         timestamp: Date.now(),
       };
 
-      // Step 2: Encrypt with SEAL using oracle's address
-      setCurrentStep('Encrypting with SEAL...');
-      setProgress(30);
+      // Pass evidence as plain text (SEAL/Walrus skipped for now)
+      // The contract expects a string, so we'll pass the JSON-encoded evidence
+      const evidenceBlobId = JSON.stringify(evidenceData);
 
-      // Encrypt evidence using SEAL - only oracle can decrypt
-      // This uses Mysten SEAL (Sui Encrypted Archive Layer) for identity-based encryption
-      // The oracle's address is the only one that can decrypt this evidence
-      const encryptedData = await encryptEvidence(
-        JSON.stringify(evidenceData),
-        oraclePublicKey, // Oracle's address
-        suiClient
-      );
+      console.log('✅ Evidence prepared (SEAL/Walrus skipped)');
 
-      console.log('✅ Evidence encrypted with SEAL (only oracle can decrypt)');
-
-      // Step 3: Upload encrypted data to Walrus
-      setCurrentStep('Uploading encrypted data to Walrus...');
-      setProgress(60);
-
-      // Upload the full encrypted data object (includes encrypted blob + metadata)
-      const encryptedBlob = JSON.stringify(encryptedData);
-
-      // Use the proper uploadToWalrus function which handles the API route proxy
-      const uploadResult = await uploadToWalrus(encryptedBlob, 5);
-      const sealBlobId = uploadResult.cid;
-
-      if (!sealBlobId) {
-        throw new Error('Failed to get blob ID from Walrus');
-      }
-
-      console.log('✅ Encrypted evidence uploaded to Walrus:', sealBlobId);
-
-      // Step 4: Submit early resolution request
+      // Submit early resolution request
       setCurrentStep('Submitting resolution request...');
       setProgress(80);
 
@@ -107,7 +78,7 @@ export function EarlyResolutionForm({
         target: `${PACKAGE_ID}::early_resolution::request_early_resolution`,
         arguments: [
           tx.object(marketId),
-          tx.pure.string(sealBlobId),
+          tx.pure.string(evidenceBlobId),
         ],
       });
 
@@ -117,7 +88,7 @@ export function EarlyResolutionForm({
           onSuccess: () => {
             setProgress(100);
             showToast(
-              'Early resolution requested! Oracle will decrypt and analyze.',
+              'Early resolution requested! Oracle will analyze the evidence.',
               'success'
             );
             setEvidence('');
@@ -151,10 +122,9 @@ export function EarlyResolutionForm({
   return (
     <Card className="glassmorphic border-gray-700/50">
       <CardHeader>
-        <CardTitle>🔒 Submit Early Resolution Evidence (SEAL)</CardTitle>
+        <CardTitle>📋 Submit Early Resolution Evidence</CardTitle>
         <CardDescription>
-          Submit encrypted evidence to trigger early resolution. Only the oracle can
-          decrypt and verify this evidence.
+          Submit evidence to trigger early resolution. The oracle will analyze and verify this evidence.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -162,8 +132,7 @@ export function EarlyResolutionForm({
           <div className="p-4 bg-gray-800/50 border border-gray-700/50 rounded-lg text-sm">
             <p className="font-semibold mb-2">How Early Resolution Works:</p>
             <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
-              <li>You submit evidence encrypted with SEAL</li>
-              <li>Only the oracle can decrypt it (private)</li>
+              <li>You submit evidence for early resolution</li>
               <li>Oracle analyzes if resolution is possible</li>
               <li>If confident (&gt;90%), market resolves early</li>
               <li>If not, waits for regular resolution time</li>
@@ -218,14 +187,14 @@ export function EarlyResolutionForm({
                 {currentStep || 'Processing...'}
               </span>
             ) : account ? (
-              '🔒 Submit Encrypted Evidence (SEAL)'
+              'Submit Early Resolution Evidence'
             ) : (
               'Connect Wallet to Submit'
             )}
           </Button>
 
           <div className="text-xs text-muted-foreground text-center">
-            Evidence is encrypted end-to-end. Only the oracle can decrypt it.
+            Oracle will analyze the evidence to determine if early resolution is possible.
           </div>
         </form>
       </CardContent>

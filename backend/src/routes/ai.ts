@@ -6,8 +6,8 @@ import {
   validateMarketStatement,
 } from '../services/aiMarketSuggestions';
 import { MarketSuggestion } from '../models/MarketSuggestion';
-import { Trade } from '../models/Trade';
-import { Market } from '../models/Market';
+import Trade from '../models/Trade';
+import Market from '../models/Market';
 
 const router = express.Router();
 
@@ -52,11 +52,11 @@ router.get('/suggestions', async (req, res) => {
     // For personalized suggestions, filter by user's trading history
     if (personalized && address) {
       const userTrades = await Trade.find({ trader: address }).limit(50).lean();
-      const marketIds = [...new Set(userTrades.map(t => t.marketId))];
+      const marketIds = [...new Set(userTrades.map((t: any) => t.marketId))];
 
       if (marketIds.length > 0) {
         const markets = await Market.find({ marketId: { $in: marketIds } }).lean();
-        const userCategories = [...new Set(markets.map(m => m.category).filter(Boolean))];
+        const userCategories = [...new Set(markets.map((m: any) => m.category).filter(Boolean))];
 
         if (userCategories.length > 0) {
           query.category = { $in: userCategories };

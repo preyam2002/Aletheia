@@ -96,7 +96,7 @@ fun init(ctx: &mut TxContext) {
 }
 
 /// Create a multi-outcome market (requires admin for certain types)
-public entry fun create_market(
+public fun create_market(
     statement: String,
     outcomes: vector<String>,
     close_time: u64,
@@ -105,7 +105,7 @@ public entry fun create_market(
     liquidity_param: u64,
     market_type: String,
     initial_funding: Coin<SUI>,
-    admin_cap: &AdminCap, // Require admin cap for now
+    _admin_cap: &AdminCap, // Require admin cap for now
     ctx: &mut TxContext,
 ) {
     let outcome_count = outcomes.length();
@@ -114,8 +114,8 @@ public entry fun create_market(
     assert!(outcome_count >= 2 && outcome_count <= 10, EInvalidOutcomeCount);
 
     // Initialize outcome shares (all start at 0)
-    let outcome_shares = vec_map::empty<u64, u64>();
-    let i = 0;
+    let mut outcome_shares = vec_map::empty<u64, u64>();
+    let mut i = 0;
     while (i < outcome_count) {
         vec_map::insert(&mut outcome_shares, i, 0);
         i = i + 1;
@@ -159,7 +159,7 @@ public entry fun create_market(
 }
 
 /// Buy shares for a specific outcome
-public entry fun buy_shares(
+public fun buy_shares(
     market: &mut MultiOutcomeLMSRMarket,
     outcome_index: u64,
     shares_to_buy: u64,
@@ -183,7 +183,7 @@ public entry fun buy_shares(
     assert!(payment_amount >= total_cost, EInsufficientPayment);
 
     // Take payment
-    let payment_balance = coin::into_balance(payment);
+    let mut payment_balance = coin::into_balance(payment);
     let cost_balance = balance::split(&mut payment_balance, cost);
     let fee_balance = balance::split(&mut payment_balance, fee);
 
@@ -248,7 +248,7 @@ fun calculate_cost_for_shares(
 
     // Calculate C(q + shares) - cost after buying
     let new_shares = *vec_map::get(&market.outcome_shares, &outcome_index) + shares;
-    let mut_outcome_shares = market.outcome_shares; // Copy for calculation
+    let mut mut_outcome_shares = market.outcome_shares; // Copy for calculation
     vec_map::remove(&mut mut_outcome_shares, &outcome_index);
     vec_map::insert(&mut mut_outcome_shares, outcome_index, new_shares);
 
@@ -269,20 +269,28 @@ fun calculate_lmsr_cost_with_shares(
     shares: &VecMap<u64, u64>,
 ): u64 {
     // sum(e^(q_i/b))
-    let mut sum_exp = 0u64;
-    let i = 0;
+    // Convert to fixed-point for calculations
+    let b_fixed = math::to_fixed_from_mist(b);
+    let mut sum_exp = 0u128;
+    let mut i = 0;
 
     while (i < market.outcome_count) {
         let q_i = *vec_map::get(shares, &i);
+        // Convert q_i to fixed-point
+        let q_i_fixed = math::to_fixed_from_mist(q_i);
+        // Calculate q_i/b in fixed-point
+        let q_i_over_b = math::fp_div(q_i_fixed, b_fixed);
         // e^(q_i/b) using fixed-point math
-        let exp_val = math::exp_fixed_point(q_i, b);
+        let exp_val = math::exp(q_i_over_b);
         sum_exp = sum_exp + exp_val;
         i = i + 1;
     };
 
     // b * ln(sum_exp)
-    let ln_sum = math::ln_fixed_point(sum_exp);
-    (b * ln_sum) / math::FIXED_POINT_SCALAR()
+    let ln_sum = math::ln(sum_exp);
+    let result_fixed = math::fp_mul(b_fixed, ln_sum);
+    // Convert back to MIST
+    math::from_fixed_to_mist(result_fixed)
 }
 
 /// Calculate probability for an outcome: P(i) = e^(q_i/b) / sum(e^(q_j/b))
@@ -290,28 +298,39 @@ fun calculate_probability(market: &MultiOutcomeLMSRMarket, outcome_index: u64): 
     let b = market.liquidity_param;
     let q_i = *vec_map::get(&market.outcome_shares, &outcome_index);
 
+    // Convert to fixed-point for calculations
+    let b_fixed = math::to_fixed_from_mist(b);
+    let q_i_fixed = math::to_fixed_from_mist(q_i);
+    
+    // Calculate q_i/b in fixed-point
+    let q_i_over_b = math::fp_div(q_i_fixed, b_fixed);
     // Calculate e^(q_i/b)
-    let exp_qi = math::exp_fixed_point(q_i, b);
+    let exp_qi = math::exp(q_i_over_b);
 
     // Calculate sum(e^(q_j/b))
-    let mut sum_exp = 0u64;
-    let i = 0;
+    let mut sum_exp = 0u128;
+    let mut i = 0;
     while (i < market.outcome_count) {
         let q_j = *vec_map::get(&market.outcome_shares, &i);
-        let exp_qj = math::exp_fixed_point(q_j, b);
+        let q_j_fixed = math::to_fixed_from_mist(q_j);
+        let q_j_over_b = math::fp_div(q_j_fixed, b_fixed);
+        let exp_qj = math::exp(q_j_over_b);
         sum_exp = sum_exp + exp_qj;
         i = i + 1;
     };
 
     // P(i) = exp_qi / sum_exp, return as probability * 10000
-    (exp_qi * 10000) / sum_exp
+    // Use fixed-point division
+    let prob_fixed = math::fp_div(exp_qi, sum_exp);
+    // Convert to percentage * 10000 (0.5 = 5000)
+    math::from_fixed((prob_fixed * 10000) / math::precision())
 }
 
 /// Resolve market with winning outcome
-public entry fun resolve_market(
+public fun resolve_market(
     market: &mut MultiOutcomeLMSRMarket,
     winning_outcome: u64,
-    admin_cap: &AdminCap, // Only admin can resolve
+    _admin_cap: &AdminCap, // Only admin can resolve
     ctx: &mut TxContext,
 ) {
     assert!(!market.is_resolved, EMarketResolved);
@@ -329,7 +348,7 @@ public entry fun resolve_market(
 }
 
 /// Redeem winning shares
-public entry fun redeem_shares(
+public fun redeem_shares(
     market: &mut MultiOutcomeLMSRMarket,
     ctx: &mut TxContext,
 ) {

@@ -1,7 +1,8 @@
 import express from 'express';
 import { PriceHistory } from '../models/PriceHistory';
-import { Market } from '../models/Market';
-import { Trade } from '../models/Trade';
+import Market from '../models/Market';
+import Trade from '../models/Trade';
+import ProbabilitySnapshot from '../models/ProbabilitySnapshot';
 
 const router = express.Router();
 
@@ -44,15 +45,20 @@ router.get('/:marketId', async (req, res) => {
 
     // If no historical data, create a snapshot from current market
     if (priceData.length === 0) {
-      const market = await Market.findOne({ marketId }).lean();
-      if (market) {
+      const [market, latestProb] = await Promise.all([
+        Market.findOne({ marketId }).lean(),
+        ProbabilitySnapshot.findOne({ marketId })
+          .sort({ timestamp: -1 })
+          .lean(),
+      ]);
+      if (market && latestProb) {
         const snapshot = {
           marketId,
-          probabilityYes: market.probabilityYes,
-          probabilityNo: 10000 - market.probabilityYes,
+          probabilityYes: latestProb.probabilityYes,
+          probabilityNo: 10000 - latestProb.probabilityYes,
           volume24h: 0,
           trades24h: 0,
-          liquidity: market.liquidityParameter || 0,
+          liquidity: market.liquidityParam || 0,
           timestamp: market.createdAt || new Date(),
         };
         return res.json([snapshot]);
@@ -85,16 +91,25 @@ router.post('/snapshot/:marketId', async (req, res) => {
       timestamp: { $gte: oneDayAgo },
     }).lean();
 
-    const volume24h = recentTrades.reduce((sum, trade) => sum + trade.cost, 0);
+    const volume24h = recentTrades.reduce((sum: number, trade: any) => sum + trade.cost, 0);
     const trades24h = recentTrades.length;
+
+    // Get latest probability
+    const latestProb = await ProbabilitySnapshot.findOne({ marketId })
+      .sort({ timestamp: -1 })
+      .lean();
+
+    if (!latestProb) {
+      return res.status(404).json({ error: 'No probability data found for market' });
+    }
 
     const snapshot = new PriceHistory({
       marketId,
-      probabilityYes: market.probabilityYes,
-      probabilityNo: 10000 - market.probabilityYes,
+      probabilityYes: latestProb.probabilityYes,
+      probabilityNo: 10000 - latestProb.probabilityYes,
       volume24h,
       trades24h,
-      liquidity: market.liquidityParameter || 0,
+      liquidity: market.liquidityParam || 0,
       timestamp: new Date(),
     });
 
@@ -110,28 +125,39 @@ router.post('/snapshot/:marketId', async (req, res) => {
 // Bulk snapshot all active markets (cron job endpoint)
 router.post('/snapshot-all', async (req, res) => {
   try {
-    const markets = await Market.find({ isActive: true }).lean();
+    const now = Date.now();
+    const markets = await Market.find({
+      isResolved: false,
+      closeTime: { $gt: now },
+    }).lean();
 
     const snapshots = [];
     for (const market of markets) {
       const oneDayAgo = new Date();
       oneDayAgo.setDate(oneDayAgo.getDate() - 1);
 
-      const recentTrades = await Trade.find({
-        marketId: market.marketId,
-        timestamp: { $gte: oneDayAgo },
-      }).lean();
+      const [recentTrades, latestProb] = await Promise.all([
+        Trade.find({
+          marketId: market.marketId,
+          timestamp: { $gte: oneDayAgo.getTime() },
+        }).lean(),
+        ProbabilitySnapshot.findOne({ marketId: market.marketId })
+          .sort({ timestamp: -1 })
+          .lean(),
+      ]);
 
-      const volume24h = recentTrades.reduce((sum, trade) => sum + trade.cost, 0);
+      if (!latestProb) continue;
+
+      const volume24h = recentTrades.reduce((sum: number, trade: any) => sum + trade.cost, 0);
       const trades24h = recentTrades.length;
 
       const snapshot = new PriceHistory({
         marketId: market.marketId,
-        probabilityYes: market.probabilityYes,
-        probabilityNo: 10000 - market.probabilityYes,
+        probabilityYes: latestProb.probabilityYes,
+        probabilityNo: 10000 - latestProb.probabilityYes,
         volume24h,
         trades24h,
-        liquidity: market.liquidityParameter || 0,
+        liquidity: market.liquidityParam || 0,
         timestamp: new Date(),
       });
 

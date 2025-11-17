@@ -1,7 +1,8 @@
 import express from 'express';
 import { Position } from '../models/Position';
-import { Trade } from '../models/Trade';
-import { Market } from '../models/Market';
+import Trade from '../models/Trade';
+import Market from '../models/Market';
+import ProbabilitySnapshot from '../models/ProbabilitySnapshot';
 
 const router = express.Router();
 
@@ -30,30 +31,48 @@ router.get('/', async (req, res) => {
     const positionsWithCurrentPrices = await Promise.all(
       positions.map(async (position) => {
         try {
-          // Fetch current market data
-          const market = await Market.findOne({ marketId: position.marketId }).lean();
+          // Fetch current market data and probability
+          const [market, latestProb] = await Promise.all([
+            Market.findOne({ marketId: position.marketId }).lean(),
+            ProbabilitySnapshot.findOne({ marketId: position.marketId })
+              .sort({ timestamp: -1 })
+              .lean(),
+          ]);
 
-          if (market) {
+          if (market && latestProb) {
             const currentPrice = position.position === 'YES'
-              ? market.probabilityYes / 10000 // Convert from basis points
-              : (10000 - market.probabilityYes) / 10000;
+              ? latestProb.probabilityYes / 10000 // Convert from basis points
+              : (10000 - latestProb.probabilityYes) / 10000;
 
             const currentValue = position.shares * currentPrice;
             const unrealizedPnL = currentValue - position.totalCost;
+
+            const now = Date.now();
+            const isActive = !market.isResolved && now < market.closeTime;
 
             return {
               ...position,
               currentPrice,
               currentValue,
               unrealizedPnL,
-              marketStatus: market.isResolved ? 'resolved' : market.isActive ? 'active' : 'closed',
+              marketStatus: market.isResolved ? 'resolved' : isActive ? 'active' : 'closed',
             };
           }
 
-          return position;
+          return {
+            ...position,
+            currentPrice: 0,
+            currentValue: 0,
+            unrealizedPnL: 0,
+          };
         } catch (error) {
           console.error(`Error updating position ${position.marketId}:`, error);
-          return position;
+          return {
+            ...position,
+            currentPrice: 0,
+            currentValue: 0,
+            unrealizedPnL: 0,
+          };
         }
       })
     );
@@ -61,9 +80,9 @@ router.get('/', async (req, res) => {
     // Calculate portfolio summary
     const summary = {
       totalPositions: positionsWithCurrentPrices.length,
-      totalInvested: positionsWithCurrentPrices.reduce((sum, p) => sum + p.totalCost, 0),
-      currentValue: positionsWithCurrentPrices.reduce((sum, p) => sum + (p.currentValue || 0), 0),
-      unrealizedPnL: positionsWithCurrentPrices.reduce((sum, p) => sum + (p.unrealizedPnL || 0), 0),
+      totalInvested: positionsWithCurrentPrices.reduce((sum: number, p: any) => sum + p.totalCost, 0),
+      currentValue: positionsWithCurrentPrices.reduce((sum: number, p: any) => sum + (p.currentValue || 0), 0),
+      unrealizedPnL: positionsWithCurrentPrices.reduce((sum: number, p: any) => sum + (p.unrealizedPnL || 0), 0),
     };
 
     res.json({
@@ -167,41 +186,38 @@ async function buildPositionsFromTrades(address: string) {
   const positionMap = new Map<string, any>();
 
   for (const trade of trades) {
-    const key = `${trade.marketId}-${trade.position}`;
+    const positionSide = trade.side ? 'YES' : 'NO';
+    const key = `${trade.marketId}-${positionSide}`;
 
     if (!positionMap.has(key)) {
       const market = await Market.findOne({ marketId: trade.marketId }).lean();
 
+      const now = Date.now();
+      const isActive = market && !market.isResolved && now < market.closeTime;
+
       positionMap.set(key, {
         trader: address,
         marketId: trade.marketId,
-        statement: trade.statement || market?.statement || '',
-        category: trade.category || market?.category || '',
-        position: trade.position,
+        statement: market?.statement || '',
+        category: market?.category || '',
+        position: positionSide,
         shares: 0,
         totalCost: 0,
         avgEntryPrice: 0,
         currentPrice: 0,
         unrealizedPnL: 0,
-        marketStatus: market?.isResolved ? 'resolved' : market?.isActive ? 'active' : 'closed',
-        lastUpdated: new Date(),
+        marketStatus: market?.isResolved ? 'resolved' : isActive ? 'active' : 'closed',
+        lastUpdated: new Date(trade.timestamp),
       });
     }
 
     const position = positionMap.get(key);
 
-    if (trade.type === 'BUY') {
-      position.totalCost += trade.cost;
-      position.shares += trade.shares;
-      position.avgEntryPrice = position.totalCost / position.shares;
-    } else if (trade.type === 'SELL') {
-      position.shares -= trade.shares;
-      // When selling, reduce total cost proportionally
-      const costToRemove = position.avgEntryPrice * trade.shares;
-      position.totalCost -= costToRemove;
-    }
-
-    position.lastUpdated = trade.timestamp;
+    // All trades are purchases (buys) - selling would be a separate trade with opposite side
+    position.totalCost += trade.cost;
+    position.shares += trade.quantity;
+    position.avgEntryPrice = position.totalCost / position.shares;
+    position.lastUpdated = new Date(trade.timestamp);
   }
 
   // Save positions to database

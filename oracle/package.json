@@ -5,7 +5,9 @@
   "main": "dist/index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "devs": "npm run build && npm run dev",
     "build": "tsc",
+    "build:watch": "tsc --watch",
     "start": "node dist/index.js",
     "watch": "ts-node-dev --respawn --transpile-only src/index.ts",
     "lint": "eslint src/**/*.ts",

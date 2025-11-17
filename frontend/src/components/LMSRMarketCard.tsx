@@ -6,7 +6,6 @@ import { motion } from "framer-motion";
 import {
   useSignAndExecuteTransaction,
   useCurrentAccount,
-  useSuiClient,
 } from "@mysten/dapp-kit";
 import { Transaction } from "@mysten/sui/transactions";
 import { PACKAGE_ID } from "@/lib/suiClient";
@@ -28,6 +27,8 @@ import { MARKET_CATEGORIES } from "@/lib/categories";
 import { useFavoriteMarkets } from "@/hooks/useFavoriteMarkets";
 import { PrivacyMode, getPrivacyBadge, formatTrader } from "@/lib/privacy";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
+
 interface LMSRMarketCardProps {
   market: LMSRMarket;
   onRefresh?: () => void;
@@ -36,7 +37,6 @@ interface LMSRMarketCardProps {
 export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   const router = useRouter();
   const account = useCurrentAccount();
-  const suiClient = useSuiClient();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
   const { toggleFavorite, isFavorite } = useFavoriteMarkets();
@@ -110,67 +110,49 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       setSharesError(null);
 
       try {
-        // Call the view function to get user shares
-        const functionName = market.outcome
-          ? "get_user_yes_shares"
-          : "get_user_no_shares";
+        // Fetch user positions from the indexer API
+        const response = await fetch(
+          `${API_URL}/api/portfolio/${market.id}?address=${account.address}`
+        );
 
-        // Build transaction to call view function
-        const tx = new Transaction();
-        tx.setSender(account.address);
-        tx.moveCall({
-          target: `${PACKAGE_ID}::lmsr_simple::${functionName}`,
-          arguments: [tx.object(market.id), tx.pure.address(account.address)],
-        });
+        if (!response.ok) {
+          // If 404, user has no positions (0 shares)
+          if (response.status === 404) {
+            setUserWinningShares(0);
+            setSharesError(null);
+            return;
+          }
+          throw new Error(`Failed to fetch shares: ${response.statusText}`);
+        }
 
-        // Add timeout to prevent hanging
-        const timeoutPromise = new Promise<never>((_, reject) => {
-          setTimeout(
-            () => reject(new Error("Request timeout after 10 seconds")),
-            600000
-          );
-        });
-
-        // Use devInspectTransactionBlock to simulate the call
-        const inspectPromise = suiClient.devInspectTransactionBlock({
-          sender: account.address,
-          transactionBlock: await tx.build({ client: suiClient }),
-        });
-
-        const result = (await Promise.race([
-          inspectPromise,
-          timeoutPromise,
-        ])) as any;
+        const data = await response.json();
+        const positions = data.positions || [];
 
         if (cancelled) return;
 
-        // Extract return value
-        if (result.results?.[0]?.returnValues?.[0]) {
-          const [bytes, type] = result.results[0].returnValues[0];
-          // Decode u64 from base64 bytes (little-endian)
-          // Convert base64 to Uint8Array and decode as little-endian u64
-          const binaryString = atob(bytes);
-          const uint8Array = new Uint8Array(binaryString.length);
-          for (let i = 0; i < binaryString.length; i++) {
-            uint8Array[i] = binaryString.charCodeAt(i);
-          }
-          // Read as little-endian u64 (8 bytes)
-          let shares = BigInt(0);
-          for (let i = 0; i < Math.min(8, uint8Array.length); i++) {
-            shares += BigInt(uint8Array[i]) << (BigInt(i) * BigInt(8));
-          }
-          const sharesNumber = Number(shares);
-          setUserWinningShares(sharesNumber > 0 ? sharesNumber : 0);
+        // Find the position for the winning side
+        const winningSide = market.outcome ? "YES" : "NO";
+        const winningPosition = positions.find(
+          (pos: any) => pos.position === winningSide
+        );
+
+        if (winningPosition && winningPosition.shares > 0) {
+          // Convert shares from SUI to MIST (shares are stored in MIST in the contract)
+          // The indexer stores shares in the same units as the contract (MIST)
+          const sharesInMist = Math.floor(winningPosition.shares);
+          setUserWinningShares(sharesInMist);
           setSharesError(null);
         } else {
-          // No return value means 0 shares
+          // No winning shares
           setUserWinningShares(0);
           setSharesError(null);
         }
       } catch (error: any) {
         if (cancelled) return;
         console.error("Error fetching user shares:", error);
-        const errorMessage = error?.message || "Failed to fetch shares";
+
+        const errorMessage =
+          error?.message || "Failed to fetch shares from indexer";
         setSharesError(errorMessage);
         // Set to 0 instead of null so it shows the "no shares" message
         setUserWinningShares(0);
@@ -191,7 +173,6 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     market.id,
     market.isResolved,
     market.outcome,
-    suiClient,
     sharesRefetchTrigger,
   ]);
 
@@ -259,7 +240,57 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
             "success"
           );
           setBuyAmount("");
-          onRefresh?.();
+
+          // Poll for updated probability with retries
+          // The event indexer polls every 5 seconds, so we need to wait and retry
+          let retries = 0;
+          const maxRetries = 6; // 6 * 1.5s = 9 seconds max wait
+          const retryDelay = 1500; // 1.5 seconds between retries
+
+          const pollForUpdate = async () => {
+            try {
+              // Fetch current probability for this market
+              const probResponse = await fetch(
+                `${API_URL}/api/markets/${market.id}/probability/current`
+              );
+
+              if (probResponse.ok) {
+                const probData = await probResponse.json();
+                const newProb = probData.probabilityYes;
+
+                // Check if probability has changed (or if this is the first trade)
+                const currentProb = market.probabilityYes || 5000;
+                const hasChanged = Math.abs(newProb - currentProb) > 10; // 0.1% change threshold
+
+                if (hasChanged || retries >= 2) {
+                  // Probability updated or we've waited enough - refresh
+                  onRefresh?.();
+                  return; // Success, stop polling
+                }
+              }
+
+              // If no change yet and we have retries left, try again
+              if (retries < maxRetries) {
+                retries++;
+                setTimeout(pollForUpdate, retryDelay);
+              } else {
+                // Max retries reached, refresh anyway
+                onRefresh?.();
+              }
+            } catch (error) {
+              console.error("Error polling for probability update:", error);
+              // On error, still try to refresh after a delay
+              if (retries < maxRetries) {
+                retries++;
+                setTimeout(pollForUpdate, retryDelay);
+              } else {
+                onRefresh?.();
+              }
+            }
+          };
+
+          // Start polling after initial delay
+          setTimeout(pollForUpdate, 2000);
         },
         onError: (error) => {
           console.error("Error buying shares:", error);
@@ -490,7 +521,9 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
           {market.isResolved ? (
             <div className="space-y-4">
               <div className="text-center py-4 px-6 bg-gray-800/50 border border-gray-700/50 rounded-lg">
-                <p className="text-sm text-foreground mb-1">Resolved by AI Oracle</p>
+                <p className="text-sm text-foreground mb-1">
+                  Resolved by AI Oracle
+                </p>
                 <p className="text-2xl font-bold">
                   {market.outcome ? "YES" : "NO"}
                 </p>
@@ -674,7 +707,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                     size="sm"
                   >
                     {showEarlyResolution ? "▼" : "▶"} Submit Early Resolution
-                    Evidence (SEAL)
+                    Evidence
                   </Button>
 
                   {showEarlyResolution && (

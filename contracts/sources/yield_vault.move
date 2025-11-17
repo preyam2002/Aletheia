@@ -10,6 +10,7 @@ module aletheia::yield_vault {
     use sui::balance::{Self, Balance};
     use sui::sui::SUI;
     use sui::event;
+    use sui::tx_context::TxContext;
     use std::string::String;
 
     // ===== Errors =====
@@ -91,7 +92,7 @@ module aletheia::yield_vault {
     // ===== Public Entry Functions =====
 
     /// Deposit SUI to earn yield
-    public entry fun deposit(
+    public fun deposit(
         registry: &mut VaultRegistry,
         vault: &mut VaultBalance,
         deposit_coin: Coin<SUI>,
@@ -132,7 +133,7 @@ module aletheia::yield_vault {
     }
 
     /// Claim accumulated yield without withdrawing principal
-    public entry fun claim_yield(
+    public fun claim_yield(
         registry: &mut VaultRegistry,
         vault: &mut VaultBalance,
         position: &mut DepositPosition,
@@ -177,7 +178,7 @@ module aletheia::yield_vault {
     }
 
     /// Withdraw deposited SUI + accumulated yield
-    public entry fun withdraw(
+    public fun withdraw(
         registry: &mut VaultRegistry,
         vault: &mut VaultBalance,
         position: DepositPosition,
@@ -231,7 +232,7 @@ module aletheia::yield_vault {
     }
 
     /// Partial withdrawal
-    public entry fun withdraw_partial(
+    public fun withdraw_partial(
         registry: &mut VaultRegistry,
         vault: &mut VaultBalance,
         position: &mut DepositPosition,
@@ -319,6 +320,15 @@ module aletheia::yield_vault {
         balance::value(&vault.balance)
     }
 
+    /// Withdraw coins from vault balance (for use by other modules)
+    public fun withdraw_from_vault(
+        vault: &mut VaultBalance,
+        amount: u64,
+        ctx: &mut TxContext,
+    ): Coin<SUI> {
+        coin::take(&mut vault.balance, amount, ctx)
+    }
+
     // ===== Internal Functions =====
 
     /// Calculate yield based on time and APR
@@ -335,7 +345,6 @@ module aletheia::yield_vault {
         };
 
         let time_elapsed_ms = end_time - start_time;
-        let time_elapsed_years = time_elapsed_ms / 31_536_000_000; // ms in a year
 
         // Calculate: principal * APR * time / 100 / 10000
         // APR is in basis points, so divide by 10000
@@ -348,7 +357,7 @@ module aletheia::yield_vault {
     // ===== Admin Functions =====
 
     /// Update APR (admin only in production)
-    public entry fun update_apr(
+    public fun update_apr(
         registry: &mut VaultRegistry,
         new_apr_bps: u64,
         _ctx: &mut TxContext,

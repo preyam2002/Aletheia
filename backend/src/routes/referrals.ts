@@ -1,7 +1,7 @@
 import express from 'express';
 import { Referral } from '../models/Referral';
 import { User } from '../models/User';
-import { Trade } from '../models/Trade';
+import Trade from '../models/Trade';
 import crypto from 'crypto';
 
 const router = express.Router();

@@ -109,7 +109,7 @@ public struct MarketResolved has copy, drop {
 /// Create LMSR market
 /// liquidity_param (b) controls liquidity: larger b = more liquidity, less price impact
 /// Max loss = b × ln(2) ≈ 0.693 × b
-public entry fun create_market(
+public fun create_market(
     statement: String,
     close_time: u64,
     resolve_time: u64,
@@ -196,7 +196,7 @@ fun calculate_cost(b_mist: u64, q_yes_mist: u64, q_no_mist: u64): u64 {
 }
 
 /// Buy YES shares
-public entry fun buy_yes(
+public fun buy_yes(
     market: &mut SimpleLMSRMarket,
     treasury: &mut ProtocolTreasury,
     quantity: u64,
@@ -273,7 +273,7 @@ public entry fun buy_yes(
 }
 
 /// Buy NO shares
-public entry fun buy_no(
+public fun buy_no(
     market: &mut SimpleLMSRMarket,
     treasury: &mut ProtocolTreasury,
     quantity: u64,
@@ -351,7 +351,7 @@ public entry fun buy_no(
 
 /// Get YES probability (in basis points: 0-10000)
 public fun get_probability_yes(market: &SimpleLMSRMarket): u64 {
-    let b_fixed = math::to_fixed(market.liquidity_param);
+    let b_fixed = math::to_fixed_from_mist(market.liquidity_param);
     let q_yes_fixed = math::to_fixed_from_mist(market.q_yes);
     let q_no_fixed = math::to_fixed_from_mist(market.q_no);
 
@@ -369,7 +369,7 @@ public fun get_probability_yes(market: &SimpleLMSRMarket): u64 {
     let ten_thousand = math::to_fixed(10000);
     let price_bp = math::fp_mul(probability, ten_thousand);
 
-    math::from_fixed_to_mist(price_bp)
+    math::from_fixed(price_bp)
 }
 
 #[test]
@@ -486,7 +486,7 @@ public struct ResolutionRequested has copy, drop {
 }
 
 /// Request market resolution (anyone can call after resolve_time)
-public entry fun request_resolution(market: &SimpleLMSRMarket, ctx: &mut TxContext) {
+public fun request_resolution(market: &SimpleLMSRMarket, ctx: &mut TxContext) {
     assert!(ctx.epoch_timestamp_ms() >= market.resolve_time, EMarketNotResolved);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
 
@@ -531,7 +531,7 @@ public fun resolve_market(
 
 /// Redeem winning shares
 #[allow(lint(self_transfer))]
-public entry fun redeem(market: &mut SimpleLMSRMarket, ctx: &mut TxContext) {
+public fun redeem(market: &mut SimpleLMSRMarket, ctx: &mut TxContext) {
     let user = ctx.sender();
     redeem_internal(market, user, ctx);
 }

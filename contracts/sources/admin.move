@@ -57,7 +57,7 @@ public fun assert_admin(registry: &AdminRegistry, ctx: &TxContext) {
 }
 
 /// Add a new admin (only existing admin can call)
-public entry fun add_admin(
+public fun add_admin(
     registry: &mut AdminRegistry,
     new_admin: address,
     ctx: &mut TxContext,
@@ -79,7 +79,7 @@ public entry fun add_admin(
 }
 
 /// Remove an admin (only super admin can call)
-public entry fun remove_admin(
+public fun remove_admin(
     registry: &mut AdminRegistry,
     admin_to_remove: address,
     ctx: &mut TxContext,

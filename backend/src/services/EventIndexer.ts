@@ -43,6 +43,8 @@ export class EventIndexer {
   private pollingIntervalMs: number;
   private isRunning: boolean = false;
   private eventTrackers: EventTracker[];
+  private maxRetries: number = 3;
+  private retryDelayMs: number = 1000;
 
   constructor(
     client: SuiClient,
@@ -213,9 +215,25 @@ export class EventIndexer {
     console.log("✅ [EVENT INDEXER] Event indexer started successfully");
   }
 
+  private isNetworkError(error: unknown): boolean {
+    if (error instanceof Error) {
+      const message = error.message.toLowerCase();
+      return (
+        message.includes("fetch failed") ||
+        message.includes("network") ||
+        message.includes("econnrefused") ||
+        message.includes("etimedout") ||
+        message.includes("enotfound") ||
+        message.includes("econnreset")
+      );
+    }
+    return false;
+  }
+
   private async executeEventJob(
     tracker: EventTracker,
-    cursor: EventId | null | undefined
+    cursor: EventId | null | undefined,
+    retryCount: number = 0
   ): Promise<EventExecutionResult> {
     const jobStart = Date.now();
 
@@ -273,16 +291,45 @@ export class EventIndexer {
       };
     } catch (error) {
       const jobTime = Date.now() - jobStart;
+      const isNetworkErr = this.isNetworkError(error);
+      
+      // Retry network errors with exponential backoff
+      if (isNetworkErr && retryCount < this.maxRetries) {
+        const delay = this.retryDelayMs * Math.pow(2, retryCount);
+        console.warn(
+          `⚠️  [EVENT INDEXER] Network error for ${tracker.type} (attempt ${retryCount + 1}/${this.maxRetries + 1}):`
+        );
+        if (error instanceof Error) {
+          console.warn(`   Error: ${error.message}`);
+        }
+        console.warn(`   🔄 Retrying in ${delay}ms...`);
+        
+        // Wait before retry
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        
+        // Retry the query
+        return this.executeEventJob(tracker, cursor, retryCount + 1);
+      }
+      
+      // Log error (either non-network error or max retries exceeded)
       console.error(
         `❌ [EVENT INDEXER] Error executing event job for ${tracker.type}:`
       );
       console.error(`   Processing time before error: ${jobTime}ms`);
+      if (isNetworkErr) {
+        console.error(`   Network error after ${retryCount + 1} retries`);
+      }
       if (error instanceof Error) {
         console.error(`   Error message: ${error.message}`);
-        console.error(`   Error stack: ${error.stack}`);
+        if (!isNetworkErr) {
+          console.error(`   Error stack: ${error.stack}`);
+        }
       } else {
         console.error(`   Error: ${JSON.stringify(error)}`);
       }
+      
+      // For network errors that exceeded max retries, return cursor unchanged
+      // so we can retry later. For other errors, also preserve cursor.
       return {
         cursor: cursor,
         hasNextPage: false,
@@ -315,7 +362,7 @@ export class EventIndexer {
       }, delay);
     } catch (error) {
       console.error(
-        `❌ [EVENT INDEXER] Error in event job for ${tracker.type}:`
+        `❌ [EVENT INDEXER] Unexpected error in event job for ${tracker.type}:`
       );
       if (error instanceof Error) {
         console.error(`   Error message: ${error.message}`);

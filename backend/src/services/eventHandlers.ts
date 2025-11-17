@@ -97,82 +97,146 @@ export async function handleMarketCreatedEvents(
         isResolved: false,
       });
 
-      // Fetch full market object to get remaining details
+      // Fetch full market object to get remaining details with retry
       console.log("   📥 Fetching market object from chain...");
-      try {
-        const fetchStart = Date.now();
-        const marketObject = await client.getObject({
-          id: parsedEvent.market_id,
-          options: { showContent: true },
-        });
-        const fetchTime = Date.now() - fetchStart;
-        console.log(`   ✅ Market object fetched in ${fetchTime}ms`);
+      let marketObjectFetched = false;
+      const maxRetries = 3;
+      const retryDelay = 1000; // 1 second
 
-        if (marketObject.data && "content" in marketObject.data) {
-          const content = marketObject.data
-            .content as unknown as SuiObjectContent;
-          const fields = content.fields;
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+          const fetchStart = Date.now();
+          const marketObject = await client.getObject({
+            id: parsedEvent.market_id,
+            options: { showContent: true },
+          });
+          const fetchTime = Date.now() - fetchStart;
+          
+          if (attempt > 1) {
+            console.log(`   ✅ Market object fetched on attempt ${attempt} in ${fetchTime}ms`);
+          } else {
+            console.log(`   ✅ Market object fetched in ${fetchTime}ms`);
+          }
 
-          market.closeTime = parseInt(fields.close_time);
-          market.resolveTime = parseInt(fields.resolve_time);
-          market.walrusCid = fields.walrus_cid;
-          console.log(
-            `   Close Time: ${new Date(market.closeTime).toISOString()}`
-          );
-          console.log(
-            `   Resolve Time: ${new Date(market.resolveTime).toISOString()}`
-          );
-          console.log(`   Walrus CID: ${market.walrusCid}`);
+          if (marketObject.data && "content" in marketObject.data) {
+            const content = marketObject.data
+              .content as unknown as SuiObjectContent;
+            const fields = content.fields;
 
-          // Fetch category and privacy settings from Walrus evidence
-          if (fields.walrus_cid) {
-            console.log("   📥 Fetching metadata from Walrus evidence...");
-            try {
-              const metadataStart = Date.now();
-
-              // Fetch category
-              const category = await getMarketCategory(fields.walrus_cid);
-              if (category) {
-                market.category = category;
-              }
-
-              // Fetch privacy settings
-              const privacySettings = await getMarketPrivacySettings(fields.walrus_cid);
-              if (privacySettings.privacyMode) {
-                market.privacyMode = privacySettings.privacyMode;
-                market.sealEnabled = privacySettings.sealEnabled;
-                market.nautilusEnabled = privacySettings.nautilusEnabled;
-                market.anonymizeTraders = privacySettings.anonymizeTraders;
-              }
-
-              const metadataTime = Date.now() - metadataStart;
+            if (fields.close_time && fields.resolve_time && fields.walrus_cid !== undefined) {
+              market.closeTime = parseInt(fields.close_time);
+              market.resolveTime = parseInt(fields.resolve_time);
+              market.walrusCid = fields.walrus_cid;
+              marketObjectFetched = true;
               console.log(
-                `   ✅ Metadata fetched in ${metadataTime}ms - Category: ${category || 'other'}, Privacy: ${privacySettings.privacyMode || 'public'}`
+                `   Close Time: ${new Date(market.closeTime).toISOString()}`
               );
-            } catch (error) {
-              console.error("   ⚠️  Error fetching metadata from Walrus:");
-              if (error instanceof Error) {
-                console.error(`      Error message: ${error.message}`);
+              console.log(
+                `   Resolve Time: ${new Date(market.resolveTime).toISOString()}`
+              );
+              console.log(`   Walrus CID: ${market.walrusCid}`);
+
+              // Fetch category and privacy settings from Walrus evidence
+              if (fields.walrus_cid) {
+                console.log("   📥 Fetching metadata from Walrus evidence...");
+                try {
+                  const metadataStart = Date.now();
+
+                  // Fetch category
+                  const category = await getMarketCategory(fields.walrus_cid);
+                  if (category) {
+                    market.category = category;
+                  }
+
+                  // Fetch privacy settings
+                  const privacySettings = await getMarketPrivacySettings(fields.walrus_cid);
+                  if (privacySettings.privacyMode) {
+                    market.privacyMode = privacySettings.privacyMode;
+                    market.sealEnabled = privacySettings.sealEnabled;
+                    market.nautilusEnabled = privacySettings.nautilusEnabled;
+                    market.anonymizeTraders = privacySettings.anonymizeTraders;
+                  }
+
+                  const metadataTime = Date.now() - metadataStart;
+                  console.log(
+                    `   ✅ Metadata fetched in ${metadataTime}ms - Category: ${category || 'other'}, Privacy: ${privacySettings.privacyMode || 'public'}`
+                  );
+                } catch (error) {
+                  console.error("   ⚠️  Error fetching metadata from Walrus:");
+                  if (error instanceof Error) {
+                    console.error(`      Error message: ${error.message}`);
+                  }
+                }
+              }
+              break; // Success, exit retry loop
+            } else {
+              console.error(`   ❌ Market object missing required fields (attempt ${attempt}/${maxRetries}):`);
+              console.error(`      close_time: ${fields.close_time}`);
+              console.error(`      resolve_time: ${fields.resolve_time}`);
+              console.error(`      walrus_cid: ${fields.walrus_cid}`);
+              if (attempt < maxRetries) {
+                console.log(`   🔄 Retrying in ${retryDelay}ms...`);
+                await new Promise(resolve => setTimeout(resolve, retryDelay));
               }
             }
+          } else {
+            console.error(`   ❌ Market object data structure unexpected (attempt ${attempt}/${maxRetries})`);
+            console.error(`      Has data: ${!!marketObject.data}`);
+            console.error(`      Data type: ${marketObject.data ? typeof marketObject.data : 'undefined'}`);
+            if (attempt < maxRetries) {
+              console.log(`   🔄 Retrying in ${retryDelay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, retryDelay));
+            }
+          }
+        } catch (error) {
+          console.error(
+            `   ❌ Error fetching market object ${parsedEvent.market_id} (attempt ${attempt}/${maxRetries}):`
+          );
+          if (error instanceof Error) {
+            console.error(`      Error message: ${error.message}`);
+            if (attempt === maxRetries) {
+              console.error(`      Error stack: ${error.stack}`);
+            }
+          } else {
+            console.error(`      Error: ${JSON.stringify(error)}`);
+          }
+          if (attempt < maxRetries) {
+            console.log(`   🔄 Retrying in ${retryDelay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, retryDelay));
           }
         }
-      } catch (error) {
-        console.error(
-          `   ❌ Error fetching market object ${parsedEvent.market_id}:`
+      }
+
+      // Validate required fields before saving
+      if (!marketObjectFetched) {
+        throw new Error(
+          `Failed to fetch required market object fields for ${parsedEvent.market_id}. Cannot save market without closeTime, resolveTime, and walrusCid.`
         );
-        if (error instanceof Error) {
-          console.error(`      Error message: ${error.message}`);
-        } else {
-          console.error(`      Error: ${JSON.stringify(error)}`);
-        }
+      }
+
+      if (!market.closeTime || !market.resolveTime || market.walrusCid === undefined) {
+        throw new Error(
+          `Required fields missing for market ${parsedEvent.market_id}: closeTime=${market.closeTime}, resolveTime=${market.resolveTime}, walrusCid=${market.walrusCid}`
+        );
       }
 
       console.log("   💾 Saving market to database...");
       const saveStart = Date.now();
-      await market.save();
-      const saveTime = Date.now() - saveStart;
-      console.log(`   ✅ Market saved in ${saveTime}ms`);
+      try {
+        await market.save();
+        const saveTime = Date.now() - saveStart;
+        console.log(`   ✅ Market saved in ${saveTime}ms`);
+      } catch (saveError) {
+        const saveTime = Date.now() - saveStart;
+        console.error(`   ❌ Error saving market to database (took ${saveTime}ms):`);
+        if (saveError instanceof Error) {
+          console.error(`      Error message: ${saveError.message}`);
+          console.error(`      Error stack: ${saveError.stack}`);
+        } else {
+          console.error(`      Error: ${JSON.stringify(saveError)}`);
+        }
+        throw saveError; // Re-throw to be caught by outer try-catch
+      }
 
       // Create initial probability snapshot (50/50)
       console.log("   📊 Creating initial probability snapshot...");

@@ -53,6 +53,7 @@ public struct ResolutionRecorded has copy, drop {
     new_reputation_score: u64,
 }
 
+#[allow(unused_field)]
 public struct OracleSlashed has copy, drop {
     oracle_address: address,
     amount: u64,
@@ -71,7 +72,7 @@ fun init(ctx: &mut TxContext) {
 }
 
 /// Register a new oracle in the reputation system
-public entry fun register_oracle(
+public fun register_oracle(
     registry: &mut OracleRegistry,
     ctx: &mut TxContext,
 ) {

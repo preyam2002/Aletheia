@@ -76,7 +76,7 @@ export default function GraphPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [chartType, setChartType] = useState<"line" | "area">("area");
-  const { data, loading: historyLoading } = useProbabilityHistory(
+  const { data, loading: historyLoading, refetch: refetchProbabilityHistory } = useProbabilityHistory(
     marketId,
     500
   );
@@ -93,17 +93,36 @@ export default function GraphPage() {
     setLoading(true);
     setError(null);
     try {
-      const response = await withRetry(
-        () => fetch(`${API_URL}/api/markets/${marketId}`),
-        {
-          maxAttempts: 3,
-          delayMs: 1000,
-          exponentialBackoff: true,
-        }
-      );
-      if (!response.ok) throw new Error("Failed to fetch market");
-      const data = await response.json();
-      setMarket(data);
+      // Fetch market data and current probability in parallel
+      const [marketResponse, probResponse] = await Promise.all([
+        withRetry(
+          () => fetch(`${API_URL}/api/markets/${marketId}`),
+          {
+            maxAttempts: 3,
+            delayMs: 1000,
+            exponentialBackoff: true,
+          }
+        ),
+        fetch(`${API_URL}/api/markets/${marketId}/probability/current`),
+      ]);
+
+      if (!marketResponse.ok) throw new Error("Failed to fetch market");
+      const marketData = await marketResponse.json();
+
+      // Add probability data if available
+      if (probResponse.ok) {
+        const probData = await probResponse.json();
+        marketData.probabilityYes = probData.probabilityYes;
+        marketData.qYes = probData.qYes;
+        marketData.qNo = probData.qNo;
+      } else {
+        // Fallback to default if no probability data yet
+        marketData.probabilityYes = 5000; // 50%
+        marketData.qYes = 0;
+        marketData.qNo = 0;
+      }
+
+      setMarket(marketData);
     } catch (err) {
       console.error("Error fetching market:", err);
       setError(formatErrorMessage(err));
@@ -201,7 +220,61 @@ export default function GraphPage() {
             "success"
           );
           setBuyAmount("");
-          fetchMarket();
+          
+          // Poll for updated probability with retries
+          // The event indexer polls every 5 seconds, so we need to wait and retry
+          let retries = 0;
+          const maxRetries = 6; // 6 * 1.5s = 9 seconds max wait
+          const retryDelay = 1500; // 1.5 seconds between retries
+          
+          const pollForUpdate = async () => {
+            try {
+              // Fetch current probability
+              const probResponse = await fetch(
+                `${API_URL}/api/markets/${marketId}/probability/current`
+              );
+              
+              if (probResponse.ok) {
+                const probData = await probResponse.json();
+                const newProb = probData.probabilityYes;
+                
+                // Check if probability has changed (or if this is the first trade)
+                const currentProb = market?.probabilityYes || 5000;
+                const hasChanged = Math.abs(newProb - currentProb) > 10; // 0.1% change threshold
+                
+                if (hasChanged || retries === 0) {
+                  // Probability updated or first check - refresh everything
+                  fetchMarket();
+                  refetchProbabilityHistory();
+                  return; // Success, stop polling
+                }
+              }
+              
+              // If no change yet and we have retries left, try again
+              if (retries < maxRetries) {
+                retries++;
+                setTimeout(pollForUpdate, retryDelay);
+              } else {
+                // Max retries reached, refresh anyway
+                console.warn("Max retries reached, refreshing with potentially stale data");
+                fetchMarket();
+                refetchProbabilityHistory();
+              }
+            } catch (error) {
+              console.error("Error polling for probability update:", error);
+              // On error, still try to refresh after a delay
+              if (retries < maxRetries) {
+                retries++;
+                setTimeout(pollForUpdate, retryDelay);
+              } else {
+                fetchMarket();
+                refetchProbabilityHistory();
+              }
+            }
+          };
+          
+          // Start polling after initial delay
+          setTimeout(pollForUpdate, 2000);
         },
         onError: (error) => {
           console.error("Error buying shares:", error);

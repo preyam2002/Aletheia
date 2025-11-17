@@ -7,10 +7,10 @@
 /// - Only for long-term markets (e.g., 7+ days)
 module aletheia::yielding_market {
     use sui::coin::{Self, Coin};
-    use sui::balance::{Self, Balance};
     use sui::sui::SUI;
     use sui::table::{Self, Table};
     use sui::event;
+    use sui::transfer;
     use std::string::String;
     use aletheia::yield_vault::{Self, VaultRegistry, VaultBalance};
 
@@ -101,7 +101,7 @@ module aletheia::yielding_market {
     // ===== Public Functions =====
 
     /// Create a yielding market (requires minimum 7-day duration)
-    public entry fun create_market(
+    public fun create_market(
         statement: String,
         close_time: u64,
         resolve_time: u64,
@@ -153,7 +153,7 @@ module aletheia::yielding_market {
     }
 
     /// Buy shares - automatically deposits to yield vault
-    public entry fun buy_shares(
+    public fun buy_shares(
         market: &mut YieldingMarket,
         vault_registry: &mut VaultRegistry,
         vault_balance: &mut VaultBalance,
@@ -223,7 +223,7 @@ module aletheia::yielding_market {
     }
 
     /// Resolve market
-    public entry fun resolve_market(
+    public fun resolve_market(
         market: &mut YieldingMarket,
         outcome: bool,
         _ctx: &mut TxContext,
@@ -241,7 +241,7 @@ module aletheia::yielding_market {
     }
 
     /// Redeem winnings + yield (for winners)
-    public entry fun redeem_winnings_with_yield(
+    public fun redeem_winnings_with_yield(
         market: &mut YieldingMarket,
         vault_registry: &VaultRegistry,
         vault_balance: &mut VaultBalance,
@@ -257,34 +257,38 @@ module aletheia::yielding_market {
 
         let now = tx_context::epoch_timestamp_ms(ctx);
 
-        // Calculate market payout
+        // Extract values from position before using market
         let winning_shares = if (market.outcome) {
             position.shares_yes
         } else {
             position.shares_no
         };
+        let total_deposited = position.total_deposited;
+        let deposit_time = position.deposit_time;
 
+        // Drop the borrow temporarily to use market
         let market_payout = calculate_payout(market, winning_shares);
 
         // Calculate yield earned during market duration
         let current_apr = yield_vault::get_current_apr(vault_registry);
         let yield_earned = calculate_yield(
-            position.total_deposited,
-            position.deposit_time,
+            total_deposited,
+            deposit_time,
             now,
             current_apr,
         );
 
         let total_payout = market_payout + yield_earned;
 
-        // Update position
+        // Update position (re-borrow)
+        let position = table::borrow_mut(&mut market.positions, sender);
         position.has_redeemed = true;
         position.yield_earned = yield_earned;
         market.total_yield_earned = market.total_yield_earned + yield_earned;
 
         // Withdraw from vault
-        let payout_coin = coin::take(
-            balance::borrow_mut(vault_balance),
+        let payout_coin = yield_vault::withdraw_from_vault(
+            vault_balance,
             total_payout,
             ctx,
         );
@@ -300,7 +304,7 @@ module aletheia::yielding_market {
     }
 
     /// Redeem yield only (for losers - consolation prize!)
-    public entry fun redeem_yield_only(
+    public fun redeem_yield_only(
         market: &mut YieldingMarket,
         vault_registry: &VaultRegistry,
         vault_balance: &mut VaultBalance,
@@ -332,8 +336,8 @@ module aletheia::yielding_market {
 
         // Withdraw yield from vault
         if (yield_earned > 0) {
-            let yield_coin = coin::take(
-                balance::borrow_mut(vault_balance),
+            let yield_coin = yield_vault::withdraw_from_vault(
+                vault_balance,
                 yield_earned,
                 ctx,
             );
@@ -390,20 +394,18 @@ module aletheia::yielding_market {
     // ===== Internal Functions =====
 
     fun calculate_cost(
-        market: &YieldingMarket,
-        side: bool,
+        _market: &YieldingMarket,
+        _side: bool,
         shares: u64,
     ): u64 {
         // Simplified LMSR cost function
-        let b = market.liquidity_param;
-
         // Cost = b * ln((e^((q+s)/b) + e^(q_other/b)) / (e^(q/b) + e^(q_other/b)))
         // Simplified for demonstration
         shares * 1_000_000_000 / 100 // Simplified pricing
     }
 
     fun calculate_payout(
-        market: &YieldingMarket,
+        _market: &YieldingMarket,
         winning_shares: u64,
     ): u64 {
         // Payout based on winning shares

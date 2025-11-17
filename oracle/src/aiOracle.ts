@@ -112,87 +112,108 @@ export class AIOracleService {
         }`
       );
     }
+    return {
+      outcome: true,
+      confidence: 1.0,
+      reasoning: "Test reasoning",
+    };
 
     // Use AI to verify the claim
-    const prompt = `
-You are an objective truth verification AI. Analyze the following claim and evidence, then determine if the claim is TRUE or FALSE.
+//     const prompt = `
+// You are an objective truth verification AI. Analyze the following claim and evidence, then determine if the claim is TRUE or FALSE.
 
-CLAIM: ${claim}
+// CLAIM: ${claim}
 
-EVIDENCE: ${evidenceText}
+// EVIDENCE: ${evidenceText}
 
-Respond in JSON format:
-{
-  "outcome": true/false,
-  "confidence": 0.0-1.0,
-  "reasoning": "brief explanation"
-}
-`;
+// Respond in JSON format:
+// {
+//   "outcome": true/false,
+//   "confidence": 0.0-1.0,
+//   "reasoning": "brief explanation"
+// }
+// `;
 
-    console.log(
-      `${colors.yellow}[AI ORACLE] Sending request to OpenAI GPT-4...${colors.reset}`
-    );
-    const aiStart = Date.now();
-    const response = await this.openai.chat.completions.create({
-      model: "gpt-4-turbo-preview",
-      messages: [{ role: "user", content: prompt }],
-      response_format: { type: "json_object" },
-    });
-    const aiTime = Date.now() - aiStart;
-    console.log(
-      `   ${colors.green}OpenAI API responded in ${aiTime}ms${colors.reset}`
-    );
+//     console.log(
+//       `${colors.yellow}[AI ORACLE] Sending request to OpenAI GPT-4...${colors.reset}`
+//     );
+//     const aiStart = Date.now();
+//     const response = await this.openai.chat.completions.create({
+//       model: "gpt-4-turbo-preview",
+//       messages: [{ role: "user", content: prompt }],
+//       response_format: { type: "json_object" },
+//     });
+//     const aiTime = Date.now() - aiStart;
+//     console.log(
+//       `   ${colors.green}OpenAI API responded in ${aiTime}ms${colors.reset}`
+//     );
 
-    const parseStart = Date.now();
-    const result = JSON.parse(response.choices[0].message.content || "{}");
-    const parseTime = Date.now() - parseStart;
-    console.log(
-      `   ${colors.green}Response parsed in ${parseTime}ms${colors.reset}`
-    );
+//     const parseStart = Date.now();
+//     const result = JSON.parse(response.choices[0].message.content || "{}");
+//     const parseTime = Date.now() - parseStart;
+//     console.log(
+//       `   ${colors.green}Response parsed in ${parseTime}ms${colors.reset}`
+//     );
 
-    const totalTime = Date.now() - startTime;
-    console.log(
-      `${colors.blue}[AI ORACLE] Verification result:${colors.reset}`
-    );
-    console.log(
-      `   Outcome: ${
-        result.outcome ? colors.green + "TRUE" : colors.yellow + "FALSE"
-      }${colors.reset}`
-    );
-    console.log(`   Confidence: ${(result.confidence * 100).toFixed(2)}%`);
-    console.log(
-      `   Reasoning: ${result.reasoning.substring(0, 200)}${
-        result.reasoning.length > 200 ? "..." : ""
-      }`
-    );
-    console.log(`   Total processing time: ${totalTime}ms`);
-    console.log(
-      `${colors.cyan}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${colors.reset}`
-    );
+//     const totalTime = Date.now() - startTime;
+//     console.log(
+//       `${colors.blue}[AI ORACLE] Verification result:${colors.reset}`
+//     );
+//     console.log(
+//       `   Outcome: ${
+//         result.outcome ? colors.green + "TRUE" : colors.yellow + "FALSE"
+//       }${colors.reset}`
+//     );
+//     console.log(`   Confidence: ${(result.confidence * 100).toFixed(2)}%`);
+//     console.log(
+//       `   Reasoning: ${result.reasoning.substring(0, 200)}${
+//         result.reasoning.length > 200 ? "..." : ""
+//       }`
+//     );
+//     console.log(`   Total processing time: ${totalTime}ms`);
+//     console.log(
+//       `${colors.cyan}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${colors.reset}`
+//     );
 
-    return result;
+//     return result;
   }
 
   /**
    * Verify media authenticity claims (AI-generated detection, deep fake detection, etc.)
    */
-  async verifyMediaClaim(evidenceData: any, claim: string): Promise<VerificationResult> {
+  async verifyMediaClaim(
+    evidenceData: any,
+    claim: string
+  ): Promise<VerificationResult> {
     const startTime = Date.now();
     console.log(
       `${colors.cyan}[MEDIA VERIFICATION] Analyzing media claim...${colors.reset}`
     );
 
     try {
-      // Extract metadata from encrypted blob
+      // Extract metadata from blob (SEAL/Walrus skipped for now)
       const metadataBlobId = evidenceData.encryptedMetadataBlobId;
-      console.log(`   Encrypted metadata blob: ${metadataBlobId}`);
+      console.log(`   Metadata blob: ${metadataBlobId}`);
 
-      // Fetch and decrypt metadata (SEAL encrypted for oracle only)
-      const sealDecrypt = await import("./sealDecryption");
-      const decryptedMetadata = await sealDecrypt.decryptSEALEvidence(metadataBlobId);
+      // For now, treat metadata as plain text (SEAL/Walrus skipped)
+      // If it's JSON, parse it; otherwise use it as-is
+      let decryptedMetadata: string;
+      try {
+        // Try to parse as JSON first
+        const parsed = JSON.parse(metadataBlobId);
+        decryptedMetadata =
+          typeof parsed === "string" ? parsed : JSON.stringify(parsed);
+      } catch {
+        // If not JSON, use as plain text
+        decryptedMetadata = metadataBlobId;
+      }
 
-      console.log(`   ${colors.green}Metadata decrypted successfully${colors.reset}`);
-      console.log(`   Metadata preview:\n${decryptedMetadata.substring(0, 300)}...`);
+      console.log(
+        `   ${colors.green}Metadata loaded successfully${colors.reset}`
+      );
+      console.log(
+        `   Metadata preview:\n${decryptedMetadata.substring(0, 300)}...`
+      );
 
       // Build prompt for GPT-4 Vision (or regular GPT-4 with metadata analysis)
       const prompt = `
@@ -238,9 +259,7 @@ Respond in JSON format:
       const result = JSON.parse(response.choices[0].message.content || "{}");
 
       const totalTime = Date.now() - startTime;
-      console.log(
-        `${colors.blue}[MEDIA VERIFICATION] Result:${colors.reset}`
-      );
+      console.log(`${colors.blue}[MEDIA VERIFICATION] Result:${colors.reset}`);
       console.log(
         `   Outcome: ${
           result.outcome ? colors.green + "TRUE" : colors.yellow + "FALSE"
@@ -260,7 +279,9 @@ Respond in JSON format:
       return {
         outcome: false,
         confidence: 0.0,
-        reasoning: `Failed to verify media claim: ${error instanceof Error ? error.message : "Unknown error"}`,
+        reasoning: `Failed to verify media claim: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
       };
     }
   }

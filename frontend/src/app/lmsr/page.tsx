@@ -1,19 +1,28 @@
-'use client';
+"use client";
 
-import { WalletButton } from '@/components/WalletButton';
-import { LMSRCreateMarketForm } from '@/components/LMSRCreateMarketForm';
-import { MarketDiscovery } from '@/components/MarketDiscovery';
-import { useLMSRMarkets } from '@/hooks/useLMSRMarkets';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { LoadingState } from '@/components/ui/loading-state';
-import { ErrorState } from '@/components/ui/error-state';
-import { useCurrentAccount, useSignAndExecuteTransaction } from '@mysten/dapp-kit';
-import { Transaction } from '@mysten/sui/transactions';
-import { PACKAGE_ID } from '@/lib/suiClient';
-import { useToast } from '@/hooks/useToast';
-import { Spinner } from '@/components/ui/spinner';
+import { WalletButton } from "@/components/WalletButton";
+import { LMSRCreateMarketForm } from "@/components/LMSRCreateMarketForm";
+import { MarketDiscovery } from "@/components/MarketDiscovery";
+import { useLMSRMarkets } from "@/hooks/useLMSRMarkets";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { LoadingState } from "@/components/ui/loading-state";
+import { ErrorState } from "@/components/ui/error-state";
+import {
+  useCurrentAccount,
+  useSignAndExecuteTransaction,
+} from "@mysten/dapp-kit";
+import { Transaction } from "@mysten/sui/transactions";
+import { PACKAGE_ID } from "@/lib/suiClient";
+import { useToast } from "@/hooks/useToast";
+import { Spinner } from "@/components/ui/spinner";
 
 export default function LMSRPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -25,21 +34,21 @@ export default function LMSRPage() {
 
   const createTestMarket = async () => {
     if (!account) {
-      showToast('Please connect your wallet first', 'error');
+      showToast("Please connect your wallet first", "error");
       return;
     }
 
     setIsCreatingTestMarket(true);
 
     try {
-      // Default test market values
+      // Default test market values - one-click creation with defaults
       const now = Date.now();
-      const closeTime = now + (24 * 60 * 60 * 1000); // 1 day from now
-      const resolveTime = closeTime + (24 * 60 * 60 * 1000); // 2 days from now
+      const closeTime = now + 24 * 60 * 60 * 1000; // 1 day from now
+      const resolveTime = closeTime + 24 * 60 * 60 * 1000; // 2 days from now
       const testStatement = `Test Market ${new Date().toLocaleString()}`;
-      const testWalrusCid = 'test-market-no-walrus-' + Date.now(); // Skip Walrus
-      const liquidityParam = 100; // Small b for testing
-      const fundingSUI = Math.floor(0.1 * 1_000_000_000); // 0.1 SUI
+      const testWalrusCid = "test-market-no-walrus-" + Date.now(); // Skip Walrus upload
+      const liquidityParam = Math.floor(0.1 * 1_000_000_000); // b = 0.1 SUI = 100,000,000 MIST
+      const fundingSUI = 1_000_000_000; // 1 SUI (minimum for b = 0.1)
 
       const tx = new Transaction();
       const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(fundingSUI)]);
@@ -60,22 +69,22 @@ export default function LMSRPage() {
         { transaction: tx },
         {
           onSuccess: (result) => {
-            console.log('Test market created:', result);
-            showToast('Test market created successfully! 🎉', 'success');
+            console.log("Test market created:", result);
+            showToast("Test market created successfully! 🎉", "success");
             setIsCreatingTestMarket(false);
             // Refresh markets list
             setTimeout(() => refetch(), 2000);
           },
           onError: (error) => {
-            console.error('Error creating test market:', error);
-            showToast('Error creating test market: ' + error.message, 'error');
+            console.error("Error creating test market:", error);
+            showToast("Error creating test market: " + error.message, "error");
             setIsCreatingTestMarket(false);
           },
         }
       );
     } catch (error: any) {
-      console.error('Error in test market creation:', error);
-      showToast('Failed to create test market: ' + error.message, 'error');
+      console.error("Error in test market creation:", error);
+      showToast("Failed to create test market: " + error.message, "error");
       setIsCreatingTestMarket(false);
     }
   };
@@ -139,7 +148,7 @@ export default function LMSRPage() {
                   Creating Test Market...
                 </span>
               ) : (
-                '⚡ Quick Test Market (0.1 SUI)'
+                "⚡ Quick Test Market (b=0.1, 1 SUI)"
               )}
             </Button>
             <Button
@@ -147,7 +156,7 @@ export default function LMSRPage() {
               size="lg"
               className="min-h-12"
             >
-              {showCreateForm ? 'Hide Form' : 'Create New LMSR Market'}
+              {showCreateForm ? "Hide Form" : "Create New LMSR Market"}
             </Button>
           </div>
         </header>
@@ -159,14 +168,21 @@ export default function LMSRPage() {
         )}
 
         {loading ? (
-          <LoadingState message="Loading markets from blockchain..." size="lg" />
+          <LoadingState
+            message="Loading markets from blockchain..."
+            size="lg"
+          />
         ) : error ? (
           <ErrorState
             title="Failed to Load Markets"
             message={error}
             onRetry={refetch}
             retryLabel="Reload Markets"
-            type={error.includes('network') || error.includes('connection') ? 'network' : 'error'}
+            type={
+              error.includes("network") || error.includes("connection")
+                ? "network"
+                : "error"
+            }
           />
         ) : (
           <div>

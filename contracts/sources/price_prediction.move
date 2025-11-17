@@ -3,11 +3,10 @@
 /// Uses multi-outcome LMSR with price ranges as outcomes
 module aletheia::price_prediction;
 
-use sui::coin::{Self, Coin};
+use sui::coin::Coin;
 use sui::sui::SUI;
-use sui::event;
 use std::string::{Self, String};
-use aletheia::multi_outcome_lmsr::{Self, AdminCap, MultiOutcomeLMSRMarket};
+use aletheia::multi_outcome_lmsr::{Self, AdminCap};
 
 // Error codes
 const EInvalidAsset: u64 = 1;
@@ -28,6 +27,7 @@ const TIMEFRAME_1W: u64 = 604_800_000;
 const TIMEFRAME_1M: u64 = 2_592_000_000;
 
 /// Price prediction market created event
+#[allow(unused_field)]
 public struct PricePredictionMarketCreated has copy, drop {
     market_id: ID,
     asset: String,
@@ -39,7 +39,7 @@ public struct PricePredictionMarketCreated has copy, drop {
 
 /// Create a price prediction market
 /// Example: "BTC price in 24H" with ranges: ["<$95k", "$95k-$100k", "$100k-$105k", ">$105k"]
-public entry fun create_price_prediction_market(
+public fun create_price_prediction_market(
     asset: String, // "BTC", "ETH", "SUI", "SOL"
     timeframe_ms: u64, // Time from now to prediction (e.g., 86400000 for 24H)
     price_ranges: vector<String>, // Price ranges as outcome options
@@ -50,12 +50,16 @@ public entry fun create_price_prediction_market(
     ctx: &mut TxContext,
 ) {
     // Validate asset
-    let asset_bytes = string::bytes(&asset);
+    let asset_bytes = string::as_bytes(&asset);
+    let asset_btc = ASSET_BTC;
+    let asset_eth = ASSET_ETH;
+    let asset_sui = ASSET_SUI;
+    let asset_sol = ASSET_SOL;
     assert!(
-        asset_bytes == &ASSET_BTC ||
-        asset_bytes == &ASSET_ETH ||
-        asset_bytes == &ASSET_SUI ||
-        asset_bytes == &ASSET_SOL,
+        asset_bytes == &asset_btc ||
+        asset_bytes == &asset_eth ||
+        asset_bytes == &asset_sui ||
+        asset_bytes == &asset_sol,
         EInvalidAsset
     );
 
@@ -80,13 +84,13 @@ public entry fun create_price_prediction_market(
 
     // Build market statement
     let timeframe_str = get_timeframe_string(timeframe_ms);
-    let statement = string::utf8(b"Price of ");
+    let mut statement = string::utf8(b"Price of ");
     string::append(&mut statement, asset);
     string::append(&mut statement, string::utf8(b" in "));
     string::append(&mut statement, timeframe_str);
 
     // Evidence blob (contains current price and asset info)
-    let evidence = string::utf8(b"{\"asset\":\"");
+    let mut evidence = string::utf8(b"{\"asset\":\"");
     string::append(&mut evidence, asset);
     string::append(&mut evidence, string::utf8(b"\",\"current_price\":"));
     string::append(&mut evidence, u64_to_string(current_price));
@@ -180,7 +184,7 @@ public fun generate_price_ranges(
     let start_price = current_price_cents - (range_width_cents / 2);
 
     // First range: < start_price
-    let first_range = string::utf8(b"< $");
+    let mut first_range = string::utf8(b"< $");
     string::append(&mut first_range, format_price(start_price));
     vector::push_back(&mut ranges, first_range);
 
@@ -190,7 +194,7 @@ public fun generate_price_ranges(
         let lower = start_price + (i * range_width_cents);
         let upper = lower + range_width_cents;
 
-        let range = string::utf8(b"$");
+        let mut range = string::utf8(b"$");
         string::append(&mut range, format_price(lower));
         string::append(&mut range, string::utf8(b" - $"));
         string::append(&mut range, format_price(upper));
@@ -201,7 +205,7 @@ public fun generate_price_ranges(
 
     // Last range: > end_price
     let end_price = start_price + ((range_count - 2) * range_width_cents);
-    let last_range = string::utf8(b"> $");
+    let mut last_range = string::utf8(b"> $");
     string::append(&mut last_range, format_price(end_price));
     vector::push_back(&mut ranges, last_range);
 

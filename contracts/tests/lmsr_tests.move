@@ -107,3 +107,66 @@ fun test_buy_yes_small_trade_succeeds() {
 
     ts::end(scenario);
 }
+
+#[test]
+fun test_probability_updates_in_basis_points() {
+    let mut scenario = ts::begin(ADMIN);
+
+    // Setup treasury
+    ts::next_tx(&mut scenario, ADMIN);
+    {
+        let treasury = lmsr_simple::create_treasury_for_testing(ts::ctx(&mut scenario));
+        lmsr_simple::share_treasury_for_testing(treasury);
+    };
+
+    // Create market with liquidity param in mist (0.01 SUI)
+    ts::next_tx(&mut scenario, ADMIN);
+    {
+        let statement = string::utf8(b"Probability update regression");
+        let walrus_cid = string::utf8(b"cid");
+        let liquidity_param = 10_000_000; // 0.01 SUI expressed in mist
+        let initial_funding = coin::mint_for_testing<SUI>(10_000_000, ts::ctx(&mut scenario));
+        let close_time = 1000000;
+        let resolve_time = 2000000;
+
+        lmsr_simple::create_market(
+            statement,
+            close_time,
+            resolve_time,
+            walrus_cid,
+            liquidity_param,
+            initial_funding,
+            ts::ctx(&mut scenario),
+        );
+    };
+
+    // Execute YES purchase
+    ts::next_tx(&mut scenario, USER);
+    {
+        let mut market = ts::take_shared<SimpleLMSRMarket>(&scenario);
+        let mut treasury = ts::take_shared<ProtocolTreasury>(&scenario);
+        let payment = coin::mint_for_testing<SUI>(10_000_000, ts::ctx(&mut scenario));
+
+        lmsr_simple::buy_yes(
+            &mut market,
+            &mut treasury,
+            10_000_000, // 0.01 SUI in mist
+            payment,
+            ts::ctx(&mut scenario),
+        );
+
+        ts::return_shared(market);
+        ts::return_shared(treasury);
+    };
+
+    // Verify probability moved above 50%
+    ts::next_tx(&mut scenario, ADMIN);
+    {
+        let market = ts::take_shared<SimpleLMSRMarket>(&scenario);
+        let probability = lmsr_simple::get_probability_yes(&market);
+        assert!(probability > 5000, probability);
+        ts::return_shared(market);
+    };
+
+    ts::end(scenario);
+}
