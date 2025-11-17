@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { AdminNav } from "@/components/AdminNav";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -204,6 +205,8 @@ export default function OracleResolutionPage() {
     return (
       <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
         <div className="max-w-7xl mx-auto">
+          <AdminNav />
+
           <Alert>
             <Info className="h-4 w-4" />
             <AlertDescription>
@@ -218,6 +221,9 @@ export default function OracleResolutionPage() {
   return (
     <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
       <div className="max-w-7xl mx-auto">
+        {/* Admin Navigation */}
+        <AdminNav />
+
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">

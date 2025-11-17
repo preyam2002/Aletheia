@@ -10,6 +10,7 @@
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "devs": "npm run build && npm run dev",
     "watch": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "seed:oracles": "ts-node src/scripts/seedOracles.ts",
     "lint": "eslint src/**/*.ts",
     "lint:fix": "eslint src/**/*.ts --fix"
   },
