@@ -1,0 +1,181 @@
+import { useState, useEffect, useCallback } from "react";
+import { withRetry, formatErrorMessage } from "@/lib/utils";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
+
+export interface Market {
+  id: string;
+  statement: string;
+  creator: string;
+  createdAt: number;
+  closeTime: number;
+  resolveTime: number;
+  walrusCid: string;
+  liquidityParam: number;
+  qYes: number;
+  qNo: number;
+  isResolved: boolean;
+  outcome?: boolean;
+  probabilityYes: number; // in basis points (0-10000)
+  category?: string;
+  privacyMode?: string;
+  sealEnabled?: boolean;
+  nautilusEnabled?: boolean;
+  anonymizeTraders?: boolean;
+}
+
+interface BackendMarket {
+  marketId: string;
+  statement: string;
+  creator: string;
+  createdAt: number;
+  closeTime: number;
+  resolveTime: number;
+  walrusCid: string;
+  liquidityParam: number;
+  isResolved: boolean;
+  outcome?: boolean;
+  category?: string;
+  privacyMode?: string;
+  sealEnabled?: boolean;
+  nautilusEnabled?: boolean;
+  anonymizeTraders?: boolean;
+}
+
+interface ProbabilityData {
+  probabilityYes: number;
+  qYes: number;
+  qNo: number;
+}
+
+export function useMarkets() {
+  const [markets, setMarkets] = useState<Market[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchMarkets = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      console.log(
+        "Fetching markets from backend API:",
+        `${API_URL}/api/markets`
+      );
+
+      // Fetch all markets from backend with retry logic
+      const response = await withRetry(
+        () => fetch(`${API_URL}/api/markets`),
+        {
+          maxAttempts: 3,
+          delayMs: 1000,
+          exponentialBackoff: true,
+          onRetry: (attempt, error) => {
+            console.log(`Retry attempt ${attempt} after error:`, error.message);
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch markets: ${response.statusText}`);
+      }
+
+      const backendMarkets: BackendMarket[] = await response.json();
+      console.log(`Fetched ${backendMarkets.length} markets from backend`);
+
+      // Fetch current probability for each market
+      const marketsWithProbability = await Promise.all(
+        backendMarkets.map(async (market): Promise<Market | null> => {
+          try {
+            // Fetch current probability
+            const probResponse = await fetch(
+              `${API_URL}/api/markets/${market.marketId}/probability/current`
+            );
+
+            let probabilityData: ProbabilityData;
+            if (probResponse.ok) {
+              probabilityData = await probResponse.json();
+            } else {
+              // Fallback to 50/50 if no probability data yet
+              probabilityData = {
+                probabilityYes: 5000,
+                qYes: 0,
+                qNo: 0,
+              };
+            }
+
+            return {
+              id: market.marketId,
+              statement: market.statement,
+              creator: market.creator,
+              createdAt: market.createdAt,
+              closeTime: market.closeTime,
+              resolveTime: market.resolveTime,
+              walrusCid: market.walrusCid,
+              liquidityParam: market.liquidityParam,
+              qYes: probabilityData.qYes,
+              qNo: probabilityData.qNo,
+              isResolved: market.isResolved,
+              outcome: market.outcome,
+              probabilityYes: probabilityData.probabilityYes,
+              category: market.category,
+              privacyMode: market.privacyMode,
+              sealEnabled: market.sealEnabled,
+              nautilusEnabled: market.nautilusEnabled,
+              anonymizeTraders: market.anonymizeTraders,
+            };
+          } catch (err) {
+            console.warn(
+              `Failed to fetch probability for market ${market.marketId}:`,
+              err
+            );
+            // Return market with default probability
+            return {
+              id: market.marketId,
+              statement: market.statement,
+              creator: market.creator,
+              createdAt: market.createdAt,
+              closeTime: market.closeTime,
+              resolveTime: market.resolveTime,
+              walrusCid: market.walrusCid,
+              liquidityParam: market.liquidityParam,
+              qYes: 0,
+              qNo: 0,
+              isResolved: market.isResolved,
+              outcome: market.outcome,
+              probabilityYes: 5000, // 50% default
+              category: market.category,
+              privacyMode: market.privacyMode,
+              sealEnabled: market.sealEnabled,
+              nautilusEnabled: market.nautilusEnabled,
+              anonymizeTraders: market.anonymizeTraders,
+            };
+          }
+        })
+      );
+
+      const validMarkets = marketsWithProbability.filter(
+        (m): m is Market => m !== null
+      );
+
+      // Sort by creation time (newest first)
+      validMarkets.sort((a, b) => b.createdAt - a.createdAt);
+
+      console.log(`Successfully loaded ${validMarkets.length} markets`);
+      setMarkets(validMarkets);
+    } catch (err) {
+      console.error("Error fetching markets:", err);
+      const errorMessage = formatErrorMessage(err);
+      setError(errorMessage);
+      setMarkets([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchMarkets();
+  }, [fetchMarkets]);
+
+  return { markets, loading, error, refetch: fetchMarkets };
+}

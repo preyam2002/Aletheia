@@ -1,9 +1,10 @@
 "use client";
 
 import { WalletButton } from "@/components/WalletButton";
+import { CreateMarketForm } from "@/components/CreateMarketForm";
 import { LMSRCreateMarketForm } from "@/components/LMSRCreateMarketForm";
 import { MarketDiscovery } from "@/components/MarketDiscovery";
-import { useLMSRMarkets } from "@/hooks/useLMSRMarkets";
+import { useMarkets } from "@/hooks/useMarkets";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,9 +25,9 @@ import { PACKAGE_ID } from "@/lib/suiClient";
 import { useToast } from "@/hooks/useToast";
 import { Spinner } from "@/components/ui/spinner";
 
-export default function LMSRPage() {
+export default function MarketsPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const { markets, loading, error, refetch } = useLMSRMarkets();
+  const { markets, loading, error, refetch } = useMarkets();
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();

@@ -22,7 +22,7 @@ const navigation = [
   { name: 'Create Market', href: '/create-market', icon: PlusCircle },
   { name: 'Price Game', href: '/price-game', icon: Zap },
   { name: 'Yield Vault', href: '/yield', icon: Sparkles },
-  { name: 'All Markets', href: '/lmsr', icon: BarChart3 },
+  { name: 'All Markets', href: '/markets', icon: BarChart3 },
   { name: 'Data Marketplace', href: '/marketplace', icon: Database },
   { name: 'My Earnings', href: '/earnings', icon: TrendingUp },
   { name: 'Portfolio', href: '/portfolio', icon: Wallet },
