@@ -5,14 +5,14 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "cyber-mono inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-bold uppercase transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "cyber-mono inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
           "neon-border bg-black text-cyan-400 hover:bg-cyan-400 hover:text-black",
         destructive:
-          "border-2 border-red-500 bg-black text-red-500 shadow-[0_0_5px_#ff0000,0_0_10px_#ff0000,inset_0_0_5px_#ff0000] hover:bg-red-500 hover:text-black",
+          "border border-red-500/40 bg-black text-red-500 shadow-[0_0_4px_rgba(255,0,0,0.15),inset_0_0_2px_rgba(255,0,0,0.08)] hover:bg-red-950/20 hover:border-red-500",
         outline:
           "neon-border bg-black text-cyan-400 hover:bg-cyan-950/20",
         secondary:
@@ -22,7 +22,7 @@ const buttonVariants = cva(
         success:
           "neon-border-green bg-black text-green-400 hover:bg-green-400 hover:text-black",
         warning:
-          "border-2 border-yellow-400 bg-black text-yellow-400 shadow-[0_0_5px_#ffff00,0_0_10px_#ffff00,inset_0_0_5px_#ffff00] hover:bg-yellow-400 hover:text-black",
+          "border border-yellow-400/40 bg-black text-yellow-400 shadow-[0_0_4px_rgba(255,255,0,0.15),inset_0_0_2px_rgba(255,255,0,0.08)] hover:bg-yellow-950/20 hover:border-yellow-400",
       },
       size: {
         default: "h-9 px-4 py-2",

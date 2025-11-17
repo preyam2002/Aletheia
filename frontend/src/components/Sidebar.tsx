@@ -133,21 +133,18 @@ export function Sidebar() {
           damping: 30,
         }}
         className={cn(
-          'fixed left-0 top-0 h-full w-64 bg-black/90 border-r-2 border-cyan-400 z-40 backdrop-blur-xl',
-          'lg:translate-x-0 shadow-[0_0_20px_rgba(0,255,255,0.3)]'
+          'fixed left-0 top-0 h-full w-64 bg-black/90 border-r border-cyan-400/40 z-40 backdrop-blur-xl',
+          'lg:translate-x-0 shadow-[0_0_8px_rgba(0,217,255,0.15)]'
         )}
       >
         <div className="flex flex-col h-full">
-          {/* Logo Header - Terminal Style */}
+          {/* Logo Header */}
           <motion.div
-            className="p-6 border-b-2 border-cyan-400"
+            className="p-6 border-b border-cyan-400/40"
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1, duration: 0.5 }}
           >
-            <div className="cyber-mono text-xs text-cyan-400/60 mb-2">
-              $ ssh user@aletheia.sui
-            </div>
             <div className="flex items-center gap-3">
               <motion.div
                 animate={{
@@ -159,13 +156,13 @@ export function Sidebar() {
                   ease: "linear",
                 }}
               >
-                <Eye className="h-8 w-8 text-cyan-400 drop-shadow-[0_0_10px_rgba(0,255,255,0.8)]" />
+                <Eye className="h-8 w-8 text-cyan-400 drop-shadow-[0_0_4px_rgba(0,217,255,0.4)]" />
               </motion.div>
               <div>
-                <h2 className="cyber-title text-xl text-cyan-400 neon-text">
+                <h2 className="cyber-title text-xl text-cyan-400">
                   ALETHEIA
                 </h2>
-                <p className="cyber-mono text-xs text-pink-400 mt-0.5 terminal-cursor">_MARKETS</p>
+                <p className="cyber-mono text-xs text-pink-400 mt-0.5">Markets</p>
               </div>
             </div>
           </motion.div>
@@ -184,10 +181,10 @@ export function Sidebar() {
                   <Link
                     href={item.href}
                     className={cn(
-                      'cyber-mono flex items-center gap-3 px-4 py-3 transition-all duration-300 group relative overflow-hidden text-xs uppercase',
+                      'cyber-mono flex items-center gap-3 px-4 py-3 transition-all duration-300 group relative overflow-hidden text-sm',
                       isActive
-                        ? 'bg-cyan-950/20 text-cyan-400 border-2 border-cyan-400 shadow-[0_0_5px_#00ffff,inset_0_0_5px_#00ffff]'
-                        : 'text-cyan-400/60 hover:bg-cyan-950/10 hover:text-cyan-400 border-2 border-transparent'
+                        ? 'bg-cyan-950/20 text-cyan-400 border border-cyan-400/40 shadow-[0_0_4px_rgba(0,217,255,0.15),inset_0_0_2px_rgba(0,217,255,0.08)]'
+                        : 'text-cyan-400/60 hover:bg-cyan-950/10 hover:text-cyan-400 border border-transparent'
                     )}
                   >
                     {isActive && (
@@ -208,46 +205,32 @@ export function Sidebar() {
                     >
                       <item.icon className="h-4 w-4" />
                     </motion.div>
-                    <span className="font-bold relative z-10">&gt; {item.name}</span>
-                    {isActive && (
-                      <motion.div
-                        className="ml-auto text-cyan-400 terminal-cursor"
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        transition={{
-                          type: "spring",
-                          stiffness: 500,
-                          damping: 15,
-                        }}
-                      >
-                        _
-                      </motion.div>
-                    )}
+                    <span className="font-medium relative z-10">{item.name}</span>
                   </Link>
                 </motion.div>
               );
             })}
           </nav>
 
-          {/* Footer Info - Terminal Style */}
+          {/* Footer Info */}
           <motion.div
-            className="p-4 border-t-2 border-cyan-400 space-y-3 bg-black/50"
+            className="p-4 border-t border-cyan-400/40 space-y-3 bg-black/50"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4, duration: 0.5 }}
           >
             <div className="cyber-mono text-xs text-cyan-400/60 text-center space-y-1">
               <p className="flex items-center justify-center gap-2">
-                <span className="text-green-400 terminal-cursor">●</span>
-                <span className="text-green-400">ONLINE</span>
+                <span className="text-green-400">●</span>
+                <span className="text-green-400">Online</span>
               </p>
               <p className="flex items-center justify-center gap-2">
                 <span className="text-cyan-400">●</span>
-                <span>BLOCKCHAIN_POWERED</span>
+                <span>Blockchain Powered</span>
               </p>
               <p className="flex items-center justify-center gap-2">
                 <span className="text-pink-400">●</span>
-                <span>SMART_PRICING</span>
+                <span>Smart Pricing</span>
               </p>
             </div>
           </motion.div>

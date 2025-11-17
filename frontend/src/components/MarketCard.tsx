@@ -419,12 +419,11 @@ export function MarketCard({ market }: MarketCardProps) {
 
   return (
     <Card className="group cursor-pointer p-6 hover:bg-cyan-950/20">
-      {/* Terminal Header */}
+      {/* Header */}
       <div className="cyber-mono text-xs flex items-center gap-4 mb-4 text-cyan-400/60">
-        <span>[{new Date(market.createTime).toISOString().split('T')[0]}]</span>
-        <span>PID: {String(market.id.slice(-5))}</span>
+        <span>{new Date(market.createTime).toISOString().split('T')[0]}</span>
         <span className={`text-${market.isResolved ? 'green' : isClosed ? 'yellow' : 'green'}-400`}>
-          [{market.isResolved ? 'RESOLVED' : isClosed ? 'CLOSED' : 'ACTIVE'}]
+          {market.isResolved ? 'Resolved' : isClosed ? 'Closed' : 'Active'}
         </span>
         <Badge variant="secondary" className="text-pink-400">
           {market.category}
@@ -432,13 +431,13 @@ export function MarketCard({ market }: MarketCardProps) {
       </div>
 
       {/* Market Statement */}
-      <h3 className="cyber-audio text-2xl text-white mb-4 leading-tight group-hover:neon-text transition-all">
+      <h3 className="cyber-audio text-2xl text-white mb-4 leading-tight transition-all">
         {market.statement}
       </h3>
 
       {/* Creator Info */}
       <div className="cyber-mono text-xs text-cyan-400/60 mb-4">
-        <span className="text-cyan-400/60">&gt; CREATOR:</span>{" "}
+        <span className="text-cyan-400/60">Creator:</span>{" "}
         <span className="text-cyan-400">{market.creator.slice(0, 6)}...{market.creator.slice(-4)}</span>
       </div>
 
@@ -496,54 +495,50 @@ export function MarketCard({ market }: MarketCardProps) {
             {/* Data Grid */}
             <div className="grid grid-cols-4 gap-4 mb-4">
               <div className="border border-cyan-400/30 p-3 bg-cyan-950/20">
-                <div className="cyber-mono text-xs text-cyan-400/60 mb-1">PROBABILITY</div>
-                <div className="cyber-title text-3xl text-cyan-400 neon-text">
+                <div className="cyber-mono text-xs text-cyan-400/60 mb-1">Probability</div>
+                <div className="cyber-title text-3xl text-cyan-400">
                   {yesOdds.toFixed(0)}<span className="text-lg">%</span>
                 </div>
               </div>
 
               <div className="border border-pink-400/30 p-3 bg-pink-950/20">
-                <div className="cyber-mono text-xs text-pink-400/60 mb-1">YES POOL</div>
-                <div className="cyber-title text-2xl text-pink-400 neon-pink">
+                <div className="cyber-mono text-xs text-pink-400/60 mb-1">Yes Pool</div>
+                <div className="cyber-title text-2xl text-pink-400">
                   {(market.yesPool / 1_000_000_000).toFixed(2)}
                 </div>
               </div>
 
               <div className="border border-green-400/30 p-3 bg-green-950/20">
-                <div className="cyber-mono text-xs text-green-400/60 mb-1">NO POOL</div>
+                <div className="cyber-mono text-xs text-green-400/60 mb-1">No Pool</div>
                 <div className="cyber-title text-2xl text-green-400">
                   {(market.noPool / 1_000_000_000).toFixed(2)}
                 </div>
               </div>
 
               <div className="border border-yellow-400/30 p-3 bg-yellow-950/20">
-                <div className="cyber-mono text-xs text-yellow-400/60 mb-1">TOTAL</div>
+                <div className="cyber-mono text-xs text-yellow-400/60 mb-1">Total</div>
                 <div className="cyber-title text-2xl text-yellow-400">
                   {(totalPool / 1_000_000_000).toFixed(2)}
                 </div>
               </div>
             </div>
 
-            {/* Progress Bar - ASCII Style */}
+            {/* Progress Bar */}
             <div className="mb-4">
               <div className="cyber-mono text-xs text-cyan-400/60 mb-1">
-                PREDICTION_CONFIDENCE: {yesOdds.toFixed(0)}%
+                Confidence: {yesOdds.toFixed(0)}%
               </div>
               <div className="flex items-center gap-2">
-                <div className="flex-1 h-6 bg-black border border-cyan-400 relative overflow-hidden">
+                <div className="flex-1 h-6 bg-black border border-cyan-400/40 relative overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-cyan-400 to-pink-500 transition-all duration-500"
                     style={{
                       width: `${yesOdds}%`,
-                      boxShadow: `0 0 10px ${yesOdds > 50 ? '#00ffff' : '#ff00ff'}`,
+                      boxShadow: `0 0 4px ${yesOdds > 50 ? 'rgba(0,217,255,0.2)' : 'rgba(255,100,255,0.2)'}`,
                     }}
                   />
-                  {/* ASCII Fill */}
-                  <div className="absolute inset-0 flex items-center px-1 cyber-mono text-xs text-white mix-blend-difference">
-                    {Array(Math.floor(yesOdds / 5)).fill('█').join('')}
-                  </div>
                 </div>
-                <span className="cyber-mono text-cyan-400 text-sm">[{yesOdds.toFixed(0)}%]</span>
+                <span className="cyber-mono text-cyan-400 text-sm">{yesOdds.toFixed(0)}%</span>
               </div>
             </div>
 
@@ -629,14 +624,14 @@ export function MarketCard({ market }: MarketCardProps) {
                     variant={stakeSide ? "success" : "outline"}
                     className="flex-1"
                   >
-                    &gt; YES
+                    Yes
                   </Button>
                   <Button
                     onClick={() => setStakeSide(false)}
                     variant={!stakeSide ? "destructive" : "outline"}
                     className="flex-1"
                   >
-                    &gt; NO
+                    No
                   </Button>
                 </div>
 
@@ -645,7 +640,7 @@ export function MarketCard({ market }: MarketCardProps) {
                     type="number"
                     value={stakeAmount}
                     onChange={(e) => setStakeAmount(e.target.value)}
-                    placeholder="AMOUNT_IN_SUI"
+                    placeholder="Amount in SUI"
                     className="flex-1"
                     step="0.1"
                     min="0"
@@ -658,10 +653,10 @@ export function MarketCard({ market }: MarketCardProps) {
                     {isBuying ? (
                       <span className="flex items-center gap-2">
                         <Spinner size="sm" />
-                        BUYING...
+                        Buying...
                       </span>
                     ) : (
-                      "&gt; EXECUTE_TRADE()"
+                      "Execute Trade"
                     )}
                   </Button>
                 </div>

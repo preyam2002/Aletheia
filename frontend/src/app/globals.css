@@ -7,7 +7,7 @@
 body {
   font-family: 'Share Tech Mono', monospace;
   background-color: #000000;
-  color: #00ffff;
+  color: #a0d8e8;
 }
 
 /* Cyberpunk font classes */
@@ -45,94 +45,79 @@ body {
     @apply gradient-text animate-gradient;
   }
 
-  /* Neon text effects - Cyberpunk */
+  /* Neon text effects - Subtle Professional */
   .neon-text {
     text-shadow:
-      0 0 5px #00ffff,
-      0 0 10px #00ffff,
-      0 0 20px #00ffff,
-      0 0 40px #00ffff;
+      0 0 4px rgba(0, 217, 255, 0.4),
+      0 0 8px rgba(0, 217, 255, 0.2);
   }
 
   .neon-pink {
     text-shadow:
-      0 0 5px #ff00ff,
-      0 0 10px #ff00ff,
-      0 0 20px #ff00ff;
+      0 0 4px rgba(255, 100, 255, 0.4),
+      0 0 8px rgba(255, 100, 255, 0.2);
   }
 
   .neon-green {
     text-shadow:
-      0 0 5px #00ff00,
-      0 0 10px #00ff00,
-      0 0 20px #00ff00;
+      0 0 4px rgba(100, 255, 100, 0.4),
+      0 0 8px rgba(100, 255, 100, 0.2);
   }
 
   .text-neon-cyan {
-    color: #00ffff;
+    color: #00d9ff;
     text-shadow:
-      0 0 5px #00ffff,
-      0 0 10px #00ffff,
-      0 0 20px #00ffff,
-      0 0 40px #00ffff;
+      0 0 4px rgba(0, 217, 255, 0.3);
   }
 
   .text-neon-magenta {
-    color: #ff00ff;
+    color: #ff64ff;
     text-shadow:
-      0 0 5px #ff00ff,
-      0 0 10px #ff00ff,
-      0 0 20px #ff00ff;
+      0 0 4px rgba(255, 100, 255, 0.3);
   }
 
   .text-neon-green {
-    color: #00ff00;
+    color: #64ff64;
     text-shadow:
-      0 0 5px #00ff00,
-      0 0 10px #00ff00;
+      0 0 4px rgba(100, 255, 100, 0.3);
   }
 
-  /* Neon border effects */
+  /* Neon border effects - Subtle */
   .neon-border {
     box-shadow:
-      0 0 5px #00ffff,
-      0 0 10px #00ffff,
-      inset 0 0 5px #00ffff;
-    border: 2px solid #00ffff;
+      0 0 4px rgba(0, 217, 255, 0.15),
+      inset 0 0 2px rgba(0, 217, 255, 0.08);
+    border: 1px solid rgba(0, 217, 255, 0.4);
   }
 
   .neon-border-pink {
     box-shadow:
-      0 0 5px #ff00ff,
-      0 0 10px #ff00ff,
-      inset 0 0 5px #ff00ff;
-    border: 2px solid #ff00ff;
+      0 0 4px rgba(255, 100, 255, 0.15),
+      inset 0 0 2px rgba(255, 100, 255, 0.08);
+    border: 1px solid rgba(255, 100, 255, 0.4);
   }
 
   .neon-border-green {
     box-shadow:
-      0 0 5px #00ff00,
-      0 0 10px #00ff00,
-      inset 0 0 5px #00ff00;
-    border: 2px solid #00ff00;
+      0 0 4px rgba(100, 255, 100, 0.15),
+      inset 0 0 2px rgba(100, 255, 100, 0.08);
+    border: 1px solid rgba(100, 255, 100, 0.4);
   }
 
-  /* Box glow effects */
+  /* Box glow effects - Subtle */
   .glow-cyan {
     box-shadow:
-      0 0 20px rgba(0, 255, 255, 0.3),
-      0 0 40px rgba(0, 255, 255, 0.2),
-      inset 0 0 20px rgba(0, 255, 255, 0.1);
+      0 0 8px rgba(0, 217, 255, 0.1),
+      0 0 16px rgba(0, 217, 255, 0.05);
   }
 
   .glow-magenta {
     box-shadow:
-      0 0 20px rgba(255, 0, 255, 0.3),
-      0 0 40px rgba(255, 0, 255, 0.2),
-      inset 0 0 20px rgba(255, 0, 255, 0.1);
+      0 0 8px rgba(255, 100, 255, 0.1),
+      0 0 16px rgba(255, 100, 255, 0.05);
   }
 
-  /* Terminal-style scanlines */
+  /* Terminal-style scanlines - Very Subtle */
   .scanline {
     position: relative;
     overflow: hidden;
@@ -147,48 +132,39 @@ body {
     height: 100%;
     background: repeating-linear-gradient(
       0deg,
-      rgba(0, 255, 255, 0.03) 0px,
-      rgba(0, 255, 255, 0.03) 1px,
+      rgba(0, 217, 255, 0.01) 0px,
+      rgba(0, 217, 255, 0.01) 1px,
       transparent 1px,
-      transparent 2px
+      transparent 3px
     );
     pointer-events: none;
     z-index: 10;
+    opacity: 0.5;
   }
 
   .scanline::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 20px;
-    background: linear-gradient(to bottom, rgba(0, 255, 255, 0.3), transparent);
-    animation: scan 4s linear infinite;
-    pointer-events: none;
-    z-index: 11;
+    display: none; /* Remove animated scanline for professional look */
   }
 
-  /* Grid background - Cyberpunk */
+  /* Grid background - Very Subtle */
   .grid-bg {
     background-image:
-      linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px);
+      linear-gradient(rgba(0, 217, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 217, 255, 0.03) 1px, transparent 1px);
     background-size: 50px 50px;
-    animation: grid-scroll 20s linear infinite;
   }
 
   /* Data grid pattern */
   .data-grid {
     background-image:
-      linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px);
+      linear-gradient(rgba(0, 217, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 217, 255, 0.05) 1px, transparent 1px);
     background-size: 20px 20px;
   }
 
-  /* Glitch text effect */
+  /* Glitch text effect - Disabled for professional look */
   .glitch-text {
-    animation: glitch-text 2s infinite;
+    /* animation: glitch-text 2s infinite; */
   }
 
   /* Terminal cursor */

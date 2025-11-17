@@ -22,7 +22,7 @@ export function BottomNav() {
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-black/90 backdrop-blur-xl border-t-2 border-cyan-400 shadow-[0_-5px_20px_rgba(0,255,255,0.3)] lg:hidden">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-black/90 backdrop-blur-xl border-t border-cyan-400/40 shadow-[0_-5px_8px_rgba(0,217,255,0.15)] lg:hidden">
       <div className="flex justify-around items-center h-16">
         {navigation.map((item) => {
           const isActive = pathname === item.href;
@@ -31,14 +31,14 @@ export function BottomNav() {
               key={item.name}
               href={item.href}
               className={cn(
-                'cyber-mono flex flex-col items-center justify-center flex-1 h-full gap-1 transition-all uppercase text-xs',
+                'cyber-mono flex flex-col items-center justify-center flex-1 h-full gap-1 transition-all text-xs',
                 isActive
-                  ? 'text-cyan-400 bg-cyan-950/20 border-t-2 border-cyan-400'
+                  ? 'text-cyan-400 bg-cyan-950/20 border-t border-cyan-400'
                   : 'text-cyan-400/60 hover:text-cyan-400 hover:bg-cyan-950/10 active:bg-cyan-950/20'
               )}
             >
-              <item.icon className={cn('h-5 w-5', isActive && 'stroke-[2.5px] drop-shadow-[0_0_5px_rgba(0,255,255,0.8)]')} />
-              <span className="font-bold">{isActive && '> '}{item.name}</span>
+              <item.icon className={cn('h-5 w-5', isActive && 'stroke-[2.5px] drop-shadow-[0_0_4px_rgba(0,217,255,0.4)]')} />
+              <span className="font-medium">{item.name}</span>
             </Link>
           );
         })}

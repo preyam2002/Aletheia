@@ -14,7 +14,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "cyber-mono inline-flex h-9 items-center justify-center bg-black border-2 border-cyan-400/30 p-1 text-cyan-400/60",
+      "cyber-mono inline-flex h-9 items-center justify-center bg-black border border-cyan-400/30 p-1 text-cyan-400/60",
       className
     )}
     {...props}
@@ -29,7 +29,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "cyber-mono inline-flex items-center justify-center whitespace-nowrap px-3 py-1 text-sm font-bold uppercase transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-cyan-950/20 data-[state=active]:text-cyan-400 data-[state=active]:border-2 data-[state=active]:border-cyan-400 data-[state=active]:shadow-[0_0_5px_#00ffff,inset_0_0_5px_#00ffff]",
+      "cyber-mono inline-flex items-center justify-center whitespace-nowrap px-3 py-1 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-cyan-950/20 data-[state=active]:text-cyan-400 data-[state=active]:border data-[state=active]:border-cyan-400 data-[state=active]:shadow-[0_0_4px_rgba(0,217,255,0.15),inset_0_0_2px_rgba(0,217,255,0.08)]",
       className
     )}
     {...props}
