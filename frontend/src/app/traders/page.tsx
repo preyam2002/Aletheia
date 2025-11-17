@@ -39,6 +39,11 @@ export default function TradersPage() {
   // Debounce search query
   const debouncedSearchQuery = useDebounce(searchQuery, 500);
 
+  // Set page title
+  useEffect(() => {
+    document.title = 'Traders | Aletheia';
+  }, []);
+
   // Fetch top traders
   useEffect(() => {
     fetchTopTraders();
