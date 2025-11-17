@@ -2,19 +2,23 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-const Card = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "border-4 border-foreground bg-card text-card-foreground transition-all duration-150 hover:bg-foreground hover:text-background",
-      className
-    )}
-    {...props}
-  />
-))
+interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  clickable?: boolean;
+}
+
+const Card = React.forwardRef<HTMLDivElement, CardProps>(
+  ({ className, clickable, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "border-4 border-foreground bg-card text-card-foreground transition-all duration-150",
+        clickable && "cursor-pointer hover:bg-foreground hover:text-background",
+        className
+      )}
+      {...props}
+    />
+  )
+)
 Card.displayName = "Card"
 
 const CardHeader = React.forwardRef<

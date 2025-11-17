@@ -56,7 +56,7 @@ export default function Home() {
             transition={{ duration: 0.3, delay: 0.1 }}
             className="grid gap-0 md:grid-cols-3 mb-12 border-4 border-foreground"
           >
-            <Card className="border-0 border-r-4 border-b-4 md:border-b-0 border-foreground hover:bg-foreground hover:text-background transition-all">
+            <Card className="border-0 border-r-4 border-b-4 md:border-b-0 border-foreground">
               <CardHeader>
                 <CardTitle>CREATE MARKETS</CardTitle>
                 <CardDescription>
@@ -65,7 +65,7 @@ export default function Home() {
               </CardHeader>
             </Card>
 
-            <Card className="border-0 border-r-0 md:border-r-4 border-b-4 md:border-b-0 border-foreground hover:bg-foreground hover:text-background transition-all">
+            <Card className="border-0 border-r-0 md:border-r-4 border-b-4 md:border-b-0 border-foreground">
               <CardHeader>
                 <CardTitle>STAKE & TRADE</CardTitle>
                 <CardDescription>
@@ -74,7 +74,7 @@ export default function Home() {
               </CardHeader>
             </Card>
 
-            <Card className="border-0 hover:bg-foreground hover:text-background transition-all">
+            <Card className="border-0">
               <CardHeader>
                 <CardTitle>AI VERIFICATION</CardTitle>
                 <CardDescription>

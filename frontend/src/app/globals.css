@@ -64,6 +64,23 @@ body {
     color: var(--brutalist-bg);
   }
 
+  /*
+   * HOVER BEST PRACTICES FOR BRUTALIST THEME
+   * =========================================
+   * Color inversion hover (bg-foreground/text-background swap) should ONLY be applied to:
+   * - Buttons (all variants)
+   * - Links and navigation items
+   * - Interactive cards (use clickable={true} prop on Card component)
+   * - Calendar day cells
+   * - Toast action buttons
+   *
+   * DO NOT apply color inversion hover to:
+   * - Static informational cards
+   * - Display-only content
+   * - Non-interactive containers
+   *
+   * Use .brutalist-hover utility class only on clickable elements.
+   */
   .brutalist-hover:hover {
     background: var(--brutalist-fg);
     color: var(--brutalist-bg);
