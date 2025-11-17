@@ -24,7 +24,7 @@ import { type MediaMetadata, formatMetadataForDisplay } from "@/lib/mediaMetadat
 import { encryptEvidence } from "@/lib/seal";
 import { suiClient } from "@/lib/suiClient";
 
-export function LMSRCreateMarketForm() {
+export function BinaryMarketForm() {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();

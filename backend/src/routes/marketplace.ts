@@ -1,5 +1,6 @@
 import express from "express";
 import Market from "../models/Market";
+import Download from "../models/Download";
 import { SuiClient } from "@mysten/sui/client";
 
 const router = express.Router();
@@ -48,8 +49,15 @@ router.get("/", async (req, res) => {
       });
     }
 
+    // Get download counts for all markets in parallel
+    const downloadCounts = await Promise.all(
+      markets.map((market) =>
+        Download.countDocuments({ marketId: market.marketId })
+      )
+    );
+
     // Convert to verified evidence format
-    const evidence: VerifiedEvidence[] = markets.map((market) => ({
+    const evidence: VerifiedEvidence[] = markets.map((market, index) => ({
       id: market.marketId,
       marketId: market.marketId,
       statement: market.statement,
@@ -62,7 +70,7 @@ router.get("/", async (req, res) => {
       oracleConfidence: calculateConfidence(market),
       outcome: market.outcome || false,
       price: calculatePrice(market),
-      downloads: 0, // TODO: Track downloads in separate collection
+      downloads: downloadCounts[index] || 0,
       rating: calculateRating(market),
       category: market.category || "General",
       mediaBlobId: market.walrusCid,
@@ -100,6 +108,9 @@ router.get("/:marketId", async (req, res) => {
         .json({ error: "Evidence not found or market not resolved" });
     }
 
+    // Get download count for this market
+    const downloadCount = await Download.countDocuments({ marketId });
+
     const evidence: VerifiedEvidence = {
       id: market.marketId,
       marketId: market.marketId,
@@ -113,7 +124,7 @@ router.get("/:marketId", async (req, res) => {
       oracleConfidence: calculateConfidence(market),
       outcome: market.outcome || false,
       price: calculatePrice(market),
-      downloads: 0,
+      downloads: downloadCount,
       rating: calculateRating(market),
       category: market.category || "General",
       mediaBlobId: market.walrusCid,
@@ -133,7 +144,9 @@ router.post("/:marketId/purchase", async (req, res) => {
     const { marketId } = req.params;
     const { buyer, transactionDigest } = req.body;
 
-    // TODO: Verify on-chain payment transaction
+    if (!buyer) {
+      return res.status(400).json({ error: "Buyer address required" });
+    }
 
     const market = await Market.findOne({ marketId, isResolved: true });
 
@@ -141,13 +154,38 @@ router.post("/:marketId/purchase", async (req, res) => {
       return res.status(404).json({ error: "Evidence not found" });
     }
 
-    // TODO: Track purchase in separate Downloads collection
-    // For now, return the evidence data
+    // Calculate price
+    const price = calculatePrice(market);
+
+    // Track the download in Downloads collection
+    const download = new Download({
+      marketId,
+      buyerAddress: buyer,
+      evidenceType:
+        market.walrusCid && market.walrusCid.includes("media")
+          ? "media"
+          : "text",
+      price,
+      transactionDigest, // Optional: for on-chain verification
+      downloadedAt: Date.now(),
+      ipAddress: req.ip, // Track IP for rate limiting
+    });
+
+    await download.save();
+
+    // TODO: Verify on-chain payment transaction if transactionDigest provided
+    // if (transactionDigest) {
+    //   const verified = await verifyTransaction(transactionDigest, buyer, price);
+    //   if (!verified) {
+    //     return res.status(403).json({ error: 'Payment verification failed' });
+    //   }
+    // }
 
     res.json({
       success: true,
       evidenceUrl: market.walrusCid,
       marketData: market,
+      downloadId: download._id,
     });
   } catch (error) {
     console.error("Error processing purchase:", error);

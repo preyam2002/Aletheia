@@ -1,31 +1,33 @@
-'use client';
+"use client";
 
-import { useState, useMemo } from 'react';
-import { LMSRMarketCard } from './LMSRMarketCard';
-import { YieldingMarketCard } from './YieldingMarketCard';
-import { MultiOutcomeMarketCard } from './MultiOutcomeMarketCard';
-import { useMarkets } from '@/hooks/useMarkets';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent } from '@/components/ui/card';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Spinner } from '@/components/ui/spinner';
+import { useState, useMemo } from "react";
+import { BinaryMarketCard } from "./BinaryMarketCard";
+import { YieldingMarketCard } from "./YieldingMarketCard";
+import { MultiOutcomeMarketCard } from "./MultiOutcomeMarketCard";
+import { useMarkets } from "@/hooks/useMarkets";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Spinner } from "@/components/ui/spinner";
 
-type FilterType = 'all' | 'active' | 'resolved';
+type FilterType = "all" | "active" | "resolved";
 
-export function LMSRMarketList() {
+export function MarketList() {
   const { markets, loading, error, refetch } = useMarkets();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filter, setFilter] = useState<FilterType>('all');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filter, setFilter] = useState<FilterType>("all");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const filteredMarkets = useMemo(() => {
     let filtered = markets;
 
     // Apply status filter
-    if (filter === 'active') {
-      filtered = filtered.filter((m) => !m.isResolved && Date.now() < m.closeTime);
-    } else if (filter === 'resolved') {
+    if (filter === "active") {
+      filtered = filtered.filter(
+        (m) => !m.isResolved && Date.now() < m.closeTime
+      );
+    } else if (filter === "resolved") {
       filtered = filtered.filter((m) => m.isResolved);
     }
 
@@ -45,7 +47,9 @@ export function LMSRMarketList() {
   if (loading) {
     return (
       <div>
-        <h2 className="brutalist-title text-3xl mb-6 pb-4 border-b-8 border-foreground">PREDICTION MARKETS</h2>
+        <h2 className="brutalist-title text-3xl mb-6 pb-4 border-b-8 border-foreground">
+          PREDICTION MARKETS
+        </h2>
         <Card>
           <CardContent className="text-center py-12">
             <div className="flex flex-col items-center gap-4">
@@ -63,7 +67,9 @@ export function LMSRMarketList() {
   if (error) {
     return (
       <div>
-        <h2 className="brutalist-title text-3xl mb-6 pb-4 border-b-8 border-foreground">PREDICTION MARKETS</h2>
+        <h2 className="brutalist-title text-3xl mb-6 pb-4 border-b-8 border-foreground">
+          PREDICTION MARKETS
+        </h2>
         <Card className="border-foreground">
           <CardContent className="text-center py-12">
             <p className="brutalist-mono text-sm uppercase mb-4">{error}</p>
@@ -96,7 +102,7 @@ export function LMSRMarketList() {
               REFRESHING...
             </span>
           ) : (
-            'REFRESH'
+            "REFRESH"
           )}
         </Button>
       </div>
@@ -123,7 +129,10 @@ export function LMSRMarketList() {
             <TabsTrigger value="all">ALL ({markets.length})</TabsTrigger>
             <TabsTrigger value="active">
               ACTIVE (
-              {markets.filter((m) => !m.isResolved && Date.now() < m.closeTime).length}
+              {
+                markets.filter((m) => !m.isResolved && Date.now() < m.closeTime)
+                  .length
+              }
               )
             </TabsTrigger>
             <TabsTrigger value="resolved">
@@ -136,9 +145,9 @@ export function LMSRMarketList() {
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {filteredMarkets.map((market) => {
           // Render appropriate card based on market type
-          const marketType = (market as any).marketType || 'binary';
+          const marketType = (market as any).marketType || "binary";
 
-          if (marketType === 'yielding') {
+          if (marketType === "yielding") {
             // Yielding market card with APR display
             return (
               <YieldingMarketCard
@@ -155,7 +164,7 @@ export function LMSRMarketList() {
                 }}
               />
             );
-          } else if (marketType === 'multi-outcome') {
+          } else if (marketType === "multi-outcome") {
             // Multi-outcome market card
             return (
               <MultiOutcomeMarketCard
@@ -165,17 +174,26 @@ export function LMSRMarketList() {
                   statement: market.statement,
                   creator: market.creator,
                   outcomes: (market as any).outcomes || [],
-                  outcomeCount: (market as any).outcomeCount || (market as any).outcomes?.length || 0,
+                  outcomeCount:
+                    (market as any).outcomeCount ||
+                    (market as any).outcomes?.length ||
+                    0,
                   closeTime: market.closeTime,
                   isResolved: market.isResolved,
                   winningOutcomeIndex: (market as any).winningOutcomeIndex,
-                  marketType: 'multi-outcome',
+                  marketType: "multi-outcome",
                 }}
               />
             );
           } else {
-            // Default binary LMSR market card
-            return <LMSRMarketCard key={market.id} market={market} onRefresh={refetch} />;
+            // Default binary market card
+            return (
+              <BinaryMarketCard
+                key={market.id}
+                market={market}
+                onRefresh={refetch}
+              />
+            );
           }
         })}
       </div>
@@ -188,8 +206,8 @@ export function LMSRMarketList() {
             </p>
             <Button
               onClick={() => {
-                setSearchQuery('');
-                setFilter('all');
+                setSearchQuery("");
+                setFilter("all");
               }}
               variant="link"
               size="sm"
@@ -203,8 +221,8 @@ export function LMSRMarketList() {
       {markets.length === 0 && (
         <Card>
           <CardContent className="text-center py-12">
-            <p className="brutalist-mono text-sm uppercase font-bold mb-4">
-              NO LMSR MARKETS YET. CREATE THE FIRST ONE!
+            <p className="text-muted-foreground mb-2">
+              No markets yet. Create the first one!
             </p>
             <p className="brutalist-mono text-xs uppercase opacity-60">
               MARKETS WILL APPEAR HERE AFTER DEPLOYMENT AND CREATION.

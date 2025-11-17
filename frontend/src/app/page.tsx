@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { WalletButton } from "@/components/WalletButton";
 import { Logo } from "@/components/Logo";
 import { CreateMarketForm } from "@/components/CreateMarketForm";
-import { LMSRMarketList } from "@/components/LMSRMarketList";
+import { MarketList } from "@/components/MarketList";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -115,7 +115,7 @@ export default function Home() {
           animate={{ opacity: 1 }}
           transition={{ duration: 0.3, delay: 0.3 }}
         >
-          <LMSRMarketList />
+          <MarketList />
         </motion.div>
       </div>
     </main>

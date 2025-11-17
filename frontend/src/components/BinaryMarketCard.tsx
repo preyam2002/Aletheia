@@ -29,12 +29,12 @@ import { PrivacyMode, getPrivacyBadge, formatTrader } from "@/lib/privacy";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
-interface LMSRMarketCardProps {
+interface BinaryMarketCardProps {
   market: Market;
   onRefresh?: () => void;
 }
 
-export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
+export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
   const router = useRouter();
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();

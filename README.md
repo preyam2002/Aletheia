@@ -4,7 +4,7 @@
 
 *Built for Sui Mainnet Hackathon - Using Walrus, SEAL, and Sui Move*
 
-A next-generation prediction market platform that combines LMSR automated market making, AI oracles, cryptographic privacy, and media provenance verification to create trustless truth verification systems.
+A next-generation prediction market platform that combines automated market making (using LMSR algorithm), AI oracles, cryptographic privacy, and media provenance verification to create trustless truth verification systems.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Sui](https://img.shields.io/badge/Sui-Mainnet_Ready-6fbcf0.svg)
@@ -153,7 +153,7 @@ Visit `http://localhost:3000`
 ## 🎯 Features
 
 ### Prediction Markets
-- **LMSR Pricing** - Logarithmic market scoring for efficient price discovery
+- **Automated Market Maker** - LMSR (Logarithmic Market Scoring Rule) algorithm for efficient price discovery
 - **Real-time Odds** - Live probability updates based on trading activity
 - **Instant Settlements** - Automated payouts upon market resolution
 - **Early Resolution** - Submit encrypted evidence via SEAL for oracle review
@@ -375,7 +375,7 @@ See [E2E_IMPLEMENTATION_GUIDE.md](./E2E_IMPLEMENTATION_GUIDE.md)
 - [x] **Nautilus ZK privacy** integration plan
 - [x] **Verified data marketplace** for oracle-verified evidence
 - [x] **Multi-oracle consensus** with weighted voting
-- [x] LMSR market creation and trading
+- [x] Market creation and trading with automated market making
 - [x] Interactive graph visualization
 - [x] Commenting system with upvotes
 - [x] Premium encrypted comments

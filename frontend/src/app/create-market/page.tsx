@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, TrendingUp, Target, Binary, Sparkles } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { LMSRCreateMarketForm } from "@/components/LMSRCreateMarketForm";
+import { BinaryMarketForm } from "@/components/BinaryMarketForm";
 import { MultiOutcomeMarketForm } from "@/components/MultiOutcomeMarketForm";
 import { PricePredictionMarketForm } from "@/components/PricePredictionMarketForm";
 import { YieldingMarketForm } from "@/components/YieldingMarketForm";
@@ -114,7 +114,7 @@ export default function CreateMarketPage() {
                     with a clear binary outcome like "Will Bitcoin reach $100k by end of 2025?"
                   </p>
                 </div>
-                <LMSRCreateMarketForm />
+                <BinaryMarketForm />
               </TabsContent>
 
               {/* Multi-Outcome Market */}
