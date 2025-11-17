@@ -18,9 +18,17 @@ const EInsufficientPayment: u64 = 4;
 const ENotWinner: u64 = 5;
 const ENotAdmin: u64 = 6;
 const EInsufficientFees: u64 = 7;
+const EInsufficientFunding: u64 = 8;
+const EInvalidLiquidityParam: u64 = 9;
+const ETradeTooSmall: u64 = 10;
 
 // Fee configuration (in basis points: 30 = 0.3%)
 const TRADING_FEE_BPS: u64 = 30; // 0.3% trading fee
+
+// Market parameter limits (in MIST)
+const MIN_LIQUIDITY_PARAM: u64 = 1_000_000; // 0.001 SUI minimum
+const MAX_LIQUIDITY_PARAM: u64 = 10_000_000_000_000; // 10,000 SUI maximum
+const MIN_TRADE_QUANTITY: u64 = 1_000_000; // 0.001 SUI minimum trade size
 
 /// Protocol treasury for collecting trading fees
 public struct ProtocolTreasury has key {
@@ -110,12 +118,16 @@ public entry fun create_market(
     initial_funding: Coin<SUI>,
     ctx: &mut TxContext,
 ) {
+    // Validate liquidity parameter is within acceptable range
+    assert!(liquidity_param >= MIN_LIQUIDITY_PARAM, EInvalidLiquidityParam);
+    assert!(liquidity_param <= MAX_LIQUIDITY_PARAM, EInvalidLiquidityParam);
+    
     // Calculate initial cost C(0,0) = b × ln(2)
-    let b_fixed = math::to_fixed(liquidity_param);
-    let two = math::to_fixed(2);
-    let ln_2 = math::ln(two);
-    let initial_cost_fixed = math::fp_mul(b_fixed, ln_2);
-    let initial_cost = math::from_fixed_to_mist(initial_cost_fixed);
+    let initial_cost = calculate_cost(liquidity_param, 0, 0);
+    
+    // Validate that initial funding covers the base cost
+    let funding_amount = coin::value(&initial_funding);
+    assert!(funding_amount >= initial_cost, EInsufficientFunding);
 
     let market_uid = object::new(ctx);
     let market_id = object::uid_to_inner(&market_uid);
@@ -161,10 +173,11 @@ fun calculate_fee(price: u64): u64 {
 }
 
 /// Calculate LMSR cost function: C(q_yes, q_no) = b × ln(e^(q_yes/b) + e^(q_no/b))
-fun calculate_cost(b: u64, q_yes: u64, q_no: u64): u64 {
-    let b_fixed = math::to_fixed(b);
-    let q_yes_fixed = math::to_fixed_from_mist(q_yes);
-    let q_no_fixed = math::to_fixed_from_mist(q_no);
+/// All parameters are in MIST, returns cost in MIST
+fun calculate_cost(b_mist: u64, q_yes_mist: u64, q_no_mist: u64): u64 {
+    let b_fixed = math::to_fixed_from_mist(b_mist);
+    let q_yes_fixed = math::to_fixed_from_mist(q_yes_mist);
+    let q_no_fixed = math::to_fixed_from_mist(q_no_mist);
 
     // q_yes/b and q_no/b
     let q_yes_over_b = math::fp_div(q_yes_fixed, b_fixed);
@@ -192,6 +205,14 @@ public entry fun buy_yes(
 ) {
     assert!(ctx.epoch_timestamp_ms() < market.close_time, EMarketClosed);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
+    
+    // Validate minimum trade size
+    let min_trade = if (market.liquidity_param / 1000 > MIN_TRADE_QUANTITY) {
+        market.liquidity_param / 1000 // 0.1% of b
+    } else {
+        MIN_TRADE_QUANTITY
+    };
+    assert!(quantity >= min_trade, ETradeTooSmall);
 
     // Calculate LMSR price
     let current_cost = calculate_cost(market.liquidity_param, market.q_yes, market.q_no);
@@ -261,6 +282,14 @@ public entry fun buy_no(
 ) {
     assert!(ctx.epoch_timestamp_ms() < market.close_time, EMarketClosed);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
+    
+    // Validate minimum trade size
+    let min_trade = if (market.liquidity_param / 1000 > MIN_TRADE_QUANTITY) {
+        market.liquidity_param / 1000 // 0.1% of b
+    } else {
+        MIN_TRADE_QUANTITY
+    };
+    assert!(quantity >= min_trade, ETradeTooSmall);
 
     // Calculate LMSR price
     let current_cost = calculate_cost(market.liquidity_param, market.q_yes, market.q_no);

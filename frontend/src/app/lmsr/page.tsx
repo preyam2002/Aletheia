@@ -9,10 +9,76 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadingState } from '@/components/ui/loading-state';
 import { ErrorState } from '@/components/ui/error-state';
+import { useCurrentAccount, useSignAndExecuteTransaction } from '@mysten/dapp-kit';
+import { Transaction } from '@mysten/sui/transactions';
+import { PACKAGE_ID } from '@/lib/suiClient';
+import { useToast } from '@/hooks/useToast';
+import { Spinner } from '@/components/ui/spinner';
 
 export default function LMSRPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const { markets, loading, error, refetch } = useLMSRMarkets();
+  const account = useCurrentAccount();
+  const { mutate: signAndExecute } = useSignAndExecuteTransaction();
+  const { showToast } = useToast();
+  const [isCreatingTestMarket, setIsCreatingTestMarket] = useState(false);
+
+  const createTestMarket = async () => {
+    if (!account) {
+      showToast('Please connect your wallet first', 'error');
+      return;
+    }
+
+    setIsCreatingTestMarket(true);
+
+    try {
+      // Default test market values
+      const now = Date.now();
+      const closeTime = now + (24 * 60 * 60 * 1000); // 1 day from now
+      const resolveTime = closeTime + (24 * 60 * 60 * 1000); // 2 days from now
+      const testStatement = `Test Market ${new Date().toLocaleString()}`;
+      const testWalrusCid = 'test-market-no-walrus-' + Date.now(); // Skip Walrus
+      const liquidityParam = 100; // Small b for testing
+      const fundingSUI = Math.floor(0.1 * 1_000_000_000); // 0.1 SUI
+
+      const tx = new Transaction();
+      const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(fundingSUI)]);
+
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_simple::create_market`,
+        arguments: [
+          tx.pure.string(testStatement),
+          tx.pure.u64(closeTime),
+          tx.pure.u64(resolveTime),
+          tx.pure.string(testWalrusCid),
+          tx.pure.u64(liquidityParam),
+          fundingCoin,
+        ],
+      });
+
+      signAndExecute(
+        { transaction: tx },
+        {
+          onSuccess: (result) => {
+            console.log('Test market created:', result);
+            showToast('Test market created successfully! 🎉', 'success');
+            setIsCreatingTestMarket(false);
+            // Refresh markets list
+            setTimeout(() => refetch(), 2000);
+          },
+          onError: (error) => {
+            console.error('Error creating test market:', error);
+            showToast('Error creating test market: ' + error.message, 'error');
+            setIsCreatingTestMarket(false);
+          },
+        }
+      );
+    } catch (error: any) {
+      console.error('Error in test market creation:', error);
+      showToast('Failed to create test market: ' + error.message, 'error');
+      setIsCreatingTestMarket(false);
+    }
+  };
 
   return (
     <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
@@ -59,7 +125,23 @@ export default function LMSRPage() {
             </Card>
           </div>
 
-          <div className="text-center">
+          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+            <Button
+              onClick={createTestMarket}
+              disabled={!account || isCreatingTestMarket}
+              size="lg"
+              variant="outline"
+              className="min-h-12"
+            >
+              {isCreatingTestMarket ? (
+                <span className="flex items-center gap-2">
+                  <Spinner size="sm" />
+                  Creating Test Market...
+                </span>
+              ) : (
+                '⚡ Quick Test Market (0.1 SUI)'
+              )}
+            </Button>
             <Button
               onClick={() => setShowCreateForm(!showCreateForm)}
               size="lg"

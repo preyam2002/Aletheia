@@ -59,49 +59,146 @@ if [ -z "$COMMENT_REGISTRY_ID" ] || [ "$COMMENT_REGISTRY_ID" = "null" ]; then
     COMMENT_REGISTRY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)CommentRegistry")) | .objectId' | head -1)
 fi
 
+# Extract ProtocolTreasury ID (created as shared object by init function)
+TREASURY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)ProtocolTreasury")) | .objectId' | head -1)
+
+# If not found, try looking in created objects
+if [ -z "$TREASURY_ID" ] || [ "$TREASURY_ID" = "null" ]; then
+    TREASURY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)ProtocolTreasury")) | .objectId' | head -1)
+fi
+
 cd ..
 
 echo ""
 echo "🛠️ Updating environment files..."
 
+# Detect network from active Sui client config
+ACTIVE_ENV=$(sui client active-env 2>/dev/null || echo "testnet")
+if [[ "$ACTIVE_ENV" == *"mainnet"* ]]; then
+    SUI_NETWORK="mainnet"
+    SUI_RPC_URL="https://fullnode.mainnet.sui.io:443"
+    WALRUS_PUBLISHER="https://publisher.walrus-mainnet.walrus.space"
+    WALRUS_AGGREGATOR="https://aggregator.walrus-mainnet.walrus.space"
+else
+    SUI_NETWORK="testnet"
+    SUI_RPC_URL="https://fullnode.testnet.sui.io:443"
+    WALRUS_PUBLISHER="https://publisher.walrus-testnet.walrus.space"
+    WALRUS_AGGREGATOR="https://aggregator.walrus-testnet.walrus.space"
+fi
+
+# Update root .env with all deployment information
 update_env_var ".env" "PACKAGE_ID" "$PACKAGE_ID"
 echo "   .env -> PACKAGE_ID=$PACKAGE_ID"
 
+update_env_var ".env" "SUI_NETWORK" "$SUI_NETWORK"
+echo "   .env -> SUI_NETWORK=$SUI_NETWORK"
+
+update_env_var ".env" "SUI_RPC_URL" "$SUI_RPC_URL"
+echo "   .env -> SUI_RPC_URL=$SUI_RPC_URL"
+
+update_env_var ".env" "WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
+echo "   .env -> WALRUS_PUBLISHER=$WALRUS_PUBLISHER"
+
+update_env_var ".env" "WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
+echo "   .env -> WALRUS_AGGREGATOR=$WALRUS_AGGREGATOR"
+
+if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+    update_env_var ".env" "COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
+    echo "   .env -> COMMENT_REGISTRY_ID=$COMMENT_REGISTRY_ID"
+fi
+
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    update_env_var ".env" "TREASURY_ID" "$TREASURY_ID"
+    echo "   .env -> TREASURY_ID=$TREASURY_ID"
+fi
+
+# Update frontend/.env.local with all required Next.js environment variables
 update_env_var "frontend/.env.local" "NEXT_PUBLIC_PACKAGE_ID" "$PACKAGE_ID"
 echo "   frontend/.env.local -> NEXT_PUBLIC_PACKAGE_ID=$PACKAGE_ID"
+
+update_env_var "frontend/.env.local" "NEXT_PUBLIC_SUI_NETWORK" "$SUI_NETWORK"
+echo "   frontend/.env.local -> NEXT_PUBLIC_SUI_NETWORK=$SUI_NETWORK"
+
+update_env_var "frontend/.env.local" "NEXT_PUBLIC_SUI_RPC_URL" "$SUI_RPC_URL"
+echo "   frontend/.env.local -> NEXT_PUBLIC_SUI_RPC_URL=$SUI_RPC_URL"
+
+update_env_var "frontend/.env.local" "NEXT_PUBLIC_API_URL" "http://localhost:4001"
+echo "   frontend/.env.local -> NEXT_PUBLIC_API_URL=http://localhost:4001"
+
+update_env_var "frontend/.env.local" "NEXT_PUBLIC_WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
+echo "   frontend/.env.local -> NEXT_PUBLIC_WALRUS_PUBLISHER=$WALRUS_PUBLISHER"
+
+update_env_var "frontend/.env.local" "NEXT_PUBLIC_WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
+echo "   frontend/.env.local -> NEXT_PUBLIC_WALRUS_AGGREGATOR=$WALRUS_AGGREGATOR"
 
 if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
     update_env_var "frontend/.env.local" "NEXT_PUBLIC_COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
     echo "   frontend/.env.local -> NEXT_PUBLIC_COMMENT_REGISTRY_ID=$COMMENT_REGISTRY_ID"
 fi
 
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    update_env_var "frontend/.env.local" "NEXT_PUBLIC_TREASURY_ID" "$TREASURY_ID"
+    echo "   frontend/.env.local -> NEXT_PUBLIC_TREASURY_ID=$TREASURY_ID"
+fi
+
+# Update oracle/.env
+update_env_var "oracle/.env" "PACKAGE_ID" "$PACKAGE_ID"
+echo "   oracle/.env -> PACKAGE_ID=$PACKAGE_ID"
+
 echo ""
 echo "✅ Deployment successful!"
 echo ""
-echo "📝 Package ID: $PACKAGE_ID"
+echo "📝 Deployment Summary:"
+echo "  Package ID: $PACKAGE_ID"
 if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
-    echo "📝 Comment Registry ID: $COMMENT_REGISTRY_ID"
+    echo "  Comment Registry ID: $COMMENT_REGISTRY_ID"
 else
-    echo "⚠️  Comment Registry ID not found in deployment output"
-    echo "   Please check the deployment output manually for CommentRegistry object"
+    echo "  ⚠️  Comment Registry ID not found"
+fi
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    echo "  Treasury ID: $TREASURY_ID"
+else
+    echo "  ⚠️  Treasury ID not found"
 fi
 echo ""
 echo "🗂️  Environment files updated automatically:"
+echo ""
 echo "  .env:"
 echo "    PACKAGE_ID=$PACKAGE_ID"
+echo "    SUI_NETWORK=$SUI_NETWORK"
+echo "    SUI_RPC_URL=$SUI_RPC_URL"
+echo "    WALRUS_PUBLISHER=$WALRUS_PUBLISHER"
+echo "    WALRUS_AGGREGATOR=$WALRUS_AGGREGATOR"
+if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+    echo "    COMMENT_REGISTRY_ID=$COMMENT_REGISTRY_ID"
+fi
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    echo "    TREASURY_ID=$TREASURY_ID"
+fi
 echo ""
 echo "  frontend/.env.local:"
 echo "    NEXT_PUBLIC_PACKAGE_ID=$PACKAGE_ID"
+echo "    NEXT_PUBLIC_SUI_NETWORK=$SUI_NETWORK"
+echo "    NEXT_PUBLIC_SUI_RPC_URL=$SUI_RPC_URL"
+echo "    NEXT_PUBLIC_API_URL=http://localhost:4001"
+echo "    NEXT_PUBLIC_WALRUS_PUBLISHER=$WALRUS_PUBLISHER"
+echo "    NEXT_PUBLIC_WALRUS_AGGREGATOR=$WALRUS_AGGREGATOR"
 if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
     echo "    NEXT_PUBLIC_COMMENT_REGISTRY_ID=$COMMENT_REGISTRY_ID"
 fi
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    echo "    NEXT_PUBLIC_TREASURY_ID=$TREASURY_ID"
+fi
 echo ""
-echo "  oracle/.env (update manually if you use the oracle service):"
+echo "  oracle/.env:"
 echo "    PACKAGE_ID=$PACKAGE_ID"
 echo ""
 echo "🔍 View on Sui Explorer:"
-echo "  Package: https://suiscan.xyz/testnet/object/$PACKAGE_ID"
+echo "  Package: https://suiscan.xyz/$SUI_NETWORK/object/$PACKAGE_ID"
 if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
-    echo "  Comment Registry: https://suiscan.xyz/testnet/object/$COMMENT_REGISTRY_ID"
+    echo "  Comment Registry: https://suiscan.xyz/$SUI_NETWORK/object/$COMMENT_REGISTRY_ID"
+fi
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    echo "  Treasury: https://suiscan.xyz/$SUI_NETWORK/object/$TREASURY_ID"
 fi
 echo ""

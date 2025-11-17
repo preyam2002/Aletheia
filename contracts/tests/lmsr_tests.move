@@ -12,11 +12,17 @@ const USER: address = @0xA1;
 
 #[test]
 fun test_calculate_cost_values() {
-    let base = lmsr_simple::calculate_cost_for_testing(1000, 0, 0);
-    let after = lmsr_simple::calculate_cost_for_testing(1000, 10_000_000, 0);
-    assert!(false, after);
-    let diff = if (after > base) { after - base } else { 0 };
-    assert!(diff <= 10_000_000, diff);
+    // For b=0.01 SUI (10_000_000 MIST), base cost should be ~0.007 SUI
+    let base = lmsr_simple::calculate_cost_for_testing(10_000_000, 0, 0);
+    assert!(base > 0 && base < 10_000_000, base);
+    
+    // After buying 0.01 YES, cost should increase slightly
+    let after = lmsr_simple::calculate_cost_for_testing(10_000_000, 10_000_000, 0);
+    assert!(after > base, after);
+    
+    let diff = after - base;
+    // The incremental cost should be less than the quantity purchased
+    assert!(diff < 10_000_000, diff);
 }
 
 #[test]
@@ -30,12 +36,13 @@ fun test_buy_yes_small_trade_succeeds() {
         lmsr_simple::share_treasury_for_testing(treasury);
     };
 
-    // Create market funded with 0.01 SUI (= 10_000_000 MIST)
+    // Create market with b=0.01, which requires ~0.007 SUI initial funding
+    // We provide 10_000_000 MIST (0.01 SUI) which should be sufficient
     ts::next_tx(&mut scenario, ADMIN);
     {
         let statement = string::utf8(b"Small trade regression");
         let walrus_cid = string::utf8(b"cid");
-        let liquidity_param = 1000;
+        let liquidity_param = 10_000_000; // b = 0.01 SUI in MIST
         let initial_funding = coin::mint_for_testing<SUI>(10_000_000, ts::ctx(&mut scenario));
         let close_time = 1000000;
         let resolve_time = 2000000;

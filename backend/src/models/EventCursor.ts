@@ -14,3 +14,4 @@ const EventCursorSchema: Schema = new Schema({
 
 export default mongoose.model<IEventCursor>("EventCursor", EventCursorSchema);
 
+
