@@ -416,7 +416,7 @@ export function MarketCard({ market }: MarketCardProps) {
   }
 
   return (
-    <Card className="glassmorphic hover:border-border/50 transition-colors">
+    <Card className="hover:border-border/50 transition-colors">
       <CardHeader>
         <div className="flex items-start justify-between mb-2">
           <Badge variant="secondary">{market.category}</Badge>

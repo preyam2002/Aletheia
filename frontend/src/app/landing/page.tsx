@@ -195,7 +195,7 @@ export default function LandingPage() {
                   ease: "easeInOut",
                 }}
               />
-              <div className="relative glassmorphic-glow p-10 rounded-3xl">
+              <div className="relative-glow p-10 ">
                 <Eye className="h-28 w-28 text-primary" strokeWidth={1.5} />
               </div>
             </motion.div>
@@ -247,7 +247,7 @@ export default function LandingPage() {
               >
                 <Button
                   size="lg"
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground px-10 py-7 text-lg font-semibold rounded-xl shadow-lg shadow-primary/20 transition-all"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground px-10 py-7 text-lg font-semibold  shadow-lg shadow-primary/20 transition-all"
                 >
                   Explore Markets
                   <ArrowRight className="ml-2 h-5 w-5" />
@@ -263,7 +263,7 @@ export default function LandingPage() {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="border-2 border-primary/30 text-foreground hover:bg-primary/10 hover:border-primary/50 px-10 py-7 text-lg font-semibold rounded-xl transition-all"
+                  className="border-2 border-primary/30 text-foreground hover:bg-primary/10 hover:border-primary/50 px-10 py-7 text-lg font-semibold  transition-all"
                 >
                   Learn How It Works
                 </Button>
@@ -283,7 +283,7 @@ export default function LandingPage() {
             ].map((stat, i) => (
               <motion.div
                 key={i}
-                className="glassmorphic p-8 rounded-2xl group cursor-pointer"
+                className="p-8  group cursor-pointer"
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-100px" }}
@@ -361,7 +361,7 @@ export default function LandingPage() {
 
             <div className="grid md:grid-cols-2 gap-8 mb-12">
               <motion.div
-                className="glassmorphic p-10 rounded-3xl"
+                className="p-10 "
                 initial={{ opacity: 0, x: -60 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, margin: "-100px" }}
@@ -395,7 +395,7 @@ export default function LandingPage() {
               </motion.div>
 
               <motion.div
-                className="glassmorphic-glow p-10 rounded-3xl relative overflow-hidden"
+                className="p-10  relative overflow-hidden"
                 initial={{ opacity: 0, x: 60 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, margin: "-100px" }}
@@ -441,7 +441,7 @@ export default function LandingPage() {
             </div>
 
             <motion.div
-              className="glassmorphic p-10 rounded-3xl relative overflow-hidden"
+              className="p-10  relative overflow-hidden"
               initial={{ opacity: 0, y: 40 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-100px" }}
@@ -544,7 +544,7 @@ export default function LandingPage() {
                   transition={{ duration: 0.8, delay: i * 0.1, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <motion.div
-                    className="glassmorphic p-8 rounded-3xl group cursor-pointer relative overflow-hidden"
+                    className="p-8  group cursor-pointer relative overflow-hidden"
                     whileHover={{ scale: 1.02, y: -5 }}
                     transition={{ type: "spring", stiffness: 300, damping: 20 }}
                   >
@@ -553,7 +553,7 @@ export default function LandingPage() {
                     />
                     <div className="flex items-start gap-6 relative z-10">
                       <motion.div
-                        className={`p-4 rounded-2xl glassmorphic-glow`}
+                        className={`p-4 -glow`}
                         whileHover={{ rotate: 360, scale: 1.1 }}
                         transition={{ duration: 0.6 }}
                       >
@@ -564,7 +564,7 @@ export default function LandingPage() {
                           {step.title}
                         </h3>
                         <p className="text-muted-foreground text-lg mb-4">{step.description}</p>
-                        <div className="inline-block px-4 py-2 rounded-full glassmorphic">
+                        <div className="inline-block px-4 py-2 rounded-full">
                           <code className="text-xs text-primary/80">{step.tech}</code>
                         </div>
                       </div>
@@ -576,7 +576,7 @@ export default function LandingPage() {
 
             {/* Tech Stack */}
             <motion.div
-              className="glassmorphic-glow p-10 rounded-3xl relative overflow-hidden"
+              className="p-10  relative overflow-hidden"
               initial={{ opacity: 0, scale: 0.9 }}
               whileInView={{ opacity: 1, scale: 1 }}
               viewport={{ once: true, margin: "-100px" }}
@@ -609,7 +609,7 @@ export default function LandingPage() {
                 ].map((tech, i) => (
                   <motion.div
                     key={i}
-                    className="text-center p-6 rounded-2xl glassmorphic group cursor-pointer"
+                    className="text-center p-6  group cursor-pointer"
                     initial={{ opacity: 0, scale: 0.8, y: 20 }}
                     whileInView={{ opacity: 1, scale: 1, y: 0 }}
                     viewport={{ once: true, margin: "-50px" }}
@@ -684,7 +684,7 @@ export default function LandingPage() {
               ].map((feature, i) => (
                 <motion.div
                   key={i}
-                  className="glassmorphic p-10 rounded-3xl group cursor-pointer relative overflow-hidden"
+                  className="p-10  group cursor-pointer relative overflow-hidden"
                   initial={{ opacity: 0, y: 40 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, margin: "-100px" }}
@@ -749,7 +749,7 @@ export default function LandingPage() {
 
             {/* Trading Example */}
             <motion.div
-              className="glassmorphic-glow p-10 rounded-3xl mb-12"
+              className="p-10  mb-12"
               initial={{ opacity: 0, y: 40 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-100px" }}
@@ -757,7 +757,7 @@ export default function LandingPage() {
             >
               <div className="grid md:grid-cols-2 gap-8 mb-8">
                 <motion.div
-                  className="glassmorphic p-8 rounded-2xl border-2 border-success/30"
+                  className="p-8  border-2 border-success/30"
                   whileHover={{ scale: 1.03, borderColor: "rgba(34, 197, 94, 0.5)" }}
                   transition={{ type: "spring", stiffness: 300, damping: 20 }}
                 >
@@ -788,7 +788,7 @@ export default function LandingPage() {
                 </motion.div>
 
                 <motion.div
-                  className="glassmorphic p-8 rounded-2xl border-2 border-destructive/30"
+                  className="p-8  border-2 border-destructive/30"
                   whileHover={{ scale: 1.03, borderColor: "rgba(239, 68, 68, 0.5)" }}
                   transition={{ type: "spring", stiffness: 300, damping: 20 }}
                 >
@@ -820,7 +820,7 @@ export default function LandingPage() {
               </div>
 
               <motion.div
-                className="text-center p-6 glassmorphic rounded-xl"
+                className="text-center p-6 "
                 initial={{ opacity: 0 }}
                 whileInView={{ opacity: 1 }}
                 viewport={{ once: true }}
@@ -851,7 +851,7 @@ export default function LandingPage() {
               ].map((item, i) => (
                 <motion.div
                   key={i}
-                  className="glassmorphic p-8 rounded-2xl"
+                  className="p-8 "
                   initial={{ opacity: 0, y: 30 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, margin: "-100px" }}
@@ -933,7 +933,7 @@ export default function LandingPage() {
               ].map((category, i) => (
                 <motion.div
                   key={i}
-                  className="glassmorphic p-8 rounded-2xl"
+                  className="p-8 "
                   initial={{ opacity: 0, y: 40 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, margin: "-100px" }}
@@ -1017,11 +1017,11 @@ export default function LandingPage() {
                   transition={{ duration: 0.6, delay: i * 0.2 }}
                 >
                   <motion.div
-                    className="glassmorphic-glow p-8 rounded-2xl h-full"
+                    className="p-8  h-full"
                     whileHover={{ scale: 1.05, y: -8 }}
                   >
                     <div className="flex items-center gap-4 mb-6">
-                      <div className="w-16 h-16 rounded-full glassmorphic flex items-center justify-center border-2 border-primary/30">
+                      <div className="w-16 h-16 rounded-full flex items-center justify-center border-2 border-primary/30">
                         <span className="text-3xl font-bold text-primary">{step.step}</span>
                       </div>
                       <step.icon className="h-10 w-10 text-primary" />
@@ -1034,7 +1034,7 @@ export default function LandingPage() {
             </div>
 
             <motion.div
-              className="mt-16 glassmorphic p-8 rounded-2xl text-center"
+              className="mt-16 p-8  text-center"
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-100px" }}
@@ -1060,7 +1060,7 @@ export default function LandingPage() {
       {/* CTA Section */}
       <section className="py-24 px-6 lg:px-8 relative mb-20">
         <motion.div
-          className="max-w-4xl mx-auto text-center glassmorphic-glow p-16 rounded-3xl relative overflow-hidden"
+          className="max-w-4xl mx-auto text-center-glow p-16  relative overflow-hidden"
           initial={{ opacity: 0, scale: 0.9, y: 40 }}
           whileInView={{ opacity: 1, scale: 1, y: 0 }}
           viewport={{ once: true, margin: "-100px" }}
@@ -1108,7 +1108,7 @@ export default function LandingPage() {
               >
                 <Button
                   size="lg"
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground px-12 py-8 text-xl font-semibold rounded-xl shadow-2xl shadow-primary/30"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground px-12 py-8 text-xl font-semibold  shadow-2xl shadow-primary/30"
                 >
                   Launch App
                   <ArrowRight className="ml-3 h-6 w-6" />

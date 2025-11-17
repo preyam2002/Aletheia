@@ -226,7 +226,7 @@ export default function ResolutionsPage() {
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="pt-6 text-center">
               <Scale className="h-8 w-8 text-blue-500 mx-auto mb-2" />
               <p className="text-3xl font-bold">
@@ -236,7 +236,7 @@ export default function ResolutionsPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="pt-6 text-center">
               <CheckCircle className="h-8 w-8 text-green-500 mx-auto mb-2" />
               <p className="text-3xl font-bold">
@@ -246,7 +246,7 @@ export default function ResolutionsPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="pt-6 text-center">
               <Users className="h-8 w-8 text-purple-500 mx-auto mb-2" />
               <p className="text-3xl font-bold">
@@ -263,7 +263,7 @@ export default function ResolutionsPage() {
             Loading resolutions...
           </div>
         ) : resolutions.length === 0 ? (
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="py-12 text-center">
               <Scale className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
               <h3 className="text-lg font-semibold mb-2">No Resolutions Found</h3>
@@ -289,7 +289,7 @@ export default function ResolutionsPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.05 }}
                 >
-                  <Card className={`glassmorphic ${getStatusColor(resolution.status)}`}>
+                  <Card className={`${getStatusColor(resolution.status)}`}>
                     <CardHeader>
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex-1">

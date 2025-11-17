@@ -120,7 +120,7 @@ export function EarlyResolutionForm({
   };
 
   return (
-    <Card className="glassmorphic border-gray-700/50">
+    <Card className="border-gray-700/50">
       <CardHeader>
         <CardTitle>📋 Submit Early Resolution Evidence</CardTitle>
         <CardDescription>

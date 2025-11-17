@@ -182,7 +182,7 @@ export default function PriceGamePage() {
           {/* Left Column - Stats */}
           <div className="space-y-4">
             {/* Stats Card */}
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Trophy className="h-5 w-5 text-yellow-500" />
@@ -216,7 +216,7 @@ export default function PriceGamePage() {
             </Card>
 
             {/* How to Play */}
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Info className="h-4 w-4" />
@@ -242,7 +242,7 @@ export default function PriceGamePage() {
           {/* Center Column - Chart & Game */}
           <div className="lg:col-span-2 space-y-4">
             {/* Asset Selection */}
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="p-4">
                 <Tabs value={selectedAsset} onValueChange={(v) => setSelectedAsset(v as Asset)}>
                   <TabsList className="grid w-full grid-cols-3">
@@ -270,7 +270,7 @@ export default function PriceGamePage() {
             </Card>
 
             {/* Price Display */}
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between mb-4">
                   <div>
@@ -302,7 +302,7 @@ export default function PriceGamePage() {
             </Card>
 
             {/* Game Controls */}
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="p-6">
                 <AnimatePresence mode="wait">
                   {!gameSession ? (

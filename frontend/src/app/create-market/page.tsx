@@ -47,7 +47,7 @@ export default function CreateMarketPage() {
         </Alert>
 
         {/* Market Type Tabs */}
-        <Card className="glassmorphic">
+        <Card className="">
           <CardContent className="p-6">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
               <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 h-auto p-1 bg-muted/50">
@@ -171,7 +171,7 @@ export default function CreateMarketPage() {
 
         {/* Additional Info */}
         <div className="mt-6 grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-4">
               <h4 className="font-semibold mb-2 flex items-center gap-2">
                 <Binary className="h-4 w-4 text-primary" />
@@ -184,7 +184,7 @@ export default function CreateMarketPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-4">
               <h4 className="font-semibold mb-2 flex items-center gap-2">
                 <Target className="h-4 w-4 text-accent" />
@@ -197,7 +197,7 @@ export default function CreateMarketPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-4">
               <h4 className="font-semibold mb-2 flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 text-green-500" />
@@ -210,7 +210,7 @@ export default function CreateMarketPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic bg-gradient-to-br from-yellow-500/5 to-orange-500/5 border-yellow-500/20">
+          <Card className="bg-gradient-to-br from-yellow-500/5 to-orange-500/5 border-yellow-500/20">
             <CardContent className="p-4">
               <h4 className="font-semibold mb-2 flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-yellow-500" />

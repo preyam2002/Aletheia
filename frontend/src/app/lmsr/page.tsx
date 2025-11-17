@@ -106,7 +106,7 @@ export default function LMSRPage() {
           </div>
 
           <div className="grid gap-4 md:gap-6 md:grid-cols-3 mb-8">
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader>
                 <CardTitle>Bounded Loss</CardTitle>
                 <CardDescription>
@@ -115,7 +115,7 @@ export default function LMSRPage() {
               </CardHeader>
             </Card>
 
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader>
                 <CardTitle>Auto-Balanced Prices</CardTitle>
                 <CardDescription>
@@ -124,7 +124,7 @@ export default function LMSRPage() {
               </CardHeader>
             </Card>
 
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader>
                 <CardTitle>Real-Time Tracking</CardTitle>
                 <CardDescription>

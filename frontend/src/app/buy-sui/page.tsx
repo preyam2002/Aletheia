@@ -51,7 +51,7 @@ export default function BuySuiPage() {
 
         {/* Quick Steps */}
         <div className="grid gap-6 mb-8">
-          <Card className="glassmorphic">
+          <Card className="">
             <CardHeader>
               <div className="flex items-center gap-3">
                 <div className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-500/20 text-blue-400 font-bold">
@@ -74,7 +74,7 @@ export default function BuySuiPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardHeader>
               <div className="flex items-center gap-3">
                 <div className="flex items-center justify-center w-10 h-10 rounded-full bg-purple-500/20 text-purple-400 font-bold">
@@ -97,7 +97,7 @@ export default function BuySuiPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardHeader>
               <div className="flex items-center gap-3">
                 <div className="flex items-center justify-center w-10 h-10 rounded-full bg-green-500/20 text-green-400 font-bold">
@@ -148,7 +148,7 @@ export default function BuySuiPage() {
           <h2 className="text-2xl font-bold mb-4">Recommended Exchanges</h2>
           <div className="grid gap-4 md:grid-cols-2">
             {exchanges.map((exchange) => (
-              <Card key={exchange.name} className="glassmorphic">
+              <Card key={exchange.name} className="">
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between">
                     {exchange.name}
@@ -178,7 +178,7 @@ export default function BuySuiPage() {
         </div>
 
         {/* Important Notes */}
-        <Card className="glassmorphic border-yellow-500/20 bg-yellow-500/5">
+        <Card className="border-yellow-500/20 bg-yellow-500/5">
           <CardHeader>
             <CardTitle className="text-yellow-500">Important Notes</CardTitle>
           </CardHeader>

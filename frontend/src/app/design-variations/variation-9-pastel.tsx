@@ -168,7 +168,7 @@ export default function PastelMarkets() {
                 className="group cursor-pointer"
               >
                 <div
-                  className="glass-pastel soft-shadow rounded-[3rem] p-8 hover:scale-105 transition-all duration-500 relative overflow-hidden"
+                  className="glass-pastel soft-shadow rounded-[3rem] p-8 transition-all duration-500 relative overflow-hidden"
                   style={{
                     background: `linear-gradient(135deg, ${market.color}20, ${market.color}10)`,
                   }}
@@ -257,7 +257,7 @@ export default function PastelMarkets() {
 
                   {/* Action Button */}
                   <button
-                    className="w-full pastel-display py-4 rounded-full text-white font-bold text-lg transition-all duration-300 hover:shadow-2xl hover:scale-105"
+                    className="w-full pastel-display py-4 rounded-full text-white font-bold text-lg transition-all duration-3002xl"
                     style={{
                       background: `linear-gradient(135deg, ${market.color}, ${market.color}dd)`,
                     }}

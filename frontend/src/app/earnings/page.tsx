@@ -98,7 +98,7 @@ export default function EarningsPage() {
             </div>
             <WalletButton />
           </div>
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="text-center py-12">
               <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <p className="text-muted-foreground mb-4">
@@ -177,7 +177,7 @@ export default function EarningsPage() {
                       ease: [0.22, 1, 0.36, 1] as any,
                     }}
                   >
-                    <Card className="glassmorphic hover:shadow-lg transition-shadow duration-300">
+                    <Card className="transition-shadow duration-300">
                       <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                           <Icon className={stat.iconClass} />
@@ -201,7 +201,7 @@ export default function EarningsPage() {
 
             {/* Earnings Graph */}
             {earningsData.earningsHistory.length > 0 && (
-              <Card className="glassmorphic mb-8">
+              <Card className="mb-8">
                 <CardHeader>
                   <CardTitle>Earnings Over Time</CardTitle>
                   <CardDescription>
@@ -257,7 +257,7 @@ export default function EarningsPage() {
 
             {/* Earnings History Table */}
             {earningsData.earningsHistory.length > 0 && (
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardHeader>
                   <CardTitle>Market History</CardTitle>
                   <CardDescription>
@@ -338,7 +338,7 @@ export default function EarningsPage() {
             )}
 
             {earningsData.earningsHistory.length === 0 && (
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardContent className="text-center py-12">
                   <p className="text-muted-foreground">
                     No trading history yet. Start trading to see your earnings!

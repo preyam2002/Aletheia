@@ -33,7 +33,7 @@ export default function AISSuggestionsPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
           >
-            <Card className="glassmorphic border-purple-500/20">
+            <Card className="border-purple-500/20">
               <CardContent className="p-4">
                 <div className="flex items-start gap-3">
                   <div className="p-2 bg-purple-500/10 rounded-lg">
@@ -55,7 +55,7 @@ export default function AISSuggestionsPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
           >
-            <Card className="glassmorphic border-blue-500/20">
+            <Card className="border-blue-500/20">
               <CardContent className="p-4">
                 <div className="flex items-start gap-3">
                   <div className="p-2 bg-blue-500/10 rounded-lg">
@@ -77,7 +77,7 @@ export default function AISSuggestionsPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
           >
-            <Card className="glassmorphic border-green-500/20">
+            <Card className="border-green-500/20">
               <CardContent className="p-4">
                 <div className="flex items-start gap-3">
                   <div className="p-2 bg-green-500/10 rounded-lg">

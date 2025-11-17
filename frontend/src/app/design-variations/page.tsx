@@ -79,7 +79,7 @@ export default function DesignVariationsIndex() {
             <Link
               key={variation.number}
               href={variation.path}
-              className="block p-6 bg-white rounded-lg border border-gray-200 hover:border-blue-500 hover:shadow-lg transition-all group"
+              className="block p-6 bg-white rounded-lg border border-gray-200 hover:border-blue-500 transition-all group"
             >
               <div className="flex items-start justify-between mb-3">
                 <span className="text-sm font-semibold text-gray-500">

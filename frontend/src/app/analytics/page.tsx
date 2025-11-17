@@ -131,7 +131,7 @@ export default function AnalyticsPage() {
     return (
       <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
         <div className="max-w-7xl mx-auto">
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="text-center py-12">
               <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <p className="text-muted-foreground">
@@ -279,7 +279,7 @@ export default function AnalyticsPage() {
         >
           <h2 className="text-xl font-semibold mb-4">Platform Statistics</h2>
           <div className="grid gap-4 md:grid-cols-4">
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Total Volume</CardTitle>
                 <DollarSign className="h-4 w-4 text-muted-foreground" />
@@ -300,7 +300,7 @@ export default function AnalyticsPage() {
               </CardContent>
             </Card>
 
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Total Trades</CardTitle>
                 <Activity className="h-4 w-4 text-muted-foreground" />
@@ -321,7 +321,7 @@ export default function AnalyticsPage() {
               </CardContent>
             </Card>
 
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Active Markets</CardTitle>
                 <Target className="h-4 w-4 text-muted-foreground" />
@@ -337,7 +337,7 @@ export default function AnalyticsPage() {
               </CardContent>
             </Card>
 
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Traders</CardTitle>
                 <Users className="h-4 w-4 text-muted-foreground" />
@@ -363,14 +363,14 @@ export default function AnalyticsPage() {
         >
           <h2 className="text-xl font-semibold mb-4">Your Performance</h2>
           {userLoading ? (
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="flex justify-center py-12">
                 <Spinner />
               </CardContent>
             </Card>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Total Profit/Loss</CardTitle>
                   {(userStats?.totalProfit || 0) >= 0 ? (
@@ -393,7 +393,7 @@ export default function AnalyticsPage() {
                 </CardContent>
               </Card>
 
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Win Rate</CardTitle>
                   <Trophy className="h-4 w-4 text-muted-foreground" />
@@ -408,7 +408,7 @@ export default function AnalyticsPage() {
                 </CardContent>
               </Card>
 
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Total Volume</CardTitle>
                   <BarChart3 className="h-4 w-4 text-muted-foreground" />
@@ -423,7 +423,7 @@ export default function AnalyticsPage() {
                 </CardContent>
               </Card>
 
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Markets Traded</CardTitle>
                   <Target className="h-4 w-4 text-muted-foreground" />
@@ -457,7 +457,7 @@ export default function AnalyticsPage() {
             </TabsList>
 
             <TabsContent value="pl">
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardHeader>
                   <CardTitle>Profit/Loss Over Time</CardTitle>
                 </CardHeader>
@@ -481,7 +481,7 @@ export default function AnalyticsPage() {
             </TabsContent>
 
             <TabsContent value="volume">
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardHeader>
                   <CardTitle>Trading Volume Over Time</CardTitle>
                 </CardHeader>
@@ -505,7 +505,7 @@ export default function AnalyticsPage() {
             </TabsContent>
 
             <TabsContent value="winrate">
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardHeader>
                   <CardTitle>Win Rate Trend</CardTitle>
                 </CardHeader>
@@ -529,7 +529,7 @@ export default function AnalyticsPage() {
             </TabsContent>
 
             <TabsContent value="categories">
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardHeader>
                   <CardTitle>Performance by Category</CardTitle>
                 </CardHeader>
@@ -558,7 +558,7 @@ export default function AnalyticsPage() {
             transition={{ delay: 0.4 }}
           >
             <h2 className="text-xl font-semibold mb-4">Performance by Category</h2>
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="pt-6">
                 <div className="space-y-4">
                   {userStats.categoryBreakdown.map((cat) => {
@@ -610,7 +610,7 @@ export default function AnalyticsPage() {
           transition={{ delay: 0.5 }}
         >
           <h2 className="text-xl font-semibold mb-4">Top Traders</h2>
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="pt-6">
               {leaderLoading ? (
                 <div className="flex justify-center py-8">

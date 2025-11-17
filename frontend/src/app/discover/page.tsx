@@ -329,7 +329,7 @@ export default function DiscoverPage() {
 
         {/* Quick Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <Activity className="h-8 w-8 text-primary" />
@@ -341,7 +341,7 @@ export default function DiscoverPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <Eye className="h-8 w-8 text-green-500" />
@@ -353,7 +353,7 @@ export default function DiscoverPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <Flame className="h-8 w-8 text-orange-500" />
@@ -365,7 +365,7 @@ export default function DiscoverPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <TrendingUp className="h-8 w-8 text-blue-500" />
@@ -379,7 +379,7 @@ export default function DiscoverPage() {
         </div>
 
         {/* Search Bar */}
-        <Card className="glassmorphic mb-6">
+        <Card className="mb-6">
           <CardContent className="p-6">
             <div className="space-y-4">
               <div className="flex gap-2">
@@ -566,7 +566,7 @@ export default function DiscoverPage() {
         </Card>
 
         {/* Categories */}
-        <Card className="glassmorphic mb-6">
+        <Card className="mb-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Tag className="h-5 w-5" />
@@ -630,7 +630,7 @@ export default function DiscoverPage() {
                     transition={{ delay: idx * 0.05 }}
                   >
                     <Link href={`/market/${market.marketId}`}>
-                      <Card className="glassmorphic hover:border-primary/50 transition-all cursor-pointer group">
+                      <Card className="hover:border-primary/50 transition-all cursor-pointer group">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between gap-4">
                             <div className="flex-1">
@@ -716,7 +716,7 @@ export default function DiscoverPage() {
               </AnimatePresence>
 
               {filteredTrending.length === 0 && (
-                <Card className="glassmorphic">
+                <Card className="">
                   <CardContent className="p-12 text-center">
                     <TrendingUp className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                     <p className="text-muted-foreground mb-2">
@@ -747,7 +747,7 @@ export default function DiscoverPage() {
                     transition={{ delay: idx * 0.05 }}
                   >
                     <Link href={`/market/${market.marketId}`}>
-                      <Card className="glassmorphic hover:border-orange-500/50 transition-all cursor-pointer group">
+                      <Card className="hover:border-orange-500/50 transition-all cursor-pointer group">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between gap-4">
                             <div className="flex-1">
@@ -842,7 +842,7 @@ export default function DiscoverPage() {
               </AnimatePresence>
 
               {filteredHot.length === 0 && (
-                <Card className="glassmorphic">
+                <Card className="">
                   <CardContent className="p-12 text-center">
                     <Flame className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                     <p className="text-muted-foreground mb-2">

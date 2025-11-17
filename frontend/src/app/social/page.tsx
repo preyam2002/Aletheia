@@ -61,7 +61,7 @@ export default function SocialPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: Top Traders */}
           <div className="lg:col-span-1">
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Trophy className="h-5 w-5 text-yellow-500" />
@@ -140,7 +140,7 @@ export default function SocialPage() {
             {account?.address ? (
               <ActivityFeed address={account.address} limit={30} />
             ) : (
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardContent className="pt-6 text-center py-12">
                   <Activity className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">Connect Your Wallet</h3>

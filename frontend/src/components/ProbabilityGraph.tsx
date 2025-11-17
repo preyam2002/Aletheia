@@ -33,7 +33,7 @@ export function ProbabilityGraph({ marketId }: ProbabilityGraphProps) {
 
   if (error) {
     return (
-      <Card className="glassmorphic border-destructive/50">
+      <Card className="border-destructive/50">
         <CardContent className="text-center py-8 text-destructive">
           <p>Failed to load probability history</p>
           <p className="text-sm mt-2">{error}</p>

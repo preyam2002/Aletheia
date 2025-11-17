@@ -194,7 +194,7 @@ export default function RewardsPage() {
 
         {/* Summary Cards */}
         <div className="grid gap-4 md:grid-cols-3 mb-6">
-          <Card className="glassmorphic">
+          <Card className="">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-muted-foreground">
                 Total Earned
@@ -216,7 +216,7 @@ export default function RewardsPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-muted-foreground">
                 Claimable
@@ -238,7 +238,7 @@ export default function RewardsPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-muted-foreground">
                 Already Claimed
@@ -295,7 +295,7 @@ export default function RewardsPage() {
         </div>
 
         {/* Rewards List */}
-        <Card className="glassmorphic">
+        <Card className="">
           <CardHeader>
             <CardTitle>Reward History</CardTitle>
             <CardDescription>

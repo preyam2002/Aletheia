@@ -121,7 +121,7 @@ export function AIMarketAdvice({
   };
 
   return (
-    <Card className="glassmorphic border-purple-500/20">
+    <Card className="border-purple-500/20">
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2">

@@ -145,7 +145,7 @@ export default function ArtDecoMarkets() {
                   <button className="deco-body px-8 py-3 bg-gradient-to-r from-amber-600 to-amber-500
                     text-slate-900 font-semibold tracking-wider uppercase text-sm
                     hover:from-amber-500 hover:to-amber-400 transition-all duration-300
-                    shadow-lg shadow-amber-500/20 hover:shadow-amber-400/40">
+                    shadow-lg shadow-amber-500/20-400/40">
                     Place Your Wager
                   </button>
                 </div>

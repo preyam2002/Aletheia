@@ -114,7 +114,7 @@ export default function PortfolioTracker() {
   if (!account) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
-        <Card className="glassmorphic max-w-md w-full">
+        <Card className="max-w-md w-full">
           <CardContent className="pt-6 text-center">
             <Wallet className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
             <h3 className="text-lg font-semibold mb-2">Connect Your Wallet</h3>
@@ -145,7 +145,7 @@ export default function PortfolioTracker() {
             disabled={refreshing}
             size="icon"
             variant="outline"
-            className="glassmorphic"
+            className=""
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
           </Button>
@@ -158,7 +158,7 @@ export default function PortfolioTracker() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
           >
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm text-muted-foreground">Positions</p>
@@ -174,7 +174,7 @@ export default function PortfolioTracker() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
           >
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm text-muted-foreground">Total Invested</p>
@@ -192,7 +192,7 @@ export default function PortfolioTracker() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
           >
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm text-muted-foreground">Current Value</p>
@@ -210,7 +210,7 @@ export default function PortfolioTracker() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 }}
           >
-            <Card className={`glassmorphic ${summary.unrealizedPnL >= 0 ? 'border-green-500/20' : 'border-red-500/20'}`}>
+            <Card className={`${summary.unrealizedPnL >= 0 ? 'border-green-500/20' : 'border-red-500/20'}`}>
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm text-muted-foreground">Unrealized P/L</p>
@@ -232,7 +232,7 @@ export default function PortfolioTracker() {
         </div>
 
         {/* Positions List */}
-        <Card className="glassmorphic">
+        <Card className="">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Activity className="h-5 w-5 text-primary" />

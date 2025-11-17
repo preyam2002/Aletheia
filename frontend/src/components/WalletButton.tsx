@@ -1,20 +1,177 @@
 'use client';
 
-import { ConnectButton, useCurrentAccount } from '@mysten/dapp-kit';
+import { useState } from 'react';
+import {
+  useAccounts,
+  useConnectWallet,
+  useDisconnectWallet,
+  useSwitchAccount,
+  useWallets
+} from '@mysten/dapp-kit';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Wallet, ChevronDown, LogOut, Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export function WalletButton() {
-  const account = useCurrentAccount();
+  const accounts = useAccounts();
+  const currentAccount = accounts[0];
+  const wallets = useWallets();
+  const { mutate: connect } = useConnectWallet();
+  const { mutate: disconnect } = useDisconnectWallet();
+  const { mutate: switchAccount } = useSwitchAccount();
 
+  const [showWalletModal, setShowWalletModal] = useState(false);
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
+
+  // If no account connected, show connect button
+  if (!currentAccount) {
+    return (
+      <>
+        <Button
+          onClick={() => setShowWalletModal(true)}
+          variant="outline"
+          size="sm"
+          className="gap-2"
+        >
+          <Wallet className="h-4 w-4" />
+          CONNECT WALLET
+        </Button>
+
+        {/* Wallet Selection Modal */}
+        {showWalletModal && (
+          <div
+            className="fixed inset-0 bg-background/90 z-50 flex items-center justify-center p-4"
+            onClick={() => setShowWalletModal(false)}
+          >
+            <Card
+              className="w-full max-w-md"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <CardHeader>
+                <CardTitle>CONNECT WALLET</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {wallets.map((wallet) => (
+                  <Button
+                    key={wallet.name}
+                    onClick={() => {
+                      connect(
+                        { wallet },
+                        {
+                          onSuccess: () => setShowWalletModal(false),
+                        }
+                      );
+                    }}
+                    variant="outline"
+                    className="w-full justify-start gap-3 h-auto py-4"
+                  >
+                    {wallet.icon && (
+                      <img
+                        src={wallet.icon}
+                        alt={wallet.name}
+                        className="h-6 w-6"
+                      />
+                    )}
+                    <span>{wallet.name}</span>
+                  </Button>
+                ))}
+                {wallets.length === 0 && (
+                  <p className="brutalist-mono text-xs uppercase text-center py-6 opacity-60">
+                    NO WALLETS DETECTED. PLEASE INSTALL A WALLET EXTENSION.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  // If account connected, show account info with menu
   return (
-    <div className="flex items-center gap-4">
-      {account && (
-        <div className="brutalist-mono text-xs font-bold uppercase border-4 border-foreground px-4 py-2 bg-background">
-          {account.address.slice(0, 6)}...{account.address.slice(-4)}
-        </div>
+    <div className="relative">
+      <Button
+        onClick={() => setShowAccountMenu(!showAccountMenu)}
+        variant="outline"
+        size="sm"
+        className="gap-2"
+      >
+        <Wallet className="h-4 w-4" />
+        <span className="brutalist-mono text-xs">
+          {currentAccount.address.slice(0, 6)}...{currentAccount.address.slice(-4)}
+        </span>
+        <ChevronDown className="h-3 w-3" />
+      </Button>
+
+      {/* Account Menu Dropdown */}
+      {showAccountMenu && (
+        <>
+          {/* Backdrop to close menu */}
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setShowAccountMenu(false)}
+          />
+
+          {/* Menu */}
+          <Card className="absolute right-0 top-full mt-2 w-64 z-50">
+            <CardContent className="p-0">
+              {/* Current Account */}
+              <div className="border-b-4 border-foreground p-4">
+                <p className="brutalist-mono text-xs uppercase opacity-60 mb-2">
+                  CONNECTED ACCOUNT
+                </p>
+                <p className="brutalist-mono text-xs font-bold break-all">
+                  {currentAccount.address}
+                </p>
+              </div>
+
+              {/* Other Accounts (if any) */}
+              {accounts.length > 1 && (
+                <div className="border-b-4 border-foreground">
+                  <p className="brutalist-mono text-xs uppercase opacity-60 p-4 pb-2">
+                    SWITCH ACCOUNT
+                  </p>
+                  {accounts.map((account) => (
+                    <button
+                      key={account.address}
+                      onClick={() => {
+                        switchAccount({ account });
+                        setShowAccountMenu(false);
+                      }}
+                      className={cn(
+                        'w-full text-left px-4 py-3 brutalist-mono text-xs transition-all hover:bg-foreground hover:text-background flex items-center justify-between gap-2',
+                        account.address === currentAccount.address &&
+                          'bg-foreground text-background'
+                      )}
+                    >
+                      <span className="truncate">
+                        {account.address.slice(0, 8)}...{account.address.slice(-6)}
+                      </span>
+                      {account.address === currentAccount.address && (
+                        <Check className="h-3 w-3 flex-shrink-0" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Disconnect Button */}
+              <button
+                onClick={() => {
+                  disconnect();
+                  setShowAccountMenu(false);
+                }}
+                className="w-full px-4 py-3 brutalist-mono text-xs font-bold uppercase transition-all hover:bg-foreground hover:text-background flex items-center gap-2"
+              >
+                <LogOut className="h-4 w-4" />
+                DISCONNECT
+              </button>
+            </CardContent>
+          </Card>
+        </>
       )}
-      <div className="brutalist-wallet-connect">
-        <ConnectButton />
-      </div>
     </div>
   );
 }

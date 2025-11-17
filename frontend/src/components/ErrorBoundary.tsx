@@ -43,7 +43,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
       return (
         <div className="min-h-screen flex items-center justify-center p-6 bg-background">
-          <Card className="max-w-2xl w-full glassmorphic border-destructive/30">
+          <Card className="max-w-2xl w-full border-destructive/30">
             <CardHeader>
               <div className="flex items-center gap-3 mb-4">
                 <AlertCircle className="h-10 w-10 text-destructive" />

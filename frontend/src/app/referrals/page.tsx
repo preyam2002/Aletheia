@@ -146,7 +146,7 @@ export default function ReferralsPage() {
   if (!account) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
-        <Card className="glassmorphic max-w-md w-full">
+        <Card className="max-w-md w-full">
           <CardContent className="pt-6 text-center">
             <Gift className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
             <h3 className="text-lg font-semibold mb-2">Connect Your Wallet</h3>
@@ -189,7 +189,7 @@ export default function ReferralsPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <Card className="glassmorphic border-primary/20">
+          <Card className="border-primary/20">
             <CardContent className="pt-6">
               <div className="text-center mb-6">
                 <Gift className="h-12 w-12 text-primary mx-auto mb-4" />
@@ -263,7 +263,7 @@ export default function ReferralsPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
           >
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="pt-6 text-center">
                 <Users className="h-8 w-8 text-primary mx-auto mb-2" />
                 <p className="text-3xl font-bold">{stats.totalReferrals}</p>
@@ -277,7 +277,7 @@ export default function ReferralsPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
           >
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="pt-6 text-center">
                 <TrendingUp className="h-8 w-8 text-green-500 mx-auto mb-2" />
                 <p className="text-3xl font-bold">{stats.activeReferrals}</p>
@@ -291,7 +291,7 @@ export default function ReferralsPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
           >
-            <Card className="glassmorphic border-green-500/20">
+            <Card className="border-green-500/20">
               <CardContent className="pt-6 text-center">
                 <DollarSign className="h-8 w-8 text-green-500 mx-auto mb-2" />
                 <p className="text-3xl font-bold font-data text-green-500">
@@ -304,7 +304,7 @@ export default function ReferralsPage() {
         </div>
 
         {/* Referrals List */}
-        <Card className="glassmorphic">
+        <Card className="">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Trophy className="h-5 w-5 text-yellow-500" />

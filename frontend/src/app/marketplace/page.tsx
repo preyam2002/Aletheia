@@ -111,7 +111,7 @@ export default function DataMarketplace() {
 
         {/* Stats Cards */}
         <div className="grid md:grid-cols-4 gap-4 mb-8">
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -123,7 +123,7 @@ export default function DataMarketplace() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -139,7 +139,7 @@ export default function DataMarketplace() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -153,7 +153,7 @@ export default function DataMarketplace() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -172,7 +172,7 @@ export default function DataMarketplace() {
         </div>
 
         {/* Filters */}
-        <Card className="glassmorphic mb-6">
+        <Card className="mb-6">
           <CardContent className="p-4">
             <div className="grid md:grid-cols-3 gap-4">
               {/* Search */}
@@ -226,7 +226,7 @@ export default function DataMarketplace() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: idx * 0.1 }}
             >
-              <Card className="glassmorphic hover:scale-105 transition-transform cursor-pointer h-full">
+              <Card className="transition-transform cursor-pointer h-full">
                 <CardHeader>
                   <div className="flex items-start justify-between mb-2">
                     <Badge variant={item.outcome ? "default" : "destructive"}>
@@ -287,7 +287,7 @@ export default function DataMarketplace() {
         </div>
 
         {filteredEvidence.length === 0 && (
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-12 text-center">
               <Database className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
               <h3 className="text-xl font-semibold mb-2">No verified data found</h3>

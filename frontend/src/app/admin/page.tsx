@@ -212,7 +212,7 @@ export default function AdminManagementPage() {
         </motion.div>
 
         {/* Admin Status */}
-        <Card className="glassmorphic mb-6">
+        <Card className="mb-6">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
@@ -249,7 +249,7 @@ export default function AdminManagementPage() {
         )}
 
         {/* Add Admin Form */}
-        <Card className="glassmorphic mb-6">
+        <Card className="mb-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <UserPlus className="h-5 w-5" />
@@ -285,7 +285,7 @@ export default function AdminManagementPage() {
         </Card>
 
         {/* Remove Admin Form */}
-        <Card className="glassmorphic mb-6">
+        <Card className="mb-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <UserMinus className="h-5 w-5" />
@@ -328,7 +328,7 @@ export default function AdminManagementPage() {
         </Card>
 
         {/* Admin List */}
-        <Card className="glassmorphic">
+        <Card className="">
           <CardHeader>
             <CardTitle>Current Admins</CardTitle>
             <CardDescription>

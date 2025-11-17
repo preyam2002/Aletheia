@@ -77,7 +77,7 @@ export function RewardsCalculator({ currentBalance = 0 }: RewardsCalculatorProps
   ];
 
   return (
-    <Card className="glassmorphic border-green-500/20">
+    <Card className="border-green-500/20">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Calculator className="h-5 w-5 text-green-500" />

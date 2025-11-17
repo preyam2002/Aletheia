@@ -52,7 +52,7 @@ export default function PortfolioPage() {
             </div>
             <WalletButton />
           </div>
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="text-center py-12">
               <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <p className="text-muted-foreground mb-4">
@@ -91,7 +91,7 @@ export default function PortfolioPage() {
             type="error"
           />
         ) : positions.length === 0 ? (
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="text-center py-12">
               <Activity className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <h3 className="text-lg font-semibold mb-2">No Positions Yet</h3>
@@ -146,7 +146,7 @@ export default function PortfolioPage() {
                       ease: [0.22, 1, 0.36, 1] as any,
                     }}
                   >
-                    <Card className="glassmorphic hover:shadow-lg transition-shadow duration-300">
+                    <Card className="transition-shadow duration-300">
                       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">
                           {stat.title}
@@ -195,7 +195,7 @@ export default function PortfolioPage() {
                 <h2 className="text-2xl font-bold mb-4">Active Positions</h2>
                 <div className="grid gap-4">
                   {activePositions.map((position) => (
-                    <Card key={position.marketId} className="glassmorphic">
+                    <Card key={position.marketId} className="">
                       <CardContent className="p-6">
                         <div className="flex flex-col md:flex-row justify-between gap-4">
                           <div className="flex-1">
@@ -252,7 +252,7 @@ export default function PortfolioPage() {
                   {resolvedPositions.map((position) => (
                     <Card
                       key={position.marketId}
-                      className="glassmorphic opacity-75"
+                      className="opacity-75"
                     >
                       <CardContent className="p-6">
                         <div className="flex flex-col md:flex-row justify-between gap-4">
@@ -293,7 +293,7 @@ export default function PortfolioPage() {
 
             {/* Empty State */}
             {positions.length === 0 && (
-              <Card className="glassmorphic">
+              <Card className="">
                 <CardContent className="text-center py-12">
                   <Activity className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
                   <p className="text-muted-foreground mb-4">

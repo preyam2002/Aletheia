@@ -50,7 +50,7 @@ export function YieldingMarketCard({ market }: YieldingMarketCardProps) {
         whileHover={{ scale: 1.02 }}
         transition={{ duration: 0.2 }}
       >
-        <Card className="glassmorphic hover:border-primary/50 transition-all cursor-pointer relative overflow-hidden">
+        <Card className="hover:border-primary/50 transition-all cursor-pointer relative overflow-hidden">
           {/* Yield Indicator Badge */}
           <div className="absolute top-3 right-3">
             <Badge className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white flex items-center gap-1">

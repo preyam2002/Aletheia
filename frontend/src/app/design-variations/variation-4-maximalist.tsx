@@ -162,7 +162,7 @@ export default function MaximalistMarkets() {
               className="group cursor-pointer"
             >
               <div
-                className="relative p-6 border-8 transform transition-all duration-300 hover:scale-105 hover:-rotate-1"
+                className="relative p-6 border-8 transform transition-all duration-300 hover:-rotate-1"
                 style={{
                   borderColor: colors[idx % colors.length],
                   backgroundColor: `${colors[idx % colors.length]}15`,
@@ -252,7 +252,7 @@ export default function MaximalistMarkets() {
                 {/* Action Buttons */}
                 <div className="flex gap-2">
                   <button
-                    className="maxi-bebas flex-1 px-4 py-3 text-black font-bold text-lg border-4 border-black transition-all hover:scale-105"
+                    className="maxi-bebas flex-1 px-4 py-3 text-black font-bold text-lg border-4 border-black transition-all"
                     style={{ backgroundColor: colors[idx % colors.length] }}
                   >
                     🚀 TRADE NOW

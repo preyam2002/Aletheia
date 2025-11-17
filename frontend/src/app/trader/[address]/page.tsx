@@ -70,7 +70,7 @@ export default function TraderProfilePage() {
   if (!profile) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
-        <Card className="glassmorphic max-w-md w-full">
+        <Card className="max-w-md w-full">
           <CardContent className="pt-6 text-center">
             <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
             <h3 className="text-lg font-semibold mb-2">Trader Not Found</h3>
@@ -104,7 +104,7 @@ export default function TraderProfilePage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="pt-6">
               <div className="flex items-start justify-between flex-wrap gap-4">
                 {/* Left: Avatar & Info */}
@@ -146,7 +146,7 @@ export default function TraderProfilePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
           >
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="pt-6 text-center">
                 <Users className="h-8 w-8 text-primary mx-auto mb-2" />
                 <p className="text-3xl font-bold">{profile.followersCount}</p>
@@ -160,7 +160,7 @@ export default function TraderProfilePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
           >
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="pt-6 text-center">
                 <UserPlus className="h-8 w-8 text-blue-500 mx-auto mb-2" />
                 <p className="text-3xl font-bold">{profile.followingCount}</p>
@@ -174,7 +174,7 @@ export default function TraderProfilePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
           >
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="pt-6 text-center">
                 <TrendingUp className="h-8 w-8 text-green-500 mx-auto mb-2" />
                 <p className="text-3xl font-bold">{profile.totalTrades}</p>
@@ -188,7 +188,7 @@ export default function TraderProfilePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 }}
           >
-            <Card className="glassmorphic">
+            <Card className="">
               <CardContent className="pt-6 text-center">
                 <Award className="h-8 w-8 text-yellow-500 mx-auto mb-2" />
                 <p className="text-3xl font-bold">{profile.winRate}%</p>

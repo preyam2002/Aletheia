@@ -384,7 +384,7 @@ export default function GraphPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
         >
-          <Card className="glassmorphic mb-6 shadow-xl hover:shadow-2xl transition-shadow duration-300">
+          <Card className="mb-6 shadow-xl2xl transition-shadow duration-300">
             <CardHeader>
               <CardTitle className="text-xl md:text-2xl font-bold">
                 {market.statement}
@@ -449,7 +449,7 @@ export default function GraphPage() {
                         ease: [0.22, 1, 0.36, 1] as any,
                       }}
                     >
-                      <div className="glassmorphic p-4 rounded-lg hover:shadow-lg transition-all duration-300 border border-border/50">
+                      <div className="p-4 rounded-lg transition-all duration-300 border border-border/50">
                         <div className="flex items-center justify-between mb-3">
                           <span className="text-sm text-muted-foreground">
                             {stat.label}
@@ -485,7 +485,7 @@ export default function GraphPage() {
           transition={{ duration: 0.5, delay: 0.2 }}
           className="mb-6"
         >
-          <Card className="glassmorphic shadow-xl hover:shadow-2xl transition-shadow duration-300">
+          <Card className="shadow-xl2xl transition-shadow duration-300">
             <CardHeader>
               <CardTitle className="text-lg font-bold">Share This Market</CardTitle>
               <p className="text-sm text-muted-foreground mt-1">
@@ -509,7 +509,7 @@ export default function GraphPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.25 }}
           >
-            <Card className="glassmorphic mb-6 shadow-xl hover:shadow-2xl transition-shadow duration-300">
+            <Card className="mb-6 shadow-xl2xl transition-shadow duration-300">
               <CardHeader>
                 <CardTitle className="text-xl md:text-2xl font-bold">
                   Place a Trade
@@ -617,7 +617,7 @@ export default function GraphPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.4 }}
         >
-          <Card className="glassmorphic mb-6 shadow-xl hover:shadow-2xl transition-shadow duration-300">
+          <Card className="mb-6 shadow-xl2xl transition-shadow duration-300">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <BarChart3 className="w-5 h-5 text-primary" />
@@ -822,7 +822,7 @@ export default function GraphPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.55 }}
         >
-          <Card className="glassmorphic shadow-xl hover:shadow-2xl transition-shadow duration-300">
+          <Card className="shadow-xl2xl transition-shadow duration-300">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <MessageSquare className="w-5 h-5 text-primary" />

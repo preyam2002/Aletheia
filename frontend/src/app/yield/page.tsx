@@ -240,7 +240,7 @@ export default function YieldPage() {
 
         {/* Stats Overview */}
         <div className="grid md:grid-cols-3 gap-4 mb-6">
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-6">
               <div className="flex items-center gap-3 mb-2">
                 <div className="p-2 bg-primary/20 rounded-lg">
@@ -254,7 +254,7 @@ export default function YieldPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-6">
               <div className="flex items-center gap-3 mb-2">
                 <div className="p-2 bg-green-500/20 rounded-lg">
@@ -270,7 +270,7 @@ export default function YieldPage() {
             </CardContent>
           </Card>
 
-          <Card className="glassmorphic">
+          <Card className="">
             <CardContent className="p-6">
               <div className="flex items-center gap-3 mb-2">
                 <div className="p-2 bg-yellow-500/20 rounded-lg">
@@ -289,7 +289,7 @@ export default function YieldPage() {
 
         <div className="grid lg:grid-cols-2 gap-6">
           {/* Left - Deposit/Withdraw */}
-          <Card className="glassmorphic">
+          <Card className="">
             <CardHeader>
               <CardTitle>Manage Position</CardTitle>
               <CardDescription>
@@ -385,7 +385,7 @@ export default function YieldPage() {
 
           {/* Right - Position Overview */}
           <div className="space-y-6">
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader>
                 <CardTitle>Your Position</CardTitle>
                 <CardDescription>
@@ -459,7 +459,7 @@ export default function YieldPage() {
             </Card>
 
             {/* APR Info */}
-            <Card className="glassmorphic">
+            <Card className="">
               <CardHeader>
                 <CardTitle className="text-base">How It Works</CardTitle>
               </CardHeader>

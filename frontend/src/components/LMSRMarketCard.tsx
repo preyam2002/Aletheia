@@ -478,7 +478,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       className="cursor-pointer"
     >
       <Card
-        className="glassmorphic hover:border-primary/30 transition-all duration-300 overflow-hidden relative group"
+        className="hover:border-primary/30 transition-all duration-300 overflow-hidden relative group"
         onClick={handleCardClick}
       >
         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />

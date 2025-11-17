@@ -312,7 +312,7 @@ export default function LeaderboardPage() {
         </motion.div>
 
         {/* User Search */}
-        <Card className="glassmorphic mb-6">
+        <Card className="mb-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Search className="h-5 w-5" />
@@ -379,7 +379,7 @@ export default function LeaderboardPage() {
 
         {/* User's Own Rank */}
         {account && userProfile && (
-          <Card className="glassmorphic mb-6 border-2 border-primary/50">
+          <Card className="mb-6 border-2 border-primary/50">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <User className="h-5 w-5 text-primary" />
@@ -430,7 +430,7 @@ export default function LeaderboardPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
           {/* Top 3 Podium */}
-          <Card className="glassmorphic lg:col-span-2">
+          <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Award className="h-5 w-5 text-yellow-500" />
@@ -535,7 +535,7 @@ export default function LeaderboardPage() {
           </Card>
 
           {/* Trending Traders */}
-          <Card className="glassmorphic">
+          <Card className="">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Flame className="h-5 w-5 text-orange-500" />
@@ -601,7 +601,7 @@ export default function LeaderboardPage() {
         </Tabs>
 
         {/* Full Leaderboard */}
-        <Card className="glassmorphic">
+        <Card className="">
           <CardHeader>
             <CardTitle>Global Rankings ({filteredLeaderboard.length})</CardTitle>
           </CardHeader>

@@ -168,7 +168,7 @@ export default function OrganicMarkets() {
                     {/* Action Button */}
                     <button
                       className="organic-body px-8 py-3 rounded-full text-white font-semibold
-                        hover:shadow-lg transition-all duration-300
+                        transition-all duration-300
                         group-hover:scale-105"
                       style={{ backgroundColor: market.color }}
                     >
