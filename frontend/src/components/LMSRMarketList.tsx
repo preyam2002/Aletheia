@@ -45,13 +45,13 @@ export function LMSRMarketList() {
   if (loading) {
     return (
       <div>
-        <h2 className="text-2xl font-bold mb-6">Prediction Markets</h2>
-        <Card className="glassmorphic">
+        <h2 className="brutalist-title text-3xl mb-6 pb-4 border-b-8 border-foreground">PREDICTION MARKETS</h2>
+        <Card>
           <CardContent className="text-center py-12">
             <div className="flex flex-col items-center gap-4">
               <Spinner size="lg" />
-              <p className="text-muted-foreground">
-                Loading markets from blockchain...
+              <p className="brutalist-mono text-xs uppercase font-bold">
+                LOADING MARKETS FROM BLOCKCHAIN...
               </p>
             </div>
           </CardContent>
@@ -63,12 +63,12 @@ export function LMSRMarketList() {
   if (error) {
     return (
       <div>
-        <h2 className="text-2xl font-bold mb-6">Prediction Markets</h2>
-        <Card className="glassmorphic border-destructive/50">
+        <h2 className="brutalist-title text-3xl mb-6 pb-4 border-b-8 border-foreground">PREDICTION MARKETS</h2>
+        <Card className="border-foreground">
           <CardContent className="text-center py-12">
-            <p className="text-destructive mb-4">{error}</p>
+            <p className="brutalist-mono text-sm uppercase mb-4">{error}</p>
             <Button onClick={refetch} variant="outline">
-              Retry
+              RETRY
             </Button>
           </CardContent>
         </Card>
@@ -78,8 +78,8 @@ export function LMSRMarketList() {
 
   return (
     <div>
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h2 className="text-2xl font-bold">Prediction Markets</h2>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 pb-6 border-b-8 border-foreground">
+        <h2 className="brutalist-title text-3xl">PREDICTION MARKETS</h2>
         <Button
           onClick={async () => {
             setIsRefreshing(true);
@@ -93,10 +93,10 @@ export function LMSRMarketList() {
           {isRefreshing || loading ? (
             <span className="flex items-center gap-2">
               <Spinner size="sm" />
-              Refreshing...
+              REFRESHING...
             </span>
           ) : (
-            'Refresh'
+            'REFRESH'
           )}
         </Button>
       </div>
@@ -109,7 +109,7 @@ export function LMSRMarketList() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search markets..."
+            placeholder="SEARCH MARKETS..."
             className="w-full"
           />
         </div>
@@ -120,14 +120,14 @@ export function LMSRMarketList() {
           onValueChange={(value) => setFilter(value as FilterType)}
         >
           <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="all">All ({markets.length})</TabsTrigger>
+            <TabsTrigger value="all">ALL ({markets.length})</TabsTrigger>
             <TabsTrigger value="active">
-              Active (
+              ACTIVE (
               {markets.filter((m) => !m.isResolved && Date.now() < m.closeTime).length}
               )
             </TabsTrigger>
             <TabsTrigger value="resolved">
-              Resolved ({markets.filter((m) => m.isResolved).length})
+              RESOLVED ({markets.filter((m) => m.isResolved).length})
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -181,10 +181,10 @@ export function LMSRMarketList() {
       </div>
 
       {filteredMarkets.length === 0 && markets.length > 0 && (
-        <Card className="glassmorphic">
+        <Card>
           <CardContent className="text-center py-12">
-            <p className="text-muted-foreground mb-2">
-              No markets match your filters.
+            <p className="brutalist-mono text-sm uppercase font-bold mb-4">
+              NO MARKETS MATCH YOUR FILTERS.
             </p>
             <Button
               onClick={() => {
@@ -194,20 +194,20 @@ export function LMSRMarketList() {
               variant="link"
               size="sm"
             >
-              Clear filters
+              CLEAR FILTERS
             </Button>
           </CardContent>
         </Card>
       )}
 
       {markets.length === 0 && (
-        <Card className="glassmorphic">
+        <Card>
           <CardContent className="text-center py-12">
-            <p className="text-muted-foreground mb-2">
-              No LMSR markets yet. Create the first one!
+            <p className="brutalist-mono text-sm uppercase font-bold mb-4">
+              NO LMSR MARKETS YET. CREATE THE FIRST ONE!
             </p>
-            <p className="text-sm text-muted-foreground">
-              Markets will appear here after deployment and creation.
+            <p className="brutalist-mono text-xs uppercase opacity-60">
+              MARKETS WILL APPEAR HERE AFTER DEPLOYMENT AND CREATION.
             </p>
           </CardContent>
         </Card>

@@ -1,6 +1,5 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
@@ -26,52 +25,34 @@ export function FormField({
   className,
 }: FormFieldProps) {
   return (
-    <div className={cn('space-y-2', className)}>
-      <Label className="text-sm font-medium">
+    <div className={cn('space-y-3', className)}>
+      <Label className="brutalist-mono text-xs font-bold uppercase">
         {label}
-        {required && <span className="text-destructive ml-1">*</span>}
+        {required && <span className="ml-1">*</span>}
       </Label>
 
       {children}
 
-      <AnimatePresence mode="wait">
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-            className="flex items-start gap-2 text-sm text-destructive"
-          >
-            <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-            <span>{error}</span>
-          </motion.div>
-        )}
+      {error && (
+        <div className="flex items-start gap-2 border-4 border-foreground p-3 bg-foreground text-background">
+          <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" strokeWidth={3} />
+          <span className="brutalist-mono text-xs uppercase">{error}</span>
+        </div>
+      )}
 
-        {success && !error && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-            className="flex items-center gap-2 text-sm text-success"
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            <span>Looks good!</span>
-          </motion.div>
-        )}
+      {success && !error && (
+        <div className="flex items-center gap-2 border-4 border-foreground p-3">
+          <CheckCircle2 className="h-4 w-4" strokeWidth={3} />
+          <span className="brutalist-mono text-xs uppercase">LOOKS GOOD!</span>
+        </div>
+      )}
 
-        {hint && !error && !success && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="flex items-start gap-2 text-sm text-muted-foreground"
-          >
-            <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
-            <span>{hint}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {hint && !error && !success && (
+        <div className="flex items-start gap-2 border-2 border-foreground p-3 opacity-60">
+          <Info className="h-4 w-4 mt-0.5 flex-shrink-0" strokeWidth={3} />
+          <span className="brutalist-mono text-xs uppercase">{hint}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -84,11 +65,11 @@ interface FormSectionProps {
 
 export function FormSection({ title, description, children }: FormSectionProps) {
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <h3 className="text-lg font-semibold text-foreground">{title}</h3>
+    <div className="space-y-6 border-4 border-foreground p-6 mb-4">
+      <div className="space-y-2 border-b-4 border-foreground pb-4">
+        <h3 className="brutalist-title text-xl">{title}</h3>
         {description && (
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <p className="brutalist-mono text-xs uppercase opacity-60">{description}</p>
         )}
       </div>
       {children}
@@ -103,7 +84,7 @@ interface FormActionsProps {
 
 export function FormActions({ children, className }: FormActionsProps) {
   return (
-    <div className={cn('flex items-center gap-4 pt-6 border-t border-border', className)}>
+    <div className={cn('flex items-center gap-4 pt-6 border-t-8 border-foreground', className)}>
       {children}
     </div>
   );
