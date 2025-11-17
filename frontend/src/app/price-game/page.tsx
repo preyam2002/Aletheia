@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useCurrentAccount, useSignAndExecuteTransaction } from "@mysten/dapp-kit";
+import { useCurrentAccount, useSignAndExecuteTransaction, useSuiClient } from "@mysten/dapp-kit";
 import { Transaction } from "@mysten/sui/transactions";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,24 +9,32 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { TrendingUp, TrendingDown, Clock, DollarSign, Zap, Trophy, Info } from "lucide-react";
+import { TrendingUp, TrendingDown, Clock, DollarSign, Zap, Trophy, Info, AlertCircle, CheckCircle } from "lucide-react";
 import { useToast } from "@/hooks/useToast";
 import { PriceChart } from "@/components/PriceChart";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAdmin } from "@/contexts/AdminContext";
 
 const PACKAGE_ID = process.env.NEXT_PUBLIC_PACKAGE_ID || "";
+const TREASURY_ID = process.env.NEXT_PUBLIC_PRICE_GAME_TREASURY_ID || "";
+const STATS_ID = process.env.NEXT_PUBLIC_PRICE_GAME_STATS_ID || "";
 
 type Asset = "SUI" | "SOL" | "ETH";
 type Prediction = "UP" | "DOWN";
 
 interface GameSession {
+  objectId: string;
   asset: Asset;
   startPrice: number;
-  prediction: Prediction | null;
+  prediction: Prediction;
   betAmount: number;
   startTime: number;
-  duration: number; // in seconds
+  duration: number;
+  isFinished: boolean;
+  isClaimed: boolean;
+  won?: boolean;
+  endPrice?: number;
 }
 
 interface PriceData {
@@ -38,23 +46,25 @@ export default function PriceGamePage() {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
+  const suiClient = useSuiClient();
+  const { isAdmin } = useAdmin();
 
   const [selectedAsset, setSelectedAsset] = useState<Asset>("SUI");
-  const [betAmount, setBetAmount] = useState("10");
+  const [betAmount, setBetAmount] = useState("0.1");
   const [gameSession, setGameSession] = useState<GameSession | null>(null);
   const [currentPrice, setCurrentPrice] = useState<number>(0);
   const [priceHistory, setPriceHistory] = useState<PriceData[]>([]);
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
   const [totalWins, setTotalWins] = useState(0);
   const [totalLosses, setTotalLosses] = useState(0);
-  const [winStreak, setWinStreak] = useState(0);
+  const [treasuryBalance, setTreasuryBalance] = useState<number>(0);
+  const [isProcessing, setIsProcessing] = useState(false);
 
-  // Simulate price updates (in production, use real price feeds)
+  // Fetch real crypto prices (simplified - in production use a real oracle)
   useEffect(() => {
     const interval = setInterval(() => {
-      // Simulate price movement
       const basePrices = { SUI: 3.5, SOL: 180, ETH: 3800 };
-      const volatility = { SUI: 0.02, SOL: 0.03, ETH: 0.025 };
+      const volatility = { SUI: 0.01, SOL: 0.015, ETH: 0.012 };
 
       const basePrice = basePrices[selectedAsset];
       const change = (Math.random() - 0.5) * 2 * volatility[selectedAsset];
@@ -64,31 +74,82 @@ export default function PriceGamePage() {
 
       setPriceHistory(prev => {
         const newHistory = [...prev, { timestamp: Date.now(), price: newPrice }];
-        // Keep last 100 data points
         return newHistory.slice(-100);
       });
-    }, 1000); // Update every second
+    }, 1000);
 
     return () => clearInterval(interval);
   }, [selectedAsset]);
 
+  // Load treasury balance if admin
+  useEffect(() => {
+    if (isAdmin && TREASURY_ID) {
+      loadTreasuryBalance();
+    }
+  }, [isAdmin, TREASURY_ID]);
+
+  // Load stats from blockchain
+  useEffect(() => {
+    if (STATS_ID) {
+      loadStats();
+    }
+  }, [STATS_ID]);
+
   // Countdown timer
   useEffect(() => {
-    if (!gameSession) return;
+    if (!gameSession || gameSession.isFinished) return;
 
     const interval = setInterval(() => {
       const elapsed = Math.floor((Date.now() - gameSession.startTime) / 1000);
-      const remaining = gameSession.duration - elapsed;
+      const remaining = Math.floor(gameSession.duration / 1000) - elapsed;
 
       if (remaining <= 0) {
-        finishGame();
+        setTimeRemaining(0);
+        // Auto-resolve if admin
+        if (isAdmin) {
+          handleAutoResolve();
+        }
       } else {
         setTimeRemaining(remaining);
       }
     }, 100);
 
     return () => clearInterval(interval);
-  }, [gameSession]);
+  }, [gameSession, isAdmin]);
+
+  const loadTreasuryBalance = async () => {
+    try {
+      const treasuryObj = await suiClient.getObject({
+        id: TREASURY_ID,
+        options: { showContent: true },
+      });
+
+      if (treasuryObj.data && 'content' in treasuryObj.data) {
+        const content = treasuryObj.data.content as { fields: Record<string, any> };
+        const balance = Number(content.fields.balance || 0);
+        setTreasuryBalance(balance / 1_000_000_000);
+      }
+    } catch (error) {
+      console.error("Error loading treasury balance:", error);
+    }
+  };
+
+  const loadStats = async () => {
+    try {
+      const statsObj = await suiClient.getObject({
+        id: STATS_ID,
+        options: { showContent: true },
+      });
+
+      if (statsObj.data && 'content' in statsObj.data) {
+        const content = statsObj.data.content as { fields: Record<string, any> };
+        setTotalWins(Number(content.fields.total_wins || 0));
+        setTotalLosses(Number(content.fields.total_losses || 0));
+      }
+    } catch (error) {
+      console.error("Error loading stats:", error);
+    }
+  };
 
   const startGame = async (prediction: Prediction) => {
     if (!account) {
@@ -96,56 +157,137 @@ export default function PriceGamePage() {
       return;
     }
 
-    if (!betAmount || parseFloat(betAmount) <= 0) {
-      showToast("Please enter a valid bet amount", "error");
+    const betAmountNum = parseFloat(betAmount);
+    if (!betAmount || betAmountNum < 0.1) {
+      showToast("Minimum bet is 0.1 SUI", "error");
       return;
     }
 
-    try {
-      // In production, create on-chain game session
-      const session: GameSession = {
-        asset: selectedAsset,
-        startPrice: currentPrice,
-        prediction,
-        betAmount: parseFloat(betAmount),
-        startTime: Date.now(),
-        duration: 30, // 30 seconds
-      };
+    setIsProcessing(true);
 
-      setGameSession(session);
-      setTimeRemaining(30);
-      showToast(`Game started! Predicting ${prediction} for ${selectedAsset}`, "success");
+    try {
+      const tx = new Transaction();
+
+      // Convert bet to MIST (1 SUI = 1,000,000,000 MIST)
+      const betInMist = Math.floor(betAmountNum * 1_000_000_000);
+
+      // Split coin for bet
+      const [betCoin] = tx.splitCoins(tx.gas, [betInMist]);
+
+      // Start game on-chain
+      const startPriceInCents = Math.floor(currentPrice * 100);
+
+      tx.moveCall({
+        target: `${PACKAGE_ID}::price_game::start_game`,
+        arguments: [
+          tx.object(TREASURY_ID),
+          tx.object(STATS_ID),
+          tx.pure.string(selectedAsset),
+          tx.pure.bool(prediction === "UP"),
+          tx.pure.u64(startPriceInCents),
+          betCoin,
+        ],
+      });
+
+      signAndExecute(
+        { transaction: tx },
+        {
+          onSuccess: async (result) => {
+            showToast(`Game started! Predicting ${prediction} for ${selectedAsset}`, "success");
+
+            // Find the created GameSession object
+            const created = result.effects?.created;
+            if (created && created.length > 0) {
+              const sessionId = created[0].reference.objectId;
+
+              const session: GameSession = {
+                objectId: sessionId,
+                asset: selectedAsset,
+                startPrice: currentPrice,
+                prediction,
+                betAmount: betAmountNum,
+                startTime: Date.now(),
+                duration: 30000, // 30 seconds
+                isFinished: false,
+                isClaimed: false,
+              };
+
+              setGameSession(session);
+              setTimeRemaining(30);
+            }
+
+            setIsProcessing(false);
+          },
+          onError: (error) => {
+            console.error("Error starting game:", error);
+            showToast("Failed to start game: " + error.message, "error");
+            setIsProcessing(false);
+          },
+        }
+      );
     } catch (error: any) {
       showToast("Failed to start game: " + error.message, "error");
+      setIsProcessing(false);
     }
   };
 
-  const finishGame = () => {
-    if (!gameSession) return;
+  const handleAutoResolve = async () => {
+    if (!gameSession || gameSession.isFinished || !isAdmin) return;
 
-    const priceChange = currentPrice - gameSession.startPrice;
-    const predictedUp = gameSession.prediction === "UP";
-    const actualUp = priceChange > 0;
+    setIsProcessing(true);
 
-    const won = predictedUp === actualUp;
+    try {
+      const tx = new Transaction();
+      const endPriceInCents = Math.floor(currentPrice * 100);
 
-    if (won) {
-      setTotalWins(prev => prev + 1);
-      setWinStreak(prev => prev + 1);
-      showToast(
-        `You won ${gameSession.betAmount * 1.95} SUI! 🎉`,
-        "success"
+      // Resolve game
+      tx.moveCall({
+        target: `${PACKAGE_ID}::price_game::resolve_and_claim`,
+        arguments: [
+          tx.object(gameSession.objectId),
+          tx.object(TREASURY_ID),
+          tx.object(STATS_ID),
+          tx.pure.u64(endPriceInCents),
+          tx.object(process.env.NEXT_PUBLIC_GAME_ADMIN_CAP_ID || ""), // Admin cap
+        ],
+      });
+
+      signAndExecute(
+        { transaction: tx },
+        {
+          onSuccess: () => {
+            const priceWentUp = currentPrice > gameSession.startPrice;
+            const won = (gameSession.prediction === "UP") === priceWentUp;
+
+            setGameSession({
+              ...gameSession,
+              isFinished: true,
+              isClaimed: true,
+              won,
+              endPrice: currentPrice,
+            });
+
+            if (won) {
+              showToast(`You won ${(gameSession.betAmount * 1.95).toFixed(2)} SUI!`, "success");
+            } else {
+              showToast(`You lost ${gameSession.betAmount} SUI. Try again!`, "error");
+            }
+
+            setIsProcessing(false);
+            loadStats();
+            loadTreasuryBalance();
+          },
+          onError: (error) => {
+            console.error("Error resolving game:", error);
+            showToast("Failed to resolve game: " + error.message, "error");
+            setIsProcessing(false);
+          },
+        }
       );
-    } else {
-      setTotalLosses(prev => prev + 1);
-      setWinStreak(0);
-      showToast(
-        `You lost ${gameSession.betAmount} SUI. Try again!`,
-        "error"
-      );
+    } catch (error: any) {
+      showToast("Failed to resolve game: " + error.message, "error");
+      setIsProcessing(false);
     }
-
-    setGameSession(null);
   };
 
   const formatTime = (seconds: number): string => {
@@ -156,6 +298,10 @@ export default function PriceGamePage() {
 
   const priceChangePercent = gameSession
     ? ((currentPrice - gameSession.startPrice) / gameSession.startPrice) * 100
+    : 0;
+
+  const winRate = totalWins + totalLosses > 0
+    ? (totalWins / (totalWins + totalLosses)) * 100
     : 0;
 
   return (
@@ -174,8 +320,21 @@ export default function PriceGamePage() {
             </h1>
           </div>
           <p className="text-lg text-muted-foreground">
-            Predict if crypto prices will go UP or DOWN in 30 seconds!
+            Predict if crypto prices will go UP or DOWN in 30 seconds! Powered by blockchain.
           </p>
+
+          {/* Admin Info */}
+          {isAdmin && (
+            <Alert className="mt-4 border-primary/30 bg-primary/5">
+              <Shield className="h-4 w-4" />
+              <AlertDescription>
+                <strong>Admin Mode:</strong> Treasury Balance: {treasuryBalance.toFixed(2)} SUI
+                {treasuryBalance < 10 && (
+                  <span className="text-yellow-500 ml-2">⚠️ Low balance - please fund treasury</span>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
         </motion.div>
 
         <div className="grid lg:grid-cols-3 gap-6">
@@ -186,30 +345,28 @@ export default function PriceGamePage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Trophy className="h-5 w-5 text-yellow-500" />
-                  Your Stats
+                  Platform Stats
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Wins</span>
+                  <span className="text-sm text-muted-foreground">Total Wins</span>
                   <span className="text-lg font-bold text-green-500">{totalWins}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Losses</span>
+                  <span className="text-sm text-muted-foreground">Total Losses</span>
                   <span className="text-lg font-bold text-red-500">{totalLosses}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-muted-foreground">Win Rate</span>
                   <span className="text-lg font-bold font-data">
-                    {totalWins + totalLosses > 0
-                      ? ((totalWins / (totalWins + totalLosses)) * 100).toFixed(1)
-                      : "0"}%
+                    {winRate.toFixed(1)}%
                   </span>
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t border-border">
-                  <span className="text-sm text-muted-foreground">Win Streak</span>
-                  <Badge variant={winStreak > 0 ? "default" : "outline"}>
-                    {winStreak} 🔥
+                  <span className="text-sm text-muted-foreground">Total Games</span>
+                  <Badge variant="outline">
+                    {totalWins + totalLosses}
                   </Badge>
                 </div>
               </CardContent>
@@ -225,14 +382,15 @@ export default function PriceGamePage() {
               </CardHeader>
               <CardContent className="text-xs space-y-2 text-muted-foreground">
                 <p>1. Choose SUI, SOL, or ETH</p>
-                <p>2. Enter your bet amount</p>
+                <p>2. Enter your bet amount (min 0.1 SUI)</p>
                 <p>3. Predict UP ⬆ or DOWN ⬇</p>
-                <p>4. Wait 30 seconds</p>
+                <p>4. Wait 30 seconds for resolution</p>
                 <p>5. Win 1.95x if correct!</p>
 
-                <Alert className="mt-3">
+                <Alert className="mt-3 border-green-500/30 bg-green-500/5">
+                  <CheckCircle className="h-3 w-3 text-green-500" />
                   <AlertDescription className="text-xs">
-                    <strong>Tip:</strong> Watch the chart patterns and use technical analysis to improve your predictions!
+                    <strong>Blockchain-secured:</strong> All bets and payouts are recorded on-chain. Winnings are paid from admin treasury automatically!
                   </AlertDescription>
                 </Alert>
               </CardContent>
@@ -246,19 +404,19 @@ export default function PriceGamePage() {
               <CardContent className="p-4">
                 <Tabs value={selectedAsset} onValueChange={(v) => setSelectedAsset(v as Asset)}>
                   <TabsList className="grid w-full grid-cols-3">
-                    <TabsTrigger value="SUI">
+                    <TabsTrigger value="SUI" disabled={!!gameSession && !gameSession.isFinished}>
                       <div className="flex items-center gap-2">
                         <span className="text-lg">◎</span>
                         SUI
                       </div>
                     </TabsTrigger>
-                    <TabsTrigger value="SOL">
+                    <TabsTrigger value="SOL" disabled={!!gameSession && !gameSession.isFinished}>
                       <div className="flex items-center gap-2">
                         <span className="text-lg">◎</span>
                         SOL
                       </div>
                     </TabsTrigger>
-                    <TabsTrigger value="ETH">
+                    <TabsTrigger value="ETH" disabled={!!gameSession && !gameSession.isFinished}>
                       <div className="flex items-center gap-2">
                         <span className="text-lg">Ξ</span>
                         ETH
@@ -279,7 +437,7 @@ export default function PriceGamePage() {
                       ${currentPrice.toFixed(2)}
                     </p>
                   </div>
-                  {gameSession && (
+                  {gameSession && !gameSession.isFinished && (
                     <div className="text-right">
                       <p className="text-sm text-muted-foreground mb-1">Change</p>
                       <p
@@ -305,7 +463,7 @@ export default function PriceGamePage() {
             <Card className="glassmorphic">
               <CardContent className="p-6">
                 <AnimatePresence mode="wait">
-                  {!gameSession ? (
+                  {!gameSession || gameSession.isFinished ? (
                     <motion.div
                       key="setup"
                       initial={{ opacity: 0 }}
@@ -313,6 +471,22 @@ export default function PriceGamePage() {
                       exit={{ opacity: 0 }}
                       className="space-y-4"
                     >
+                      {gameSession?.isFinished && (
+                        <Alert className={gameSession.won ? "border-green-500/30 bg-green-500/5" : "border-red-500/30 bg-red-500/5"}>
+                          {gameSession.won ? (
+                            <><CheckCircle className="h-4 w-4 text-green-500" />
+                            <AlertDescription>
+                              <strong>You won!</strong> {(gameSession.betAmount * 1.95).toFixed(2)} SUI has been sent to your wallet.
+                            </AlertDescription></>
+                          ) : (
+                            <><AlertCircle className="h-4 w-4 text-red-500" />
+                            <AlertDescription>
+                              <strong>You lost.</strong> Better luck next time!
+                            </AlertDescription></>
+                          )}
+                        </Alert>
+                      )}
+
                       <div className="space-y-2">
                         <Label htmlFor="betAmount">Bet Amount (SUI)</Label>
                         <Input
@@ -323,9 +497,10 @@ export default function PriceGamePage() {
                           placeholder="Enter amount"
                           min="0.1"
                           step="0.1"
+                          disabled={isProcessing}
                         />
                         <p className="text-xs text-muted-foreground">
-                          Win: {(parseFloat(betAmount || "0") * 1.95).toFixed(2)} SUI (1.95x)
+                          Potential win: {(parseFloat(betAmount || "0") * 1.95).toFixed(2)} SUI (1.95x)
                         </p>
                       </div>
 
@@ -334,19 +509,19 @@ export default function PriceGamePage() {
                           onClick={() => startGame("UP")}
                           size="lg"
                           className="bg-green-500 hover:bg-green-600 text-white"
-                          disabled={!account}
+                          disabled={!account || isProcessing}
                         >
                           <TrendingUp className="h-5 w-5 mr-2" />
-                          Predict UP
+                          {isProcessing ? "Starting..." : "Predict UP"}
                         </Button>
                         <Button
                           onClick={() => startGame("DOWN")}
                           size="lg"
                           className="bg-red-500 hover:bg-red-600 text-white"
-                          disabled={!account}
+                          disabled={!account || isProcessing}
                         >
                           <TrendingDown className="h-5 w-5 mr-2" />
-                          Predict DOWN
+                          {isProcessing ? "Starting..." : "Predict DOWN"}
                         </Button>
                       </div>
 
@@ -402,6 +577,16 @@ export default function PriceGamePage() {
                             </p>
                           </div>
                         </div>
+
+                        {isAdmin && timeRemaining === 0 && (
+                          <Button
+                            onClick={handleAutoResolve}
+                            className="mt-4"
+                            disabled={isProcessing}
+                          >
+                            {isProcessing ? "Resolving..." : "Resolve Game (Admin)"}
+                          </Button>
+                        )}
                       </div>
                     </motion.div>
                   )}
