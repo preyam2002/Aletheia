@@ -21,29 +21,29 @@ export default function Home() {
   const [showCreateForm, setShowCreateForm] = useState(false);
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
+    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8 bg-background">
       {/* Navigation - Link back to landing */}
-      <nav className="max-w-7xl mx-auto mb-8">
+      <nav className="max-w-7xl mx-auto mb-8 border-b-8 border-foreground pb-4">
         <Link href="/landing">
-          <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+          <Button variant="ghost" size="sm">
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Landing
+            BACK TO LANDING
           </Button>
         </Link>
       </nav>
 
       <div className="max-w-7xl mx-auto">
         <header className="mb-12">
-          <div className="flex justify-between items-center mb-8">
+          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-12 gap-6">
             <div>
               <motion.div
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.3 }}
               >
-                <Logo size="lg" animated={true} showText={true} />
-                <p className="text-xl text-muted-foreground mt-2">
-                  Prediction Market for Truth
+                <Logo size="lg" animated={false} showText={true} />
+                <p className="brutalist-mono text-sm uppercase mt-2 opacity-60">
+                  PREDICTION MARKET FOR TRUTH
                 </p>
               </motion.div>
             </div>
@@ -51,35 +51,34 @@ export default function Home() {
           </div>
 
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-            className="grid gap-6 md:grid-cols-3 mb-8"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.3, delay: 0.1 }}
+            className="grid gap-0 md:grid-cols-3 mb-12 border-4 border-foreground"
           >
-            <Card className="glassmorphic">
+            <Card className="border-0 border-r-4 border-b-4 md:border-b-0 border-foreground hover:bg-foreground hover:text-background transition-all">
               <CardHeader>
-                <CardTitle>Create Markets</CardTitle>
+                <CardTitle>CREATE MARKETS</CardTitle>
                 <CardDescription>
-                  Create prediction markets for any claim with verifiable
-                  evidence
+                  CREATE PREDICTION MARKETS FOR ANY CLAIM WITH VERIFIABLE EVIDENCE
                 </CardDescription>
               </CardHeader>
             </Card>
 
-            <Card className="glassmorphic">
+            <Card className="border-0 border-r-0 md:border-r-4 border-b-4 md:border-b-0 border-foreground hover:bg-foreground hover:text-background transition-all">
               <CardHeader>
-                <CardTitle>Stake & Trade</CardTitle>
+                <CardTitle>STAKE & TRADE</CardTitle>
                 <CardDescription>
-                  Stake SUI on YES/NO positions with dynamic odds
+                  STAKE SUI ON YES/NO POSITIONS WITH DYNAMIC ODDS
                 </CardDescription>
               </CardHeader>
             </Card>
 
-            <Card className="glassmorphic">
+            <Card className="border-0 hover:bg-foreground hover:text-background transition-all">
               <CardHeader>
-                <CardTitle>AI Verification</CardTitle>
+                <CardTitle>AI VERIFICATION</CardTitle>
                 <CardDescription>
-                  AI oracle verifies claims and resolves markets
+                  AI ORACLE VERIFIES CLAIMS AND RESOLVES MARKETS
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -88,14 +87,14 @@ export default function Home() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, delay: 0.4 }}
+            transition={{ duration: 0.3, delay: 0.2 }}
             className="text-center"
           >
             <Button
               onClick={() => setShowCreateForm(!showCreateForm)}
               size="lg"
             >
-              {showCreateForm ? "Hide Form" : "Create New Market"}
+              {showCreateForm ? "HIDE FORM" : "CREATE NEW MARKET"}
             </Button>
           </motion.div>
         </header>
@@ -104,7 +103,7 @@ export default function Home() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: 0.3 }}
             className="mb-12"
           >
             <CreateMarketForm />
@@ -114,7 +113,7 @@ export default function Home() {
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.5, delay: 0.6 }}
+          transition={{ duration: 0.3, delay: 0.3 }}
         >
           <LMSRMarketList />
         </motion.div>

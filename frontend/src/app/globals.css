@@ -1,19 +1,36 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&family=Inter:wght@700;900&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Brutalist Theme Fonts */
 body {
-  font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  font-feature-settings: 'ss01', 'ss02', 'ss03', 'ss04';
+  font-family: 'Space Mono', monospace;
+  font-weight: 400;
+}
+
+/* Brutalist title font */
+.brutalist-title {
+  font-family: 'Archivo Black', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.05em;
+  line-height: 0.85;
+  font-weight: 900;
+}
+
+/* Brutalist mono font */
+.brutalist-mono {
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
 }
 
 /* Data and numbers use monospace */
 .font-data {
-  font-family: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-feature-settings: 'zero', 'ss01';
   font-variant-numeric: tabular-nums slashed-zero;
+  font-weight: 700;
 }
 
 @layer utilities {
@@ -21,309 +38,197 @@ body {
     text-wrap: balance;
   }
 
-  /* Gradient text utilities */
-  .gradient-text {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-primary via-accent to-primary bg-[length:200%_auto];
+  /* Brutalist Border Utilities */
+  .border-brutal {
+    border: 4px solid currentColor;
   }
 
-  .gradient-text-animated {
-    @apply gradient-text animate-gradient;
+  .border-brutal-thick {
+    border: 8px solid currentColor;
   }
 
-  /* Neon glow effects */
-  .text-neon-cyan {
-    color: hsl(180, 100%, 50%);
-    text-shadow:
-      0 0 10px hsl(180, 100%, 50%),
-      0 0 20px hsl(180, 100%, 50%),
-      0 0 30px hsl(180, 100%, 50%);
+  .border-brutal-thin {
+    border: 2px solid currentColor;
   }
 
-  .text-neon-magenta {
-    color: hsl(300, 100%, 50%);
-    text-shadow:
-      0 0 10px hsl(300, 100%, 50%),
-      0 0 20px hsl(300, 100%, 50%),
-      0 0 30px hsl(300, 100%, 50%);
+  /* Brutalist Box Styles */
+  .brutalist-box {
+    border: 4px solid;
+    background: transparent;
+    transition: all 0.15s ease;
   }
 
-  .text-neon-green {
-    color: hsl(120, 100%, 50%);
-    text-shadow:
-      0 0 10px hsl(120, 100%, 50%),
-      0 0 20px hsl(120, 100%, 50%);
+  .brutalist-box-inverted {
+    border: 4px solid;
+    background: currentColor;
+    color: var(--brutalist-bg);
   }
 
-  /* Box glow effects */
-  .glow-cyan {
-    box-shadow:
-      0 0 20px hsl(180, 100%, 50% / 0.3),
-      0 0 40px hsl(180, 100%, 50% / 0.2),
-      inset 0 0 20px hsl(180, 100%, 50% / 0.1);
+  .brutalist-hover:hover {
+    background: var(--brutalist-fg);
+    color: var(--brutalist-bg);
   }
 
-  .glow-magenta {
-    box-shadow:
-      0 0 20px hsl(300, 100%, 50% / 0.3),
-      0 0 40px hsl(300, 100%, 50% / 0.2),
-      inset 0 0 20px hsl(300, 100%, 50% / 0.1);
-  }
-
-  /* Terminal-style scanlines */
-  .scanlines {
-    position: relative;
-    overflow: hidden;
-  }
-
-  .scanlines::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: repeating-linear-gradient(
-      0deg,
-      rgba(0, 0, 0, 0.15) 0px,
-      transparent 1px,
-      transparent 2px,
-      rgba(0, 0, 0, 0.15) 3px
-    );
-    pointer-events: none;
-    z-index: 10;
-    animation: scanline 8s linear infinite;
-  }
-
-  /* Data grid pattern */
-  .data-grid {
+  /* Brutalist Grid Pattern */
+  .brutalist-grid {
     background-image:
-      linear-gradient(rgba(99, 102, 241, 0.1) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(99, 102, 241, 0.1) 1px, transparent 1px);
-    background-size: 20px 20px;
+      linear-gradient(currentColor 2px, transparent 2px),
+      linear-gradient(90deg, currentColor 2px, transparent 2px);
+    background-size: 40px 40px;
+    opacity: 0.1;
   }
 
-  /* Custom animations */
-  @keyframes gradient {
-    0%, 100% {
-      background-position: 0% center;
-    }
-    50% {
-      background-position: 100% center;
-    }
+  /* Brutalist Text Shadow (for depth) */
+  .brutalist-shadow {
+    text-shadow: 4px 4px 0px rgba(0, 0, 0, 0.5);
   }
 
-  @keyframes float {
-    0%, 100% {
-      transform: translateY(0px);
-    }
-    50% {
-      transform: translateY(-20px);
-    }
+  /* Brutalist Drop Shadow */
+  .brutalist-drop-shadow {
+    box-shadow: 8px 8px 0px rgba(0, 0, 0, 1);
   }
 
-  @keyframes glow {
-    0%, 100% {
-      opacity: 0.5;
-    }
-    50% {
-      opacity: 1;
-    }
+  .brutalist-drop-shadow-sm {
+    box-shadow: 4px 4px 0px rgba(0, 0, 0, 1);
   }
 
-  @keyframes scanline {
+  /* Brutalist Animations - Minimal and Sharp */
+  @keyframes brutalist-slide-in {
     0% {
-      transform: translateY(-100%);
+      transform: translateX(-100%);
+      opacity: 0;
     }
     100% {
-      transform: translateY(100%);
-    }
-  }
-
-  @keyframes flicker {
-    0%, 100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.97;
-    }
-    51% {
+      transform: translateX(0);
       opacity: 1;
     }
   }
 
-  @keyframes pulse-glow {
+  @keyframes brutalist-pulse {
     0%, 100% {
-      box-shadow:
-        0 0 20px hsl(var(--primary) / 0.3),
-        0 0 40px hsl(var(--primary) / 0.2),
-        inset 0 0 20px hsl(var(--primary) / 0.1);
+      transform: scale(1);
     }
     50% {
-      box-shadow:
-        0 0 30px hsl(var(--primary) / 0.5),
-        0 0 60px hsl(var(--primary) / 0.3),
-        inset 0 0 30px hsl(var(--primary) / 0.15);
+      transform: scale(1.02);
     }
   }
 
-  .animate-gradient {
-    animation: gradient 8s ease infinite;
+  .animate-brutalist-slide {
+    animation: brutalist-slide-in 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
-  .animate-float {
-    animation: float 6s ease-in-out infinite;
-  }
-
-  .animate-glow {
-    animation: glow 3s ease-in-out infinite;
-  }
-
-  .animate-flicker {
-    animation: flicker 4s linear infinite;
-  }
-
-  .animate-pulse-glow {
-    animation: pulse-glow 2s ease-in-out infinite;
+  .animate-brutalist-pulse {
+    animation: brutalist-pulse 2s ease-in-out infinite;
   }
 }
 
-/* Enhanced glassmorphic effect */
-.glassmorphic {
-  background: linear-gradient(
-    135deg,
-    rgba(99, 102, 241, 0.05) 0%,
-    rgba(168, 85, 247, 0.05) 50%,
-    rgba(6, 182, 212, 0.05) 100%
-  );
-  backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow:
-    0 8px 32px 0 rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+/* Brutalist Card Style */
+.brutalist-card {
+  border: 4px solid currentColor;
+  background: transparent;
+  transition: all 0.15s ease;
 }
 
-/* Enhanced glassmorphic with glow */
-.glassmorphic-glow {
-  background: linear-gradient(
-    135deg,
-    rgba(99, 102, 241, 0.08) 0%,
-    rgba(168, 85, 247, 0.08) 50%,
-    rgba(6, 182, 212, 0.08) 100%
-  );
-  backdrop-filter: blur(24px) saturate(200%);
-  border: 1px solid rgba(168, 85, 247, 0.2);
-  box-shadow:
-    0 8px 32px 0 rgba(168, 85, 247, 0.15),
-    0 0 0 1px rgba(168, 85, 247, 0.1),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
-}
-
-/* Card with subtle gradient border */
-.card-gradient-border {
-  position: relative;
-  background: hsl(var(--card));
-  border-radius: var(--radius);
-}
-
-.card-gradient-border::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius);
-  padding: 1px;
-  background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0.5;
+.brutalist-card:hover {
+  background: currentColor;
+  color: var(--brutalist-bg);
 }
 
 
 
 @layer base {
   :root {
-    /* Light mode colors */
+    /* Brutalist Light Mode - White background, Black text */
     --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
+    --foreground: 0 0% 0%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 0 0% 0%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 0 0% 0%;
 
-    --primary: 263 70% 65%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 0 0% 0%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 0 0% 95%;
+    --secondary-foreground: 0 0% 0%;
 
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 0 0% 90%;
+    --muted-foreground: 0 0% 40%;
 
-    --accent: 199 89% 48%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 0 0% 0%;
+    --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 63% 50%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 0% 0%;
+    --destructive-foreground: 0 0% 100%;
 
-    --success: 142 76% 45%;
-    --success-foreground: 210 40% 98%;
+    --success: 0 0% 0%;
+    --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 50%;
-    --warning-foreground: 222 47% 11%;
+    --warning: 0 0% 0%;
+    --warning-foreground: 0 0% 100%;
 
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 263 70% 65%;
+    --border: 0 0% 0%;
+    --input: 0 0% 0%;
+    --ring: 0 0% 0%;
 
-    --chart-1: 263 70% 65%;
-    --chart-2: 199 89% 48%;
-    --chart-3: 142 76% 45%;
-    --chart-4: 38 92% 50%;
-    --chart-5: 0 63% 50%;
+    --chart-1: 0 0% 0%;
+    --chart-2: 0 0% 30%;
+    --chart-3: 0 0% 50%;
+    --chart-4: 0 0% 70%;
+    --chart-5: 0 0% 90%;
 
-    --radius: 0.75rem;
+    --radius: 0rem;
+
+    --brutalist-bg: hsl(0, 0%, 100%);
+    --brutalist-fg: hsl(0, 0%, 0%);
   }
 
   .dark {
-    /* Dark mode colors - Deep dark with subtle blue undertones */
-    --background: 222 47% 4%;
-    --foreground: 210 40% 96%;
+    /* Brutalist Dark Mode - Black background, White text */
+    --background: 0 0% 0%;
+    --foreground: 0 0% 100%;
 
-    --card: 222 47% 8%;
-    --card-foreground: 210 40% 94%;
+    --card: 0 0% 0%;
+    --card-foreground: 0 0% 100%;
 
-    --popover: 222 47% 8%;
-    --popover-foreground: 210 40% 94%;
+    --popover: 0 0% 0%;
+    --popover-foreground: 0 0% 100%;
 
-    --primary: 263 70% 65%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 0 0% 100%;
+    --primary-foreground: 0 0% 0%;
 
-    --secondary: 217 91% 20%;
-    --secondary-foreground: 210 40% 94%;
+    --secondary: 0 0% 10%;
+    --secondary-foreground: 0 0% 100%;
 
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 60%;
 
-    --accent: 199 89% 48%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 0 0% 100%;
+    --accent-foreground: 0 0% 0%;
 
-    --destructive: 0 63% 50%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 0% 100%;
+    --destructive-foreground: 0 0% 0%;
 
-    --success: 142 76% 45%;
-    --success-foreground: 210 40% 98%;
+    --success: 0 0% 100%;
+    --success-foreground: 0 0% 0%;
 
-    --warning: 38 92% 50%;
-    --warning-foreground: 210 40% 98%;
+    --warning: 0 0% 100%;
+    --warning-foreground: 0 0% 0%;
 
-    --border: 217 33% 17%;
-    --input: 217 33% 17%;
-    --ring: 263 70% 65%;
+    --border: 0 0% 100%;
+    --input: 0 0% 100%;
+    --ring: 0 0% 100%;
 
-    --chart-1: 263 70% 65%;
-    --chart-2: 199 89% 48%;
-    --chart-3: 142 76% 45%;
-    --chart-4: 38 92% 50%;
-    --chart-5: 0 63% 50%;
+    --chart-1: 0 0% 100%;
+    --chart-2: 0 0% 80%;
+    --chart-3: 0 0% 60%;
+    --chart-4: 0 0% 40%;
+    --chart-5: 0 0% 20%;
+
+    --brutalist-bg: hsl(0, 0%, 0%);
+    --brutalist-fg: hsl(0, 0%, 100%);
   }
 }
 

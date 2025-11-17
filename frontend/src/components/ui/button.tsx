@@ -5,30 +5,30 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 active:scale-[0.98]",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-bold brutalist-mono uppercase tracking-tight transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-4",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90 hover:shadow-xl hover:shadow-primary/30 hover:-translate-y-0.5",
+          "border-foreground bg-foreground text-background hover:bg-background hover:text-foreground",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-lg shadow-destructive/20 hover:bg-destructive/90 hover:shadow-xl hover:shadow-destructive/30 hover:-translate-y-0.5",
+          "border-foreground bg-foreground text-background hover:bg-background hover:text-foreground",
         outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground hover:border-accent hover:-translate-y-0.5",
+          "border-foreground bg-background text-foreground hover:bg-foreground hover:text-background",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80 hover:-translate-y-0.5",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border-foreground bg-muted text-foreground hover:bg-foreground hover:text-background",
+        ghost: "border-transparent hover:border-foreground hover:bg-foreground hover:text-background",
+        link: "border-transparent text-foreground underline-offset-4 hover:underline font-bold",
         success:
-          "bg-success text-success-foreground shadow-lg shadow-success/20 hover:bg-success/90 hover:shadow-xl hover:shadow-success/30 hover:-translate-y-0.5",
+          "border-foreground bg-foreground text-background hover:bg-background hover:text-foreground",
         warning:
-          "bg-warning text-warning-foreground shadow-lg shadow-warning/20 hover:bg-warning/90 hover:shadow-xl hover:shadow-warning/30 hover:-translate-y-0.5",
+          "border-foreground bg-foreground text-background hover:bg-background hover:text-foreground",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-11 rounded-lg px-8",
-        icon: "h-9 w-9",
+        default: "h-11 px-6 py-3",
+        sm: "h-9 px-4 py-2 text-xs",
+        lg: "h-14 px-8 py-4 text-base",
+        icon: "h-11 w-11",
       },
     },
     defaultVariants: {

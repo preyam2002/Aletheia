@@ -70,34 +70,34 @@ export function Sidebar() {
       {/* Hamburger Menu Button - Mobile Only */}
       {isMobile && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.15 }}
         >
           <Button
             variant="ghost"
             size="icon"
-            className="fixed top-4 left-4 z-50 lg:hidden glassmorphic hover:border-primary/30 backdrop-blur-xl"
+            className="fixed top-4 left-4 z-50 lg:hidden border-4 border-foreground"
             onClick={() => setIsOpen(!isOpen)}
           >
             <AnimatePresence mode="wait">
               {isOpen ? (
                 <motion.div
                   key="close"
-                  initial={{ rotate: -90, opacity: 0 }}
-                  animate={{ rotate: 0, opacity: 1 }}
-                  exit={{ rotate: 90, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.1 }}
                 >
                   <X className="h-6 w-6" />
                 </motion.div>
               ) : (
                 <motion.div
                   key="menu"
-                  initial={{ rotate: 90, opacity: 0 }}
-                  animate={{ rotate: 0, opacity: 1 }}
-                  exit={{ rotate: -90, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.1 }}
                 >
                   <Menu className="h-6 w-6" />
                 </motion.div>
@@ -114,8 +114,8 @@ export function Sidebar() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
+            transition={{ duration: 0.15 }}
+            className="fixed inset-0 bg-background/90 z-40 lg:hidden"
             onClick={() => setIsOpen(false)}
           />
         )}
@@ -128,127 +128,71 @@ export function Sidebar() {
           x: isMobile && !isOpen ? -256 : 0,
         }}
         transition={{
-          type: "spring",
-          stiffness: 300,
-          damping: 30,
+          duration: 0.2,
+          ease: "easeInOut",
         }}
         className={cn(
-          'fixed left-0 top-0 h-full w-64 glassmorphic-glow border-r border-border/50 z-40 backdrop-blur-xl',
+          'fixed left-0 top-0 h-full w-64 bg-background border-r-8 border-foreground z-40',
           'lg:translate-x-0'
         )}
       >
         <div className="flex flex-col h-full">
           {/* Logo Header */}
-          <motion.div
-            className="p-6 border-b border-border/50"
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1, duration: 0.5 }}
-          >
+          <div className="p-6 border-b-8 border-foreground">
             <div className="flex items-center gap-3">
-              <motion.div
-                animate={{
-                  rotate: [0, 360],
-                }}
-                transition={{
-                  duration: 20,
-                  repeat: Infinity,
-                  ease: "linear",
-                }}
-              >
-                <Eye className="h-8 w-8 text-primary" />
-              </motion.div>
+              <Eye className="h-8 w-8" />
               <div>
-                <h2 className="text-xl font-bold gradient-text-animated">
-                  Aletheia
+                <h2 className="brutalist-title text-2xl">
+                  ALETHEIA
                 </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Prediction Markets</p>
+                <p className="brutalist-mono text-xs uppercase opacity-60">PREDICTION MARKETS</p>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Navigation Links */}
-          <nav className="flex-1 p-4 space-y-2">
-            {navigation.map((item, index) => {
+          <nav className="flex-1 p-0 overflow-y-auto">
+            {navigation.map((item) => {
               const isActive = pathname === item.href;
               return (
-                <motion.div
+                <Link
                   key={item.name}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.05 + 0.2, duration: 0.4 }}
+                  href={item.href}
+                  className={cn(
+                    'flex items-center gap-3 px-6 py-4 border-b-4 border-foreground transition-all duration-150 brutalist-mono text-xs font-bold uppercase',
+                    isActive
+                      ? 'bg-foreground text-background'
+                      : 'bg-background text-foreground hover:bg-foreground hover:text-background'
+                  )}
                 >
-                  <Link
-                    href={item.href}
-                    className={cn(
-                      'flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 group relative overflow-hidden',
-                      isActive
-                        ? 'bg-primary/10 text-primary border border-primary/20 shadow-lg shadow-primary/10'
-                        : 'text-muted-foreground hover:bg-accent hover:text-foreground border border-transparent'
-                    )}
-                  >
-                    {isActive && (
-                      <motion.div
-                        className="absolute inset-0 bg-gradient-to-r from-primary/10 via-accent/10 to-transparent"
-                        layoutId="activeNav"
-                        transition={{
-                          type: "spring",
-                          stiffness: 300,
-                          damping: 30,
-                        }}
-                      />
-                    )}
-                    <motion.div
-                      whileHover={{ scale: 1.1, rotate: 5 }}
-                      whileTap={{ scale: 0.95 }}
-                      className="relative z-10"
-                    >
-                      <item.icon className="h-5 w-5" />
-                    </motion.div>
-                    <span className="font-medium relative z-10">{item.name}</span>
-                    {isActive && (
-                      <motion.div
-                        className="ml-auto w-1.5 h-1.5 rounded-full bg-primary"
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        transition={{
-                          type: "spring",
-                          stiffness: 500,
-                          damping: 15,
-                        }}
-                      />
-                    )}
-                  </Link>
-                </motion.div>
+                  <item.icon className="h-4 w-4" />
+                  <span>{item.name}</span>
+                  {isActive && (
+                    <span className="ml-auto">→</span>
+                  )}
+                </Link>
               );
             })}
           </nav>
 
           {/* Footer Info */}
-          <motion.div
-            className="p-4 border-t border-border/50 space-y-3"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 0.5 }}
-          >
+          <div className="p-6 border-t-8 border-foreground space-y-4">
             {/* Theme Toggle */}
             <div className="flex justify-center">
               <ThemeToggle />
             </div>
 
-            <div className="text-xs text-muted-foreground text-center space-y-1">
-              <p className="flex items-center justify-center gap-1">
-                <span className="text-primary">●</span> Blockchain Powered
+            <div className="brutalist-mono text-xs uppercase text-center space-y-2">
+              <p className="flex items-center justify-center gap-2">
+                <span>█</span> BLOCKCHAIN POWERED
               </p>
-              <p className="flex items-center justify-center gap-1">
-                <span className="text-accent">●</span> Smart Pricing
+              <p className="flex items-center justify-center gap-2">
+                <span>█</span> SMART PRICING
               </p>
             </div>
-          </motion.div>
+          </div>
         </div>
       </motion.aside>
     </>
   );
 }
-
-
