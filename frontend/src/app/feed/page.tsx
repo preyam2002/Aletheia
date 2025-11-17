@@ -40,6 +40,11 @@ export default function FeedPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [hasMore, setHasMore] = useState(false);
 
+  // Set page title
+  useEffect(() => {
+    document.title = 'Activity Feed | Aletheia';
+  }, []);
+
   useEffect(() => {
     if (account?.address) {
       fetchFeed();

@@ -2,12 +2,31 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Database, ShieldCheck, Star, TrendingUp, Filter, Search } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Database,
+  ShieldCheck,
+  Star,
+  TrendingUp,
+  Filter,
+  Search,
+} from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface VerifiedEvidence {
   id: string;
@@ -70,9 +89,11 @@ export default function DataMarketplace() {
   }, []);
 
   const filteredEvidence = evidence
-    .filter((e) =>
-      (categoryFilter === "all" || e.category === categoryFilter) &&
-      (searchQuery === "" || e.statement.toLowerCase().includes(searchQuery.toLowerCase()))
+    .filter(
+      (e) =>
+        (categoryFilter === "all" || e.category === categoryFilter) &&
+        (searchQuery === "" ||
+          e.statement.toLowerCase().includes(searchQuery.toLowerCase()))
     )
     .sort((a, b) => {
       switch (sortBy) {
@@ -115,8 +136,12 @@ export default function DataMarketplace() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Total Datasets</p>
-                  <p className="text-2xl font-bold font-data">{evidence.length}</p>
+                  <p className="text-sm text-muted-foreground">
+                    Total Datasets
+                  </p>
+                  <p className="text-2xl font-bold font-data">
+                    {evidence.length}
+                  </p>
                 </div>
                 <ShieldCheck className="h-8 w-8 text-green-500" />
               </div>
@@ -127,11 +152,21 @@ export default function DataMarketplace() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Avg Confidence</p>
+                  <p className="text-sm text-muted-foreground">
+                    Avg Confidence
+                  </p>
                   <p className="text-2xl font-bold font-data">
                     {evidence.length > 0
-                      ? (evidence.reduce((sum, e) => sum + e.oracleConfidence, 0) / evidence.length * 100).toFixed(1)
-                      : "0"}%
+                      ? (
+                          (evidence.reduce(
+                            (sum, e) => sum + e.oracleConfidence,
+                            0
+                          ) /
+                            evidence.length) *
+                          100
+                        ).toFixed(1)
+                      : "0"}
+                    %
                   </p>
                 </div>
                 <TrendingUp className="h-8 w-8 text-primary" />
@@ -143,7 +178,9 @@ export default function DataMarketplace() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Total Downloads</p>
+                  <p className="text-sm text-muted-foreground">
+                    Total Downloads
+                  </p>
                   <p className="text-2xl font-bold font-data">
                     {evidence.reduce((sum, e) => sum + e.downloads, 0)}
                   </p>
@@ -160,7 +197,10 @@ export default function DataMarketplace() {
                   <p className="text-sm text-muted-foreground">Avg Rating</p>
                   <p className="text-2xl font-bold font-data flex items-center gap-1">
                     {evidence.length > 0
-                      ? (evidence.reduce((sum, e) => sum + e.rating, 0) / evidence.length).toFixed(1)
+                      ? (
+                          evidence.reduce((sum, e) => sum + e.rating, 0) /
+                          evidence.length
+                        ).toFixed(1)
                       : "0"}
                     <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
                   </p>
@@ -195,7 +235,9 @@ export default function DataMarketplace() {
                 <SelectContent>
                   <SelectItem value="all">All Categories</SelectItem>
                   <SelectItem value="Crypto">Crypto</SelectItem>
-                  <SelectItem value="Media Verification">Media Verification</SelectItem>
+                  <SelectItem value="Media Verification">
+                    Media Verification
+                  </SelectItem>
                   <SelectItem value="Politics">Politics</SelectItem>
                   <SelectItem value="Science">Science</SelectItem>
                 </SelectContent>
@@ -237,9 +279,12 @@ export default function DataMarketplace() {
                       <span className="font-data">{item.rating}</span>
                     </div>
                   </div>
-                  <CardTitle className="text-lg line-clamp-2">{item.statement}</CardTitle>
+                  <CardTitle className="text-lg line-clamp-2">
+                    {item.statement}
+                  </CardTitle>
                   <CardDescription className="text-xs">
-                    {item.category} • {new Date(item.verificationDate).toLocaleDateString()}
+                    {item.category} •{" "}
+                    {new Date(item.verificationDate).toLocaleDateString()}
                   </CardDescription>
                 </CardHeader>
 
@@ -247,7 +292,9 @@ export default function DataMarketplace() {
                   <div className="space-y-3">
                     {/* Oracle Info */}
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Verified by:</span>
+                      <span className="text-muted-foreground">
+                        Verified by:
+                      </span>
                       <span className="font-medium">{item.verifiedBy}</span>
                     </div>
 
@@ -260,7 +307,9 @@ export default function DataMarketplace() {
 
                     {item.evidenceType === "media" && (
                       <div className="text-xs text-muted-foreground">
-                        <div>Media Hash: {item.metadataHash?.substring(0, 16)}...</div>
+                        <div>
+                          Media Hash: {item.metadataHash?.substring(0, 16)}...
+                        </div>
                       </div>
                     )}
 
@@ -290,7 +339,9 @@ export default function DataMarketplace() {
           <Card className="glassmorphic">
             <CardContent className="p-12 text-center">
               <Database className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-xl font-semibold mb-2">No verified data found</h3>
+              <h3 className="text-xl font-semibold mb-2">
+                No verified data found
+              </h3>
               <p className="text-muted-foreground">
                 Try adjusting your search or filters
               </p>

@@ -32,6 +32,11 @@ export default function Home() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [recommendedMarkets, setRecommendedMarkets] = useState<RecommendedMarket[]>([]);
 
+  // Set page title
+  useEffect(() => {
+    document.title = 'Aletheia | Prediction Market for Truth';
+  }, []);
+
   useEffect(() => {
     if (account?.address) {
       fetchRecommendedMarkets();

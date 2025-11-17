@@ -60,6 +60,16 @@ export default function ProfilePage() {
     }
   }, [address, account?.address]);
 
+  // Set page title dynamically based on profile
+  useEffect(() => {
+    if (profile) {
+      const displayName = profile.username || `${address.slice(0, 6)}...${address.slice(-4)}`;
+      document.title = `${displayName} | Aletheia`;
+    } else {
+      document.title = 'Trader Profile | Aletheia';
+    }
+  }, [profile, address]);
+
   const fetchProfile = async () => {
     try {
       setLoading(true);
