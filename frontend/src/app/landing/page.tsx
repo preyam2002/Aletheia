@@ -69,7 +69,7 @@ export default function LandingPage() {
   };
 
   return (
-    <main ref={containerRef} className="min-h-screen bg-background overflow-x-hidden">
+    <main ref={containerRef} className="min-h-screen bg-black overflow-x-hidden scanline">
       {/* Animated background gradient orbs */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <motion.div
@@ -124,7 +124,7 @@ export default function LandingPage() {
       </div>
 
       {/* Navigation */}
-      <nav className="fixed top-0 w-full z-50 backdrop-blur-xl bg-background/80 border-b border-border/50">
+      <nav className="fixed top-0 w-full z-50 backdrop-blur-xl bg-black/80 border-b-2 border-cyan-400 shadow-[0_5px_20px_rgba(0,255,255,0.3)]">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 py-4 flex justify-between items-center">
           <motion.div
             initial={{ opacity: 0, x: -30 }}
@@ -138,7 +138,7 @@ export default function LandingPage() {
               transition={{ type: "spring", stiffness: 400, damping: 10 }}
             >
               <motion.div
-                className="absolute inset-0 bg-primary/20 blur-xl rounded-full"
+                className="absolute inset-0 bg-cyan-400/20 blur-xl rounded-full"
                 animate={{ scale: [1, 1.05, 1] }}
                 transition={{
                   duration: 2,
@@ -146,10 +146,10 @@ export default function LandingPage() {
                   ease: "easeInOut",
                 }}
               />
-              <Eye className="h-8 w-8 text-primary relative" />
+              <Eye className="h-8 w-8 text-cyan-400 drop-shadow-[0_0_10px_rgba(0,255,255,0.8)] relative" />
             </motion.div>
-            <span className="text-2xl font-bold gradient-text-animated">
-              Aletheia
+            <span className="cyber-title text-2xl text-cyan-400 neon-text">
+              ALETHEIA
             </span>
           </motion.div>
           <motion.div
@@ -159,8 +159,8 @@ export default function LandingPage() {
             className="flex items-center gap-4 lg:gap-6"
           >
             <Link href="/">
-              <Button variant="ghost" className="text-muted-foreground hover:text-foreground transition-colors">
-                Markets
+              <Button variant="ghost">
+                &gt; MARKETS
               </Button>
             </Link>
             <WalletButton />
@@ -184,7 +184,7 @@ export default function LandingPage() {
               transition={{ type: "spring", stiffness: 300, damping: 20 }}
             >
               <motion.div
-                className="absolute inset-0 bg-primary/30 blur-3xl rounded-full"
+                className="absolute inset-0 bg-cyan-400/30 blur-3xl rounded-full"
                 animate={{
                   scale: [1, 1.4, 1],
                   opacity: [0.3, 0.5, 0.3],
@@ -195,23 +195,23 @@ export default function LandingPage() {
                   ease: "easeInOut",
                 }}
               />
-              <div className="relative glassmorphic-glow p-10 rounded-3xl">
-                <Eye className="h-28 w-28 text-primary" strokeWidth={1.5} />
+              <div className="relative neon-border bg-black/80 p-10">
+                <Eye className="h-28 w-28 text-cyan-400 drop-shadow-[0_0_20px_rgba(0,255,255,1)]" strokeWidth={1.5} />
               </div>
             </motion.div>
           </motion.div>
 
           <motion.div variants={itemVariants} className="mb-8">
-            <h1 className="text-7xl md:text-8xl lg:text-9xl font-black mb-6 gradient-text-animated">
-              Aletheia
+            <h1 className="cyber-title text-7xl md:text-8xl lg:text-9xl mb-6 text-cyan-400 neon-text">
+              ALETHEIA_
             </h1>
             <motion.p
-              className="text-2xl md:text-3xl text-muted-foreground font-light tracking-wide"
+              className="cyber-mono text-2xl md:text-3xl text-pink-400 neon-pink tracking-wide glitch-text"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5, duration: 0.8 }}
             >
-              <span className="text-primary">ἀλήθεια</span> • Truth Unconceal
+              <span className="text-cyan-400">ἀλήθεια</span> • TRUTH_PROTOCOL.EXE
             </motion.p>
           </motion.div>
 
