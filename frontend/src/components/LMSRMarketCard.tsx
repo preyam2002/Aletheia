@@ -9,7 +9,7 @@ import {
 } from "@mysten/dapp-kit";
 import { Transaction } from "@mysten/sui/transactions";
 import { PACKAGE_ID } from "@/lib/suiClient";
-import { LMSRMarket } from "@/hooks/useLMSRMarkets";
+import { Market } from "@/hooks/useMarkets";
 import { useToast } from "@/hooks/useToast";
 import { extractTransactionError } from "@/lib/utils";
 import { calculateTotalCost, getTreasuryId, formatSuiAmount } from "@/lib/fees";
@@ -30,7 +30,7 @@ import { PrivacyMode, getPrivacyBadge, formatTrader } from "@/lib/privacy";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
 interface LMSRMarketCardProps {
-  market: LMSRMarket;
+  market: Market;
   onRefresh?: () => void;
 }
 

@@ -16,7 +16,7 @@ import {
   BarChart3,
   RefreshCw,
 } from 'lucide-react';
-import { useLMSRMarkets } from '@/hooks/useLMSRMarkets';
+import { useMarkets } from '@/hooks/useMarkets';
 import { useUserPositions } from '@/hooks/useUserPositions';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -24,7 +24,7 @@ import { motion } from 'framer-motion';
 
 export default function PortfolioPage() {
   const account = useCurrentAccount();
-  const { markets } = useLMSRMarkets();
+  const { markets } = useMarkets();
   const { positions, loading, error, totalValue, refetch } = useUserPositions(markets);
   const [isRefreshing, setIsRefreshing] = useState(false);
 

@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import { LMSRMarketCard } from './LMSRMarketCard';
 import { YieldingMarketCard } from './YieldingMarketCard';
 import { MultiOutcomeMarketCard } from './MultiOutcomeMarketCard';
-import { useLMSRMarkets } from '@/hooks/useLMSRMarkets';
+import { useMarkets } from '@/hooks/useMarkets';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -14,7 +14,7 @@ import { Spinner } from '@/components/ui/spinner';
 type FilterType = 'all' | 'active' | 'resolved';
 
 export function LMSRMarketList() {
-  const { markets, loading, error, refetch } = useLMSRMarkets();
+  const { markets, loading, error, refetch } = useMarkets();
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<FilterType>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
