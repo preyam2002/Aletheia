@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/useToast";
+import { useCurrentAccount } from "@mysten/dapp-kit";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
 
@@ -30,11 +31,13 @@ interface VerifiedEvidence {
 }
 
 export default function DataMarketplace() {
+  const account = useCurrentAccount();
   const [evidence, setEvidence] = useState<VerifiedEvidence[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [sortBy, setSortBy] = useState("recent");
+  const [purchasing, setPurchasing] = useState<string | null>(null);
   const { showToast } = useToast();
 
   // Fetch data from backend
@@ -82,6 +85,50 @@ export default function DataMarketplace() {
 
     return () => clearTimeout(timer);
   }, [searchQuery]);
+
+  const handlePurchase = async (item: VerifiedEvidence) => {
+    if (!account) {
+      showToast('Please connect your wallet first', 'error');
+      return;
+    }
+
+    try {
+      setPurchasing(item.id);
+
+      const response = await fetch(`${API_URL}/api/marketplace/${item.marketId}/purchase`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          buyer: account.address,
+          // transactionDigest: txDigest, // TODO: Add on-chain payment
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Purchase failed');
+      }
+
+      const data = await response.json();
+
+      showToast('Dataset purchased successfully!', 'success');
+
+      // Download the evidence
+      if (data.evidenceUrl) {
+        // For now, just show success - actual download would require Walrus integration
+        console.log('Evidence URL:', data.evidenceUrl);
+      }
+
+      // Refresh evidence list to update download count
+      fetchEvidence();
+    } catch (error: unknown) {
+      console.error('Purchase error:', error);
+      showToast('Failed to purchase dataset', 'error');
+    } finally {
+      setPurchasing(null);
+    }
+  };
 
   const filteredEvidence = evidence.filter((e) =>
     searchQuery === "" || e.statement.toLowerCase().includes(searchQuery.toLowerCase())
@@ -295,9 +342,23 @@ export default function DataMarketplace() {
                       </div>
 
                       {/* Purchase Button */}
-                      <Button className="w-full" variant="default">
-                        <ShieldCheck className="h-4 w-4 mr-2" />
-                        Purchase Dataset
+                      <Button
+                        className="w-full"
+                        variant="default"
+                        onClick={() => handlePurchase(item)}
+                        disabled={purchasing === item.id || !account}
+                      >
+                        {purchasing === item.id ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Purchasing...
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="h-4 w-4 mr-2" />
+                            {account ? 'Purchase Dataset' : 'Connect Wallet'}
+                          </>
+                        )}
                       </Button>
                     </div>
                   </CardContent>
