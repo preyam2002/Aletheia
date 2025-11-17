@@ -163,7 +163,7 @@ export default function MarketsPage() {
 
         {showCreateForm && (
           <div className="mb-12">
-            <LMSRCreateMarketForm />
+            <BinaryMarketForm />
           </div>
         )}
 

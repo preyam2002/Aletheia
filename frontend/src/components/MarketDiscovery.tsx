@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useEffect, useState } from 'react';
-import { LMSRMarketCard } from './LMSRMarketCard';
+import { BinaryMarketCard } from './BinaryMarketCard';
 import { Market } from '@/hooks/useMarkets';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp, Clock, Sparkles, Search, X, SlidersHorizontal, Star } from 'lucide-react';
@@ -323,7 +323,7 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
           {filteredMarkets.length > 0 ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {filteredMarkets.map((market) => (
-                <LMSRMarketCard
+                <BinaryMarketCard
                   key={market.id}
                   market={market}
                   onRefresh={onRefresh}
@@ -356,7 +356,7 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
           {favoriteMarkets.length > 0 ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {favoriteMarkets.map((market) => (
-                <LMSRMarketCard
+                <BinaryMarketCard
                   key={market.id}
                   market={market}
                   onRefresh={onRefresh}
@@ -380,7 +380,7 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
           {trendingMarkets.length > 0 ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {trendingMarkets.map((market) => (
-                <LMSRMarketCard
+                <BinaryMarketCard
                   key={market.id}
                   market={market}
                   onRefresh={onRefresh}
@@ -402,7 +402,7 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
           {endingSoonMarkets.length > 0 ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {endingSoonMarkets.map((market) => (
-                <LMSRMarketCard
+                <BinaryMarketCard
                   key={market.id}
                   market={market}
                   onRefresh={onRefresh}
@@ -424,7 +424,7 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
           {newMarkets.length > 0 ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {newMarkets.map((market) => (
-                <LMSRMarketCard
+                <BinaryMarketCard
                   key={market.id}
                   market={market}
                   onRefresh={onRefresh}

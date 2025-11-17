@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { LMSRMarketCard } from './LMSRMarketCard';
+import { BinaryMarketCard } from './BinaryMarketCard';
 import { YieldingMarketCard } from './YieldingMarketCard';
 import { MultiOutcomeMarketCard } from './MultiOutcomeMarketCard';
 import { useMarkets } from '@/hooks/useMarkets';
@@ -13,7 +13,7 @@ import { Spinner } from '@/components/ui/spinner';
 
 type FilterType = 'all' | 'active' | 'resolved';
 
-export function LMSRMarketList() {
+export function MarketList() {
   const { markets, loading, error, refetch } = useMarkets();
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<FilterType>('all');
@@ -174,8 +174,8 @@ export function LMSRMarketList() {
               />
             );
           } else {
-            // Default binary LMSR market card
-            return <LMSRMarketCard key={market.id} market={market} onRefresh={refetch} />;
+            // Default binary market card
+            return <BinaryMarketCard key={market.id} market={market} onRefresh={refetch} />;
           }
         })}
       </div>
@@ -204,7 +204,7 @@ export function LMSRMarketList() {
         <Card className="glassmorphic">
           <CardContent className="text-center py-12">
             <p className="text-muted-foreground mb-2">
-              No LMSR markets yet. Create the first one!
+              No markets yet. Create the first one!
             </p>
             <p className="text-sm text-muted-foreground">
               Markets will appear here after deployment and creation.
