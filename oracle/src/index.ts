@@ -95,7 +95,8 @@ async function main() {
     process.env.ORACLE_CAP_ID || "",
     autoDistribution,
     POLLING_INTERVAL_MS,
-    BACKEND_URL
+    BACKEND_URL,
+    oracleReputationService // Pass reputation service for tracking
   );
 
   // Initialize auto-resolution handler (checks for markets past resolve_time)
@@ -121,7 +122,10 @@ async function main() {
   );
 
   eventListener.on("resolutionRequested", async (event) => {
+    const resolutionStartTime = Date.now();
     try {
+      console.log(`\n📋 [RESOLUTION] Processing market: ${event.marketId}`);
+
       // Fetch market object from LMSR contract
       const marketObject = await suiClient.getObject({
         id: event.marketId,
@@ -135,12 +139,20 @@ async function main() {
       }
 
       // For LMSR markets, use AI oracle to verify claims
+      console.log("🤖 [AI ORACLE] Requesting verdict...");
       const verdict = await aiOracle.verifyClaimWithEvidence(
         event.claim,
         event.evidenceCid
       );
 
-      await resolutionService.submitResolution(
+      const responseTime = Date.now() - resolutionStartTime;
+      console.log(`   Verdict: ${verdict.outcome ? "YES" : "NO"}`);
+      console.log(`   Confidence: ${(verdict.confidence * 100).toFixed(2)}%`);
+      console.log(`   Response time: ${responseTime}ms`);
+
+      // Submit resolution to chain
+      console.log("📤 [RESOLUTION] Submitting to chain...");
+      const txDigest = await resolutionService.submitResolution(
         event.marketId,
         verdict.outcome,
         verdict.confidence
@@ -151,12 +163,53 @@ async function main() {
           verdict.confidence * 100
         ).toFixed(1)}% confidence)`
       );
+      console.log(`   Transaction: ${txDigest}`);
+
+      // Record resolution on-chain in OracleRegistry (if configured)
+      if (process.env.ORACLE_REPUTATION_ID) {
+        try {
+          console.log("📝 [REPUTATION] Recording resolution on-chain...");
+          await oracleReputationService.recordResolutionOnChain(
+            process.env.ORACLE_REPUTATION_ID,
+            event.marketId,
+            true, // Assuming correct for now - would need actual outcome verification
+            verdict.confidence,
+            responseTime
+          );
+          console.log("   ✅ Resolution recorded on-chain");
+        } catch (reputationError) {
+          console.error("   ⚠️  Failed to record on-chain (non-critical):", reputationError);
+        }
+      }
+
+      // Update backend metrics
+      const oracleId = process.env.ORACLE_ID;
+      if (oracleId) {
+        try {
+          console.log("📊 [BACKEND] Updating oracle metrics...");
+          await oracleReputationService.updateBackendMetrics(
+            oracleId,
+            true, // Assuming correct
+            responseTime,
+            0 // fees earned - would be calculated
+          );
+          console.log("   ✅ Backend metrics updated");
+        } catch (backendError) {
+          console.error("   ⚠️  Failed to update backend (non-critical):", backendError);
+        }
+      }
 
       // Trigger automatic distribution of winnings
       console.log("\n💰 Starting automatic distribution...");
       await autoDistribution.distributeWinnings(event.marketId);
+
+      console.log("✅ [COMPLETE] Market resolution workflow finished\n");
     } catch (error) {
       console.error("❌ Error resolving LMSR market:", error);
+      if (error instanceof Error) {
+        console.error("   Message:", error.message);
+        console.error("   Stack:", error.stack);
+      }
     }
   });
 

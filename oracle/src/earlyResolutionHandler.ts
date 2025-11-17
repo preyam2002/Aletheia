@@ -5,6 +5,7 @@ import { SealDecryptionService } from "./sealDecryption";
 import { AIOracleService } from "./aiOracle";
 import { ResolutionService } from "./resolution";
 import { AutoDistributionService } from "./autoDistribution";
+import { OracleReputationService } from "./oracleReputationService";
 import cursorDbClient from "./mongodb/cursorDbClient";
 import axios from "axios";
 
@@ -20,6 +21,7 @@ export class EarlyResolutionHandler {
   private aiOracle: AIOracleService;
   private resolutionService: ResolutionService;
   private autoDistribution: AutoDistributionService;
+  private oracleReputationService: OracleReputationService | null;
   private packageId: string;
   private oracleCapId: string;
   private pollingIntervalMs: number;
@@ -34,13 +36,15 @@ export class EarlyResolutionHandler {
     oracleCapId: string,
     autoDistribution: AutoDistributionService,
     pollingIntervalMs: number = 5000,
-    backendUrl: string = 'http://localhost:4001'
+    backendUrl: string = 'http://localhost:4001',
+    oracleReputationService: OracleReputationService | null = null
   ) {
     console.log("🔧 Initializing EarlyResolutionHandler...");
     console.log(`   Package ID: ${packageId}`);
     console.log(`   Oracle Cap ID: ${oracleCapId || "NOT SET"}`);
     console.log(`   Polling Interval: ${pollingIntervalMs}ms`);
     console.log(`   Backend URL: ${backendUrl}`);
+    console.log(`   Reputation Service: ${oracleReputationService ? 'Enabled' : 'Disabled'}`);
 
     this.client = client;
     this.keypair = keypair;
@@ -48,6 +52,7 @@ export class EarlyResolutionHandler {
     this.oracleCapId = oracleCapId;
     this.pollingIntervalMs = pollingIntervalMs;
     this.backendUrl = backendUrl;
+    this.oracleReputationService = oracleReputationService;
     this.sealDecryption = new SealDecryptionService(keypair, client);
     this.aiOracle = new AIOracleService(client);
     this.resolutionService = new ResolutionService(client);
@@ -345,6 +350,39 @@ export class EarlyResolutionHandler {
       console.log(`   Total processing time: ${totalTime}ms`);
       console.log(`   Transaction: ${result.digest.substring(0, 16)}...`);
       console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+
+      // Record early resolution on-chain in OracleRegistry (if configured)
+      if (this.oracleReputationService && process.env.ORACLE_REPUTATION_ID) {
+        try {
+          console.log("📝 [REPUTATION] Recording early resolution on-chain...");
+          await this.oracleReputationService.recordResolutionOnChain(
+            process.env.ORACLE_REPUTATION_ID,
+            eventData.market_id,
+            true, // Assuming correct for now - would need actual outcome verification
+            verdict.confidence,
+            totalTime
+          );
+          console.log("   ✅ Early resolution recorded on-chain");
+        } catch (reputationError) {
+          console.error("   ⚠️  Failed to record on-chain (non-critical):", reputationError);
+        }
+      }
+
+      // Update backend metrics
+      if (this.oracleReputationService && process.env.ORACLE_ID) {
+        try {
+          console.log("📊 [BACKEND] Updating oracle metrics for early resolution...");
+          await this.oracleReputationService.updateBackendMetrics(
+            process.env.ORACLE_ID,
+            true, // Assuming correct
+            totalTime,
+            0 // fees earned - would be calculated
+          );
+          console.log("   ✅ Backend metrics updated");
+        } catch (backendError) {
+          console.error("   ⚠️  Failed to update backend (non-critical):", backendError);
+        }
+      }
 
       // Trigger automatic distribution of winnings after early resolution
       console.log(
