@@ -77,7 +77,7 @@ export function Sidebar() {
           <Button
             variant="ghost"
             size="icon"
-            className="fixed top-4 left-4 z-50 lg:hidden glassmorphic hover:border-primary/30 backdrop-blur-xl"
+            className="fixed top-4 left-4 z-50 lg:hidden neon-border bg-black/90 hover:bg-cyan-400 hover:text-black backdrop-blur-xl"
             onClick={() => setIsOpen(!isOpen)}
           >
             <AnimatePresence mode="wait">
@@ -133,18 +133,21 @@ export function Sidebar() {
           damping: 30,
         }}
         className={cn(
-          'fixed left-0 top-0 h-full w-64 glassmorphic-glow border-r border-border/50 z-40 backdrop-blur-xl',
-          'lg:translate-x-0'
+          'fixed left-0 top-0 h-full w-64 bg-black/90 border-r-2 border-cyan-400 z-40 backdrop-blur-xl',
+          'lg:translate-x-0 shadow-[0_0_20px_rgba(0,255,255,0.3)]'
         )}
       >
         <div className="flex flex-col h-full">
-          {/* Logo Header */}
+          {/* Logo Header - Terminal Style */}
           <motion.div
-            className="p-6 border-b border-border/50"
+            className="p-6 border-b-2 border-cyan-400"
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1, duration: 0.5 }}
           >
+            <div className="cyber-mono text-xs text-cyan-400/60 mb-2">
+              $ ssh user@aletheia.sui
+            </div>
             <div className="flex items-center gap-3">
               <motion.div
                 animate={{
@@ -156,13 +159,13 @@ export function Sidebar() {
                   ease: "linear",
                 }}
               >
-                <Eye className="h-8 w-8 text-primary" />
+                <Eye className="h-8 w-8 text-cyan-400 drop-shadow-[0_0_10px_rgba(0,255,255,0.8)]" />
               </motion.div>
               <div>
-                <h2 className="text-xl font-bold gradient-text-animated">
-                  Aletheia
+                <h2 className="cyber-title text-xl text-cyan-400 neon-text">
+                  ALETHEIA
                 </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Prediction Markets</p>
+                <p className="cyber-mono text-xs text-pink-400 mt-0.5 terminal-cursor">_MARKETS</p>
               </div>
             </div>
           </motion.div>
@@ -181,15 +184,15 @@ export function Sidebar() {
                   <Link
                     href={item.href}
                     className={cn(
-                      'flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 group relative overflow-hidden',
+                      'cyber-mono flex items-center gap-3 px-4 py-3 transition-all duration-300 group relative overflow-hidden text-xs uppercase',
                       isActive
-                        ? 'bg-primary/10 text-primary border border-primary/20 shadow-lg shadow-primary/10'
-                        : 'text-muted-foreground hover:bg-accent hover:text-foreground border border-transparent'
+                        ? 'bg-cyan-950/20 text-cyan-400 border-2 border-cyan-400 shadow-[0_0_5px_#00ffff,inset_0_0_5px_#00ffff]'
+                        : 'text-cyan-400/60 hover:bg-cyan-950/10 hover:text-cyan-400 border-2 border-transparent'
                     )}
                   >
                     {isActive && (
                       <motion.div
-                        className="absolute inset-0 bg-gradient-to-r from-primary/10 via-accent/10 to-transparent"
+                        className="absolute inset-0 bg-gradient-to-r from-cyan-400/10 via-pink-400/10 to-transparent"
                         layoutId="activeNav"
                         transition={{
                           type: "spring",
@@ -203,12 +206,12 @@ export function Sidebar() {
                       whileTap={{ scale: 0.95 }}
                       className="relative z-10"
                     >
-                      <item.icon className="h-5 w-5" />
+                      <item.icon className="h-4 w-4" />
                     </motion.div>
-                    <span className="font-medium relative z-10">{item.name}</span>
+                    <span className="font-bold relative z-10">&gt; {item.name}</span>
                     {isActive && (
                       <motion.div
-                        className="ml-auto w-1.5 h-1.5 rounded-full bg-primary"
+                        className="ml-auto text-cyan-400 terminal-cursor"
                         initial={{ scale: 0 }}
                         animate={{ scale: 1 }}
                         transition={{
@@ -216,7 +219,9 @@ export function Sidebar() {
                           stiffness: 500,
                           damping: 15,
                         }}
-                      />
+                      >
+                        _
+                      </motion.div>
                     )}
                   </Link>
                 </motion.div>
@@ -224,24 +229,25 @@ export function Sidebar() {
             })}
           </nav>
 
-          {/* Footer Info */}
+          {/* Footer Info - Terminal Style */}
           <motion.div
-            className="p-4 border-t border-border/50 space-y-3"
+            className="p-4 border-t-2 border-cyan-400 space-y-3 bg-black/50"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4, duration: 0.5 }}
           >
-            {/* Theme Toggle */}
-            <div className="flex justify-center">
-              <ThemeToggle />
-            </div>
-
-            <div className="text-xs text-muted-foreground text-center space-y-1">
-              <p className="flex items-center justify-center gap-1">
-                <span className="text-primary">●</span> Blockchain Powered
+            <div className="cyber-mono text-xs text-cyan-400/60 text-center space-y-1">
+              <p className="flex items-center justify-center gap-2">
+                <span className="text-green-400 terminal-cursor">●</span>
+                <span className="text-green-400">ONLINE</span>
               </p>
-              <p className="flex items-center justify-center gap-1">
-                <span className="text-accent">●</span> Smart Pricing
+              <p className="flex items-center justify-center gap-2">
+                <span className="text-cyan-400">●</span>
+                <span>BLOCKCHAIN_POWERED</span>
+              </p>
+              <p className="flex items-center justify-center gap-2">
+                <span className="text-pink-400">●</span>
+                <span>SMART_PRICING</span>
               </p>
             </div>
           </motion.div>

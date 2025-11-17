@@ -1,18 +1,33 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Audiowide&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 body {
-  font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  font-feature-settings: 'ss01', 'ss02', 'ss03', 'ss04';
+  font-family: 'Share Tech Mono', monospace;
+  background-color: #000000;
+  color: #00ffff;
+}
+
+/* Cyberpunk font classes */
+.cyber-title {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.cyber-mono {
+  font-family: 'Share Tech Mono', monospace;
+}
+
+.cyber-audio {
+  font-family: 'Audiowide', sans-serif;
 }
 
 /* Data and numbers use monospace */
 .font-data {
-  font-family: 'JetBrains Mono', 'IBM Plex Mono', monospace;
-  font-feature-settings: 'zero', 'ss01';
+  font-family: 'Share Tech Mono', monospace;
   font-variant-numeric: tabular-nums slashed-zero;
 }
 
@@ -30,73 +45,155 @@ body {
     @apply gradient-text animate-gradient;
   }
 
-  /* Neon glow effects */
-  .text-neon-cyan {
-    color: hsl(180, 100%, 50%);
+  /* Neon text effects - Cyberpunk */
+  .neon-text {
     text-shadow:
-      0 0 10px hsl(180, 100%, 50%),
-      0 0 20px hsl(180, 100%, 50%),
-      0 0 30px hsl(180, 100%, 50%);
+      0 0 5px #00ffff,
+      0 0 10px #00ffff,
+      0 0 20px #00ffff,
+      0 0 40px #00ffff;
+  }
+
+  .neon-pink {
+    text-shadow:
+      0 0 5px #ff00ff,
+      0 0 10px #ff00ff,
+      0 0 20px #ff00ff;
+  }
+
+  .neon-green {
+    text-shadow:
+      0 0 5px #00ff00,
+      0 0 10px #00ff00,
+      0 0 20px #00ff00;
+  }
+
+  .text-neon-cyan {
+    color: #00ffff;
+    text-shadow:
+      0 0 5px #00ffff,
+      0 0 10px #00ffff,
+      0 0 20px #00ffff,
+      0 0 40px #00ffff;
   }
 
   .text-neon-magenta {
-    color: hsl(300, 100%, 50%);
+    color: #ff00ff;
     text-shadow:
-      0 0 10px hsl(300, 100%, 50%),
-      0 0 20px hsl(300, 100%, 50%),
-      0 0 30px hsl(300, 100%, 50%);
+      0 0 5px #ff00ff,
+      0 0 10px #ff00ff,
+      0 0 20px #ff00ff;
   }
 
   .text-neon-green {
-    color: hsl(120, 100%, 50%);
+    color: #00ff00;
     text-shadow:
-      0 0 10px hsl(120, 100%, 50%),
-      0 0 20px hsl(120, 100%, 50%);
+      0 0 5px #00ff00,
+      0 0 10px #00ff00;
+  }
+
+  /* Neon border effects */
+  .neon-border {
+    box-shadow:
+      0 0 5px #00ffff,
+      0 0 10px #00ffff,
+      inset 0 0 5px #00ffff;
+    border: 2px solid #00ffff;
+  }
+
+  .neon-border-pink {
+    box-shadow:
+      0 0 5px #ff00ff,
+      0 0 10px #ff00ff,
+      inset 0 0 5px #ff00ff;
+    border: 2px solid #ff00ff;
+  }
+
+  .neon-border-green {
+    box-shadow:
+      0 0 5px #00ff00,
+      0 0 10px #00ff00,
+      inset 0 0 5px #00ff00;
+    border: 2px solid #00ff00;
   }
 
   /* Box glow effects */
   .glow-cyan {
     box-shadow:
-      0 0 20px hsl(180, 100%, 50% / 0.3),
-      0 0 40px hsl(180, 100%, 50% / 0.2),
-      inset 0 0 20px hsl(180, 100%, 50% / 0.1);
+      0 0 20px rgba(0, 255, 255, 0.3),
+      0 0 40px rgba(0, 255, 255, 0.2),
+      inset 0 0 20px rgba(0, 255, 255, 0.1);
   }
 
   .glow-magenta {
     box-shadow:
-      0 0 20px hsl(300, 100%, 50% / 0.3),
-      0 0 40px hsl(300, 100%, 50% / 0.2),
-      inset 0 0 20px hsl(300, 100%, 50% / 0.1);
+      0 0 20px rgba(255, 0, 255, 0.3),
+      0 0 40px rgba(255, 0, 255, 0.2),
+      inset 0 0 20px rgba(255, 0, 255, 0.1);
   }
 
   /* Terminal-style scanlines */
-  .scanlines {
+  .scanline {
     position: relative;
     overflow: hidden;
   }
 
-  .scanlines::before {
+  .scanline::before {
     content: '';
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
     background: repeating-linear-gradient(
       0deg,
-      rgba(0, 0, 0, 0.15) 0px,
+      rgba(0, 255, 255, 0.03) 0px,
+      rgba(0, 255, 255, 0.03) 1px,
       transparent 1px,
-      transparent 2px,
-      rgba(0, 0, 0, 0.15) 3px
+      transparent 2px
     );
     pointer-events: none;
     z-index: 10;
-    animation: scanline 8s linear infinite;
+  }
+
+  .scanline::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 20px;
+    background: linear-gradient(to bottom, rgba(0, 255, 255, 0.3), transparent);
+    animation: scan 4s linear infinite;
+    pointer-events: none;
+    z-index: 11;
+  }
+
+  /* Grid background - Cyberpunk */
+  .grid-bg {
+    background-image:
+      linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px);
+    background-size: 50px 50px;
+    animation: grid-scroll 20s linear infinite;
   }
 
   /* Data grid pattern */
   .data-grid {
     background-image:
-      linear-gradient(rgba(99, 102, 241, 0.1) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(99, 102, 241, 0.1) 1px, transparent 1px);
+      linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px);
     background-size: 20px 20px;
+  }
+
+  /* Glitch text effect */
+  .glitch-text {
+    animation: glitch-text 2s infinite;
+  }
+
+  /* Terminal cursor */
+  .terminal-cursor {
+    animation: blink 1s step-end infinite;
   }
 
   /* Custom animations */
@@ -127,12 +224,54 @@ body {
     }
   }
 
-  @keyframes scanline {
+  @keyframes scan {
     0% {
-      transform: translateY(-100%);
+      transform: translateY(0);
     }
     100% {
-      transform: translateY(100%);
+      transform: translateY(100vh);
+    }
+  }
+
+  @keyframes grid-scroll {
+    0% {
+      background-position: 0 0;
+    }
+    100% {
+      background-position: 50px 50px;
+    }
+  }
+
+  @keyframes glitch-text {
+    0% {
+      text-shadow: 0.05em 0 0 #ff00ff, -0.05em -0.025em 0 #00ffff;
+    }
+    14% {
+      text-shadow: 0.05em 0 0 #ff00ff, -0.05em -0.025em 0 #00ffff;
+    }
+    15% {
+      text-shadow: -0.05em -0.025em 0 #ff00ff, 0.05em 0.025em 0 #00ffff;
+    }
+    49% {
+      text-shadow: -0.05em -0.025em 0 #ff00ff, 0.05em 0.025em 0 #00ffff;
+    }
+    50% {
+      text-shadow: 0.025em 0.05em 0 #ff00ff, 0.05em 0 0 #00ffff;
+    }
+    99% {
+      text-shadow: 0.025em 0.05em 0 #ff00ff, 0.05em 0 0 #00ffff;
+    }
+    100% {
+      text-shadow: -0.025em 0 0 #ff00ff, -0.025em -0.025em 0 #00ffff;
+    }
+  }
+
+  @keyframes blink {
+    0%, 50% {
+      opacity: 1;
+    }
+    51%, 100% {
+      opacity: 0;
     }
   }
 
@@ -151,15 +290,15 @@ body {
   @keyframes pulse-glow {
     0%, 100% {
       box-shadow:
-        0 0 20px hsl(var(--primary) / 0.3),
-        0 0 40px hsl(var(--primary) / 0.2),
-        inset 0 0 20px hsl(var(--primary) / 0.1);
+        0 0 20px rgba(0, 255, 255, 0.3),
+        0 0 40px rgba(0, 255, 255, 0.2),
+        inset 0 0 20px rgba(0, 255, 255, 0.1);
     }
     50% {
       box-shadow:
-        0 0 30px hsl(var(--primary) / 0.5),
-        0 0 60px hsl(var(--primary) / 0.3),
-        inset 0 0 30px hsl(var(--primary) / 0.15);
+        0 0 30px rgba(0, 255, 255, 0.5),
+        0 0 60px rgba(0, 255, 255, 0.3),
+        inset 0 0 30px rgba(0, 255, 255, 0.15);
     }
   }
 
@@ -239,91 +378,91 @@ body {
 
 @layer base {
   :root {
-    /* Light mode colors */
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
+    /* Cyberpunk theme - Pure black with neon accents */
+    --background: 0 0% 0%;
+    --foreground: 180 100% 50%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card: 0 0% 0%;
+    --card-foreground: 180 100% 50%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover: 0 0% 5%;
+    --popover-foreground: 180 100% 50%;
 
-    --primary: 263 70% 65%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 180 100% 50%; /* Cyan */
+    --primary-foreground: 0 0% 0%;
 
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 300 100% 50%; /* Magenta/Pink */
+    --secondary-foreground: 0 0% 0%;
 
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 180 100% 10%;
+    --muted-foreground: 180 100% 30%;
 
-    --accent: 199 89% 48%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 300 100% 50%; /* Magenta/Pink */
+    --accent-foreground: 0 0% 0%;
 
-    --destructive: 0 63% 50%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 100% 50%;
+    --destructive-foreground: 0 0% 100%;
 
-    --success: 142 76% 45%;
-    --success-foreground: 210 40% 98%;
+    --success: 120 100% 40%;
+    --success-foreground: 0 0% 0%;
 
-    --warning: 38 92% 50%;
-    --warning-foreground: 222 47% 11%;
+    --warning: 60 100% 50%;
+    --warning-foreground: 0 0% 0%;
 
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 263 70% 65%;
+    --border: 180 100% 50%;
+    --input: 180 100% 20%;
+    --ring: 180 100% 50%;
 
-    --chart-1: 263 70% 65%;
-    --chart-2: 199 89% 48%;
-    --chart-3: 142 76% 45%;
-    --chart-4: 38 92% 50%;
-    --chart-5: 0 63% 50%;
+    --chart-1: 180 100% 50%;
+    --chart-2: 300 100% 50%;
+    --chart-3: 120 100% 40%;
+    --chart-4: 60 100% 50%;
+    --chart-5: 0 100% 50%;
 
-    --radius: 0.75rem;
+    --radius: 0rem;
   }
 
   .dark {
-    /* Dark mode colors - Deep dark with subtle blue undertones */
-    --background: 222 47% 4%;
-    --foreground: 210 40% 96%;
+    /* Cyberpunk theme - Pure black with neon accents */
+    --background: 0 0% 0%;
+    --foreground: 180 100% 50%;
 
-    --card: 222 47% 8%;
-    --card-foreground: 210 40% 94%;
+    --card: 0 0% 0%;
+    --card-foreground: 180 100% 50%;
 
-    --popover: 222 47% 8%;
-    --popover-foreground: 210 40% 94%;
+    --popover: 0 0% 5%;
+    --popover-foreground: 180 100% 50%;
 
-    --primary: 263 70% 65%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 180 100% 50%; /* Cyan */
+    --primary-foreground: 0 0% 0%;
 
-    --secondary: 217 91% 20%;
-    --secondary-foreground: 210 40% 94%;
+    --secondary: 300 100% 50%; /* Magenta/Pink */
+    --secondary-foreground: 0 0% 0%;
 
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
+    --muted: 180 100% 10%;
+    --muted-foreground: 180 100% 30%;
 
-    --accent: 199 89% 48%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 300 100% 50%; /* Magenta/Pink */
+    --accent-foreground: 0 0% 0%;
 
-    --destructive: 0 63% 50%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 100% 50%;
+    --destructive-foreground: 0 0% 100%;
 
-    --success: 142 76% 45%;
-    --success-foreground: 210 40% 98%;
+    --success: 120 100% 40%;
+    --success-foreground: 0 0% 0%;
 
-    --warning: 38 92% 50%;
-    --warning-foreground: 210 40% 98%;
+    --warning: 60 100% 50%;
+    --warning-foreground: 0 0% 0%;
 
-    --border: 217 33% 17%;
-    --input: 217 33% 17%;
-    --ring: 263 70% 65%;
+    --border: 180 100% 50%;
+    --input: 180 100% 20%;
+    --ring: 180 100% 50%;
 
-    --chart-1: 263 70% 65%;
-    --chart-2: 199 89% 48%;
-    --chart-3: 142 76% 45%;
-    --chart-4: 38 92% 50%;
-    --chart-5: 0 63% 50%;
+    --chart-1: 180 100% 50%;
+    --chart-2: 300 100% 50%;
+    --chart-3: 120 100% 40%;
+    --chart-4: 60 100% 50%;
+    --chart-5: 0 100% 50%;
   }
 }
 

@@ -15,8 +15,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="antialiased">
+    <html lang="en" suppressHydrationWarning className="dark">
+      <body className="antialiased scanline min-h-screen bg-black text-cyan-400">
+        {/* Grid Background */}
+        <div className="grid-bg fixed inset-0 opacity-30 pointer-events-none" />
+
         <ErrorBoundary>
           <Providers>
             <LayoutWrapper>{children}</LayoutWrapper>
