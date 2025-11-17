@@ -9,7 +9,7 @@ import {
 } from "@mysten/dapp-kit";
 import { Transaction } from "@mysten/sui/transactions";
 import { PACKAGE_ID } from "@/lib/suiClient";
-import { LMSRMarket as Market } from "@/hooks/useLMSRMarkets";
+import { Market } from "@/hooks/useMarkets";
 import { useToast } from "@/hooks/useToast";
 import { useTreasury } from "@/hooks/useTreasury";
 import { extractTransactionError } from "@/lib/utils";

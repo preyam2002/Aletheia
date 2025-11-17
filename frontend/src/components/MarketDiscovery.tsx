@@ -2,7 +2,7 @@
 
 import { useMemo, useEffect, useState } from 'react';
 import { LMSRMarketCard } from './LMSRMarketCard';
-import { LMSRMarket } from '@/hooks/useLMSRMarkets';
+import { Market } from '@/hooks/useMarkets';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp, Clock, Sparkles, Search, X, SlidersHorizontal, Star } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';

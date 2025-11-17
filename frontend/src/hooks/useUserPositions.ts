@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useCurrentAccount, useSuiClient } from '@mysten/dapp-kit';
 import { Transaction } from '@mysten/sui/transactions';
 import { PACKAGE_ID } from '@/lib/suiClient';
-import { LMSRMarket } from './useLMSRMarkets';
+import { Market } from './useMarkets';
 
 export interface UserPosition {
   marketId: string;
