@@ -50,6 +50,8 @@ interface LeaderboardEntry {
   rank: number;
   totalProfit?: number;
   winRate?: number;
+  marketsWon?: number;
+  marketsLost?: number;
   rankChange?: number;
 }
 
@@ -584,10 +586,18 @@ export default function LeaderboardPage() {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-6">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="volume" className="gap-2">
               <DollarSign className="h-4 w-4" />
               By Volume
+            </TabsTrigger>
+            <TabsTrigger value="profit" className="gap-2">
+              <TrendingUp className="h-4 w-4" />
+              By Profit
+            </TabsTrigger>
+            <TabsTrigger value="winRate" className="gap-2">
+              <Trophy className="h-4 w-4" />
+              By Win Rate
             </TabsTrigger>
             <TabsTrigger value="trades" className="gap-2">
               <BarChart3 className="h-4 w-4" />
@@ -654,7 +664,7 @@ export default function LeaderboardPage() {
                     </div>
 
                     {/* Stats */}
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-right">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-right">
                       <div>
                         <p className="text-xs text-muted-foreground">Volume</p>
                         <p className="font-bold font-data text-sm text-green-500">
@@ -662,15 +672,27 @@ export default function LeaderboardPage() {
                         </p>
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground">Trades</p>
-                        <p className="font-bold font-data text-sm">
-                          {entry.totalTrades}
+                        <p className="text-xs text-muted-foreground">Profit/Loss</p>
+                        <p className={`font-bold font-data text-sm ${
+                          (entry.totalProfit ?? 0) >= 0 ? 'text-green-500' : 'text-red-500'
+                        }`}>
+                          {entry.totalProfit !== undefined
+                            ? `${entry.totalProfit >= 0 ? '+' : ''}${formatVolume(entry.totalProfit)}`
+                            : '—'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Win Rate</p>
+                        <p className="font-bold font-data text-sm text-blue-500">
+                          {entry.winRate !== undefined
+                            ? `${entry.winRate.toFixed(1)}%`
+                            : '—'}
                         </p>
                       </div>
                       <div className="hidden md:block">
-                        <p className="text-xs text-muted-foreground">Avg Size</p>
-                        <p className="font-bold font-data text-sm text-blue-500">
-                          {formatVolume(entry.avgTradeSize)}
+                        <p className="text-xs text-muted-foreground">Trades</p>
+                        <p className="font-bold font-data text-sm">
+                          {entry.totalTrades}
                         </p>
                       </div>
                     </div>

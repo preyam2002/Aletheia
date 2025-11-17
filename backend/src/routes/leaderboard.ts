@@ -1,6 +1,7 @@
 import express from 'express';
 import Trade from '../models/Trade';
 import Market from '../models/Market';
+import { Position } from '../models/Position';
 
 const router = express.Router();
 
@@ -57,12 +58,31 @@ router.get('/global', async (req, res) => {
       { $limit: limit },
     ]);
 
-    // Add ranks
-    const leaderboard = userStats.map((user, index) => ({
+    // Add ranks and calculate profit/win rate for each user
+    const leaderboardWithStats = await Promise.all(
+      userStats.map(async (user, index) => {
+        const profitStats = await calculateProfitAndWinRate(user.address);
+        return {
+          ...user,
+          totalProfit: profitStats.totalProfit,
+          winRate: profitStats.winRate,
+          marketsWon: profitStats.marketsWon,
+          marketsLost: profitStats.marketsLost,
+        };
+      })
+    );
+
+    // Re-sort by requested metric (profit or winRate override initial sort)
+    if (sortBy === 'profit') {
+      leaderboardWithStats.sort((a, b) => b.totalProfit - a.totalProfit);
+    } else if (sortBy === 'winRate') {
+      leaderboardWithStats.sort((a, b) => b.winRate - a.winRate);
+    }
+
+    // Add ranks after final sorting
+    const leaderboard = leaderboardWithStats.map((user, index) => ({
       ...user,
       rank: index + 1,
-      totalProfit: 0, // TODO: Calculate from resolved markets
-      winRate: 0, // TODO: Calculate from resolved markets
     }));
 
     res.json(leaderboard);
@@ -137,13 +157,19 @@ router.get('/user/:address', async (req, res) => {
 
     const rank = allUsers.findIndex((u) => u._id === address) + 1;
 
+    // Calculate profit and win rate
+    const profitStats = await calculateProfitAndWinRate(address);
+
     res.json({
       address,
       totalTrades,
       totalVolume,
       marketsParticipated,
-      totalProfit: 0, // TODO: Calculate from resolved markets
-      winRate: 0, // TODO: Calculate from resolved markets
+      totalProfit: profitStats.totalProfit,
+      winRate: profitStats.winRate,
+      marketsWon: profitStats.marketsWon,
+      marketsLost: profitStats.marketsLost,
+      marketsResolved: profitStats.marketsResolved,
       avgTradeSize,
       rank: rank || null,
       recentTrades,
@@ -233,5 +259,105 @@ router.get('/category/:category', async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch category leaderboard' });
   }
 });
+
+// Helper function to calculate profit and win rate
+async function calculateProfitAndWinRate(address: string): Promise<{
+  totalProfit: number;
+  winRate: number;
+  marketsWon: number;
+  marketsLost: number;
+  marketsResolved: number;
+}> {
+  try {
+    // Get all resolved positions for this user
+    const resolvedPositions = await Position.find({
+      trader: address,
+      marketStatus: 'resolved',
+    });
+
+    if (resolvedPositions.length === 0) {
+      return {
+        totalProfit: 0,
+        winRate: 0,
+        marketsWon: 0,
+        marketsLost: 0,
+        marketsResolved: 0,
+      };
+    }
+
+    // Group positions by market to handle users with multiple positions in same market
+    const marketResults = new Map<string, number>();
+
+    for (const position of resolvedPositions) {
+      // Get market outcome
+      const market = await Market.findOne({ marketId: position.marketId });
+
+      if (!market || !market.isResolved) {
+        continue;
+      }
+
+      // Calculate realized profit for this position
+      let realizedProfit = 0;
+
+      if (market.outcome === undefined || market.outcome === null) {
+        // Market resolved but no clear outcome - assume no payout
+        realizedProfit = -position.totalCost;
+      } else {
+        // Check if user's position matches outcome
+        const userWon =
+          (position.position === 'YES' && market.outcome === true) ||
+          (position.position === 'NO' && market.outcome === false);
+
+        if (userWon) {
+          // User won - they get their shares redeemed at face value (1 SUI per share)
+          // Profit = redemption value - cost
+          realizedProfit = position.shares - position.totalCost;
+        } else {
+          // User lost - they lose their entire investment
+          realizedProfit = -position.totalCost;
+        }
+      }
+
+      // Aggregate profit per market (in case user has multiple positions)
+      const currentProfit = marketResults.get(position.marketId) || 0;
+      marketResults.set(position.marketId, currentProfit + realizedProfit);
+    }
+
+    // Calculate totals
+    let totalProfit = 0;
+    let marketsWon = 0;
+    let marketsLost = 0;
+
+    for (const profit of marketResults.values()) {
+      totalProfit += profit;
+      if (profit > 0) {
+        marketsWon++;
+      } else if (profit < 0) {
+        marketsLost++;
+      }
+      // If profit === 0, market is a tie (not counted as won or lost)
+    }
+
+    const marketsResolved = marketResults.size;
+    const winRate = marketsResolved > 0 ? (marketsWon / marketsResolved) * 100 : 0;
+
+    return {
+      totalProfit,
+      winRate: Math.round(winRate * 10) / 10, // Round to 1 decimal
+      marketsWon,
+      marketsLost,
+      marketsResolved,
+    };
+  } catch (error) {
+    console.error('Error calculating profit/win rate:', error);
+    return {
+      totalProfit: 0,
+      winRate: 0,
+      marketsWon: 0,
+      marketsLost: 0,
+      marketsResolved: 0,
+    };
+  }
+}
 
 export default router;
