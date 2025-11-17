@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -9,17 +9,26 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Lock, TrendingUp, TrendingDown, Eye, EyeOff, Shield, Info } from "lucide-react";
+import { Lock, TrendingUp, TrendingDown, Eye, EyeOff, Shield, Info, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/useToast";
 import { useCurrentAccount, useSuiClient } from "@mysten/dapp-kit";
 import { encryptEvidence } from "@/lib/seal";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+
+interface Oracle {
+  oracleId: string;
+  name: string;
+  type: string;
+  address: string;
+  trustScore: number;
+  accuracyRate: number;
+}
 
 interface SealedOrderFormProps {
   marketId: string;
   currentPrice: number; // In basis points
-  oracleAddress: string; // Address that can decrypt the orders
+  oracleAddress?: string; // Deprecated: kept for backward compatibility
 }
 
 export function SealedOrderForm({ marketId, currentPrice, oracleAddress }: SealedOrderFormProps) {
@@ -35,6 +44,43 @@ export function SealedOrderForm({ marketId, currentPrice, oracleAddress }: Seale
   const [revealTime, setRevealTime] = useState("resolution"); // When to reveal the order
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [oracles, setOracles] = useState<Oracle[]>([]);
+  const [selectedOracles, setSelectedOracles] = useState<string[]>([]);
+  const [loadingOracles, setLoadingOracles] = useState(true);
+  const [encryptionProgress, setEncryptionProgress] = useState<{ [key: string]: boolean }>({});
+
+  useEffect(() => {
+    fetchActiveOracles();
+  }, []);
+
+  const fetchActiveOracles = async () => {
+    try {
+      setLoadingOracles(true);
+      const res = await fetch(`${API_URL}/api/oracles?isActive=true&sortBy=trust`);
+
+      if (res.ok) {
+        const data = await res.json();
+        setOracles(data.oracles || []);
+
+        // Auto-select top 3 oracles by trust score
+        const topOracles = (data.oracles || []).slice(0, 3).map((o: Oracle) => o.address);
+        setSelectedOracles(topOracles);
+      }
+    } catch (error) {
+      console.error("Error fetching oracles:", error);
+      showToast("Failed to load oracles", "error");
+    } finally {
+      setLoadingOracles(false);
+    }
+  };
+
+  const toggleOracle = (oracleAddress: string) => {
+    if (selectedOracles.includes(oracleAddress)) {
+      setSelectedOracles(selectedOracles.filter(addr => addr !== oracleAddress));
+    } else {
+      setSelectedOracles([...selectedOracles, oracleAddress]);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,8 +95,8 @@ export function SealedOrderForm({ marketId, currentPrice, oracleAddress }: Seale
       return;
     }
 
-    if (!oracleAddress) {
-      showToast("Oracle address not available for this market", "error");
+    if (selectedOracles.length === 0) {
+      showToast("Please select at least one oracle", "error");
       return;
     }
 
@@ -62,6 +108,7 @@ export function SealedOrderForm({ marketId, currentPrice, oracleAddress }: Seale
     }
 
     setIsSubmitting(true);
+    setEncryptionProgress({});
 
     try {
       // Create order data to encrypt
@@ -77,14 +124,41 @@ export function SealedOrderForm({ marketId, currentPrice, oracleAddress }: Seale
         timestamp: Date.now(),
       };
 
-      showToast("Encrypting order with SEAL...", "info");
+      showToast(`Encrypting order for ${selectedOracles.length} oracle(s)...`, "info");
 
-      // Encrypt the order data using SEAL
-      const encryptedOrder = await encryptEvidence(
-        JSON.stringify(orderData),
-        oracleAddress,
-        suiClient
-      );
+      // Encrypt for each selected oracle
+      const oracleEncryptions = [];
+
+      for (const oracleAddr of selectedOracles) {
+        const oracle = oracles.find(o => o.address === oracleAddr);
+
+        // Mark this oracle as being encrypted
+        setEncryptionProgress(prev => ({ ...prev, [oracleAddr]: false }));
+
+        try {
+          const encryptedOrder = await encryptEvidence(
+            JSON.stringify(orderData),
+            oracleAddr,
+            suiClient
+          );
+
+          oracleEncryptions.push({
+            oracleAddress: oracleAddr,
+            oracleName: oracle?.name || "Unknown Oracle",
+            encryptedData: encryptedOrder.encryptedObject,
+            encryptionKey: encryptedOrder.key,
+            metadata: encryptedOrder.metadata,
+          });
+
+          // Mark this oracle as encrypted
+          setEncryptionProgress(prev => ({ ...prev, [oracleAddr]: true }));
+        } catch (error) {
+          console.error(`Failed to encrypt for oracle ${oracleAddr}:`, error);
+          throw new Error(`Encryption failed for ${oracle?.name || oracleAddr}`);
+        }
+      }
+
+      showToast("Submitting encrypted order...", "info");
 
       // Submit encrypted order to backend
       const res = await fetch(`${API_URL}/api/sealed-orders/create`, {
@@ -93,9 +167,7 @@ export function SealedOrderForm({ marketId, currentPrice, oracleAddress }: Seale
         body: JSON.stringify({
           marketId,
           userAddress: account.address,
-          encryptedData: encryptedOrder.encryptedObject,
-          encryptionKey: encryptedOrder.key,
-          metadata: encryptedOrder.metadata,
+          oracleEncryptions,
           revealTime,
           expiresIn: parseInt(expiresIn),
         }),
@@ -105,6 +177,7 @@ export function SealedOrderForm({ marketId, currentPrice, oracleAddress }: Seale
         showToast("Sealed order created successfully! 🔒", "success");
         setLimitPrice("");
         setAmount("");
+        setEncryptionProgress({});
       } else {
         const error = await res.json();
         showToast(error.error || "Failed to create sealed order", "error");
@@ -145,9 +218,105 @@ export function SealedOrderForm({ marketId, currentPrice, oracleAddress }: Seale
           <Info className="h-4 w-4 text-blue-500" />
           <AlertDescription className="text-xs">
             <strong>Sealed orders</strong> are encrypted and hidden from other traders until revelation.
-            Only the oracle can decrypt and match these orders at the specified time.
+            Selected oracles can decrypt and match these orders at the specified time.
           </AlertDescription>
         </Alert>
+
+        {/* Oracle Selection */}
+        <div className="mb-6 space-y-3">
+          <Label className="text-sm font-semibold">Select Oracles (Multi-Oracle Encryption)</Label>
+          <p className="text-xs text-muted-foreground mb-3">
+            Your order will be encrypted separately for each selected oracle. More oracles = better redundancy.
+          </p>
+
+          {loadingOracles ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            </div>
+          ) : oracles.length === 0 ? (
+            <Alert className="border-yellow-500/30 bg-yellow-500/5">
+              <Info className="h-4 w-4 text-yellow-500" />
+              <AlertDescription className="text-xs">
+                No active oracles available. Please contact admin to activate oracles.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <div className="grid grid-cols-1 gap-2">
+              {oracles.map((oracle) => (
+                <button
+                  key={oracle.oracleId}
+                  type="button"
+                  onClick={() => toggleOracle(oracle.address)}
+                  className={`flex items-center justify-between p-3 rounded-lg border transition ${
+                    selectedOracles.includes(oracle.address)
+                      ? "border-primary bg-primary/10"
+                      : "border-muted bg-muted/30 hover:border-muted-foreground/30"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-5 h-5 rounded border-2 flex items-center justify-center ${
+                        selectedOracles.includes(oracle.address)
+                          ? "border-primary bg-primary"
+                          : "border-muted-foreground"
+                      }`}
+                    >
+                      {selectedOracles.includes(oracle.address) && (
+                        <CheckCircle2 className="w-3 h-3 text-primary-foreground" />
+                      )}
+                    </div>
+                    <div className="text-left">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-sm">{oracle.name}</span>
+                        <Badge
+                          variant="outline"
+                          className={`text-xs ${
+                            oracle.type === "ai"
+                              ? "border-blue-500/50 text-blue-500"
+                              : oracle.type === "admin"
+                              ? "border-purple-500/50 text-purple-500"
+                              : "border-green-500/50 text-green-500"
+                          }`}
+                        >
+                          {oracle.type.toUpperCase()}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Trust: {oracle.trustScore.toFixed(0)} | Accuracy: {oracle.accuracyRate.toFixed(1)}%
+                      </p>
+                    </div>
+                  </div>
+
+                  {encryptionProgress[oracle.address] !== undefined && (
+                    <div className="flex items-center gap-2">
+                      {encryptionProgress[oracle.address] ? (
+                        <Badge variant="outline" className="border-green-500/50 text-green-500 gap-1">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Encrypted
+                        </Badge>
+                      ) : (
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                      )}
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between text-xs text-muted-foreground pt-2">
+            <span>{selectedOracles.length} oracle{selectedOracles.length !== 1 ? "s" : ""} selected</span>
+            {selectedOracles.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedOracles([])}
+                className="text-primary hover:underline"
+              >
+                Deselect all
+              </button>
+            )}
+          </div>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Order Type Tabs */}
@@ -297,8 +466,14 @@ export function SealedOrderForm({ marketId, currentPrice, oracleAddress }: Seale
           <Alert className="border-green-500/30 bg-green-500/5">
             <Shield className="h-4 w-4 text-green-500" />
             <AlertDescription className="text-xs">
-              <strong>Privacy guaranteed:</strong> Your order details are encrypted with SEAL.
-              Only the oracle at <code className="text-xs bg-muted px-1 rounded">{oracleAddress.slice(0, 8)}...</code> can decrypt and match orders.
+              <strong>Privacy guaranteed:</strong> Your order details are encrypted with SEAL for{" "}
+              {selectedOracles.length} oracle{selectedOracles.length !== 1 ? "s" : ""}.
+              {selectedOracles.length > 0 && (
+                <>
+                  {" "}Only selected oracles can decrypt and match orders. Each oracle receives a separate encrypted copy
+                  for redundancy and distributed trust.
+                </>
+              )}
             </AlertDescription>
           </Alert>
 
@@ -306,15 +481,22 @@ export function SealedOrderForm({ marketId, currentPrice, oracleAddress }: Seale
           <Button
             type="submit"
             className="w-full gap-2"
-            disabled={!account || isSubmitting || !limitPrice || !amount}
+            disabled={!account || isSubmitting || !limitPrice || !amount || selectedOracles.length === 0}
           >
             <Lock className="h-4 w-4" />
-            {isSubmitting ? "Encrypting & Creating..." : `Place Sealed ${orderType.toUpperCase()} Order`}
+            {isSubmitting
+              ? `Encrypting for ${selectedOracles.length} oracle(s)...`
+              : `Place Sealed ${orderType.toUpperCase()} Order`}
           </Button>
 
           {!account && (
             <p className="text-xs text-center text-muted-foreground">
               Connect your wallet to place sealed orders
+            </p>
+          )}
+          {account && selectedOracles.length === 0 && (
+            <p className="text-xs text-center text-yellow-500">
+              Please select at least one oracle to encrypt your order
             </p>
           )}
         </form>
