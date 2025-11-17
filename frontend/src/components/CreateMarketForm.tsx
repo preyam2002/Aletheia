@@ -177,18 +177,17 @@ export function CreateMarketForm() {
   const maxLoss = (parseInt(formData.liquidityParam) * 0.693).toFixed(0);
 
   return (
-    <Card className="glassmorphic">
+    <Card>
       <CardHeader>
-        <CardTitle>Create New LMSR Market</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          LMSR markets have bounded, predictable losses and automatic price
-          balancing
+        <CardTitle>CREATE NEW LMSR MARKET</CardTitle>
+        <p className="brutalist-mono text-xs uppercase opacity-60">
+          LMSR MARKETS HAVE BOUNDED, PREDICTABLE LOSSES AND AUTOMATIC PRICE BALANCING
         </p>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="statement">Claim Statement</Label>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-3">
+            <Label htmlFor="statement">CLAIM STATEMENT</Label>
             <Input
               id="statement"
               type="text"
@@ -196,15 +195,15 @@ export function CreateMarketForm() {
               onChange={(e) =>
                 setFormData({ ...formData, statement: e.target.value })
               }
-              placeholder="e.g., Bitcoin will reach $100k by end of 2024"
+              placeholder="E.G., BITCOIN WILL REACH $100K BY END OF 2024"
               required
               disabled={isSubmitting}
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="liquidityParam">Liquidity Parameter (b)</Label>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-3">
+              <Label htmlFor="liquidityParam">LIQUIDITY PARAMETER (B)</Label>
               <Input
                 id="liquidityParam"
                 type="number"
@@ -216,13 +215,13 @@ export function CreateMarketForm() {
                 required
                 disabled={isSubmitting}
               />
-              <p className="text-xs text-muted-foreground">
-                Higher = more liquidity, more subsidy needed
+              <p className="brutalist-mono text-xs uppercase opacity-60">
+                HIGHER = MORE LIQUIDITY, MORE SUBSIDY NEEDED
               </p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="initialFunding">Initial Funding (SUI)</Label>
+            <div className="space-y-3">
+              <Label htmlFor="initialFunding">INITIAL FUNDING (SUI)</Label>
               <Input
                 id="initialFunding"
                 type="number"
@@ -237,14 +236,14 @@ export function CreateMarketForm() {
                 max="1000"
                 step="0.001"
               />
-              <p className="text-xs text-muted-foreground">
-                Max loss: ~{maxLoss} SUI (0.001 - 1000 SUI range)
+              <p className="brutalist-mono text-xs uppercase opacity-60">
+                MAX LOSS: ~{maxLoss} SUI (0.001 - 1000 SUI RANGE)
               </p>
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="category">Category</Label>
+          <div className="space-y-3">
+            <Label htmlFor="category">CATEGORY</Label>
             <Input
               id="category"
               type="text"
@@ -252,35 +251,35 @@ export function CreateMarketForm() {
               onChange={(e) =>
                 setFormData({ ...formData, category: e.target.value })
               }
-              placeholder="e.g., Crypto, Politics, Sports"
+              placeholder="E.G., CRYPTO, POLITICS, SPORTS"
               required
               disabled={isSubmitting}
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="resolveTime">Resolve Date (Oracle Resolves)</Label>
+          <div className="space-y-3">
+            <Label htmlFor="resolveTime">RESOLVE DATE (ORACLE RESOLVES)</Label>
             <DatePicker
               id="resolveTime"
               value={formData.resolveTime}
               onChange={(value) =>
                 setFormData({ ...formData, resolveTime: value })
               }
-              placeholder="Select resolve date"
+              placeholder="SELECT RESOLVE DATE"
               required
               disabled={isSubmitting}
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="evidence">Evidence (Text)</Label>
+          <div className="space-y-3">
+            <Label htmlFor="evidence">EVIDENCE (TEXT)</Label>
             <Textarea
               id="evidence"
               value={formData.evidence}
               onChange={(e) =>
                 setFormData({ ...formData, evidence: e.target.value })
               }
-              placeholder="Provide evidence or context for this claim..."
+              placeholder="PROVIDE EVIDENCE OR CONTEXT FOR THIS CLAIM..."
               required
               className="min-h-[100px]"
               disabled={isSubmitting}
@@ -288,23 +287,23 @@ export function CreateMarketForm() {
           </div>
 
           {isSubmitting && (
-            <div className="space-y-2 mb-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">{currentStep}</span>
-                <span className="text-muted-foreground">{uploadProgress}%</span>
+            <div className="space-y-3 p-4 border-4 border-foreground">
+              <div className="flex items-center justify-between brutalist-mono text-xs uppercase font-bold">
+                <span>{currentStep}</span>
+                <span>{uploadProgress}%</span>
               </div>
-              <Progress value={uploadProgress} className="h-2" />
+              <Progress value={uploadProgress} className="h-3" />
             </div>
           )}
 
-          <div className="p-4 bg-muted/50 rounded-lg border text-sm">
-            <p className="font-semibold mb-2">LMSR Market Summary:</p>
-            <ul className="space-y-1 text-muted-foreground">
-              <li>• Liquidity: {formData.liquidityParam} (b parameter)</li>
-              <li>• Max Loss: ~{maxLoss} SUI</li>
-              <li>• Initial Funding: {formData.initialFunding} SUI</li>
-              <li>• Automatic price balancing (YES + NO = 100%)</li>
-              <li>• Bounded, predictable losses</li>
+          <div className="p-6 border-4 border-foreground bg-background">
+            <p className="brutalist-mono text-sm font-bold uppercase mb-4">LMSR MARKET SUMMARY:</p>
+            <ul className="space-y-2 brutalist-mono text-xs uppercase">
+              <li className="border-b-2 border-foreground pb-2">• LIQUIDITY: {formData.liquidityParam} (B PARAMETER)</li>
+              <li className="border-b-2 border-foreground pb-2">• MAX LOSS: ~{maxLoss} SUI</li>
+              <li className="border-b-2 border-foreground pb-2">• INITIAL FUNDING: {formData.initialFunding} SUI</li>
+              <li className="border-b-2 border-foreground pb-2">• AUTOMATIC PRICE BALANCING (YES + NO = 100%)</li>
+              <li>• BOUNDED, PREDICTABLE LOSSES</li>
             </ul>
           </div>
 
@@ -317,12 +316,12 @@ export function CreateMarketForm() {
             {isSubmitting ? (
               <span className="flex items-center gap-2">
                 <Spinner size="sm" />
-                {currentStep || "Processing..."}
+                {currentStep || "PROCESSING..."}
               </span>
             ) : account ? (
-              "Create LMSR Market"
+              "CREATE LMSR MARKET"
             ) : (
-              "Connect Wallet to Create"
+              "CONNECT WALLET TO CREATE"
             )}
           </Button>
         </form>

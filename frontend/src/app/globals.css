@@ -764,3 +764,86 @@ select:focus-visible {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
+
+/* Brutalist Responsive Utilities */
+@media (max-width: 768px) {
+  .brutalist-title {
+    font-size: clamp(1.5rem, 5vw, 3rem);
+  }
+  
+  .brutalist-container,
+  .brutalist-container-invert {
+    padding: 1rem;
+  }
+}
+
+/* Brutalist Print Styles */
+@media print {
+  .brutalist-title,
+  .brutalist-mono {
+    font-family: monospace !important;
+  }
+  
+  .border-foreground {
+    border-color: #000 !important;
+  }
+}
+
+/* Brutalist Selection Styles */
+::selection {
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+}
+
+::-moz-selection {
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+}
+
+/* Brutalist Scrollbar */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(var(--background));
+  border-left: 4px solid hsl(var(--foreground));
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--foreground));
+  border: 2px solid hsl(var(--background));
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--foreground));
+}
+
+/* Brutalist Code Blocks */
+code,
+pre {
+  font-family: 'Space Mono', monospace !important;
+  font-weight: 700;
+}
+
+code {
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  padding: 0.25rem 0.5rem;
+  border: 2px solid hsl(var(--foreground));
+}
+
+pre {
+  background: hsl(var(--background));
+  border: 4px solid hsl(var(--foreground));
+  padding: 1rem;
+  overflow-x: auto;
+}
+
+pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+}
