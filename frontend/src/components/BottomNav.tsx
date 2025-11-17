@@ -7,10 +7,10 @@ import { cn } from '@/lib/utils';
 
 const navigation = [
   { name: 'Markets', href: '/', icon: Home },
-  { name: 'Game', href: '/price-game', icon: Zap },
   { name: 'Create', href: '/create-market', icon: PlusCircle },
   { name: 'Data', href: '/marketplace', icon: Database },
   { name: 'Portfolio', href: '/portfolio', icon: Wallet },
+  { name: 'Earnings', href: '/earnings', icon: TrendingUp },
 ];
 
 export function BottomNav() {

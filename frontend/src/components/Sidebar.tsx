@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, TrendingUp, BarChart3, Menu, X, Wallet, CreditCard, Eye, Database, Shield, PlusCircle, Zap, Sparkles, Search, Trophy, LineChart, Gift, Activity, Users, Scale } from 'lucide-react';
+import { Home, TrendingUp, BarChart3, Menu, X, Wallet, CreditCard, Eye, Database, Shield, PlusCircle, Zap, Sparkles, Search, Trophy, LineChart, Gift, Activity, Users, Scale, UserSearch } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -12,16 +12,14 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 const navigation = [
   { name: 'Markets', href: '/', icon: Home },
   { name: 'Discover', href: '/discover', icon: Search },
+  { name: 'Traders', href: '/traders', icon: UserSearch },
   { name: 'Portfolio Tracker', href: '/portfolio-tracker', icon: Activity },
   { name: 'Social', href: '/social', icon: Users },
   { name: 'Resolutions', href: '/resolutions', icon: Scale },
   { name: 'Leaderboard', href: '/leaderboard', icon: Trophy },
   { name: 'Analytics', href: '/analytics', icon: LineChart },
-  { name: 'Rewards', href: '/rewards', icon: Gift },
   { name: 'Referrals', href: '/referrals', icon: Gift },
   { name: 'Create Market', href: '/create-market', icon: PlusCircle },
-  { name: 'Price Game', href: '/price-game', icon: Zap },
-  { name: 'Yield Vault', href: '/yield', icon: Sparkles },
   { name: 'All Markets', href: '/lmsr', icon: BarChart3 },
   { name: 'Data Marketplace', href: '/marketplace', icon: Database },
   { name: 'My Earnings', href: '/earnings', icon: TrendingUp },

@@ -295,4 +295,63 @@ router.get('/top-traders', async (req, res) => {
   }
 });
 
+// Search traders by address or username
+router.get('/search', async (req, res) => {
+  try {
+    const { query, limit = 20 } = req.query;
+
+    if (!query || typeof query !== 'string') {
+      return res.status(400).json({ error: 'Search query required' });
+    }
+
+    const searchTerm = query.toLowerCase();
+
+    // Find users by address or username (case-insensitive)
+    const users = await User.find({
+      $or: [
+        { address: { $regex: searchTerm, $options: 'i' } },
+        { username: { $regex: searchTerm, $options: 'i' } },
+      ],
+    })
+      .limit(Number(limit))
+      .lean();
+
+    // If no users found by exact match, find traders who have made trades
+    let traders = users.map((u) => u.address);
+
+    if (traders.length === 0) {
+      // Fallback: get all unique traders from trades
+      const allTraders = await Trade.distinct('trader');
+      traders = allTraders.filter((addr) =>
+        addr.toLowerCase().includes(searchTerm)
+      ).slice(0, Number(limit));
+    }
+
+    // Enrich with stats
+    const enrichedTraders = await Promise.all(
+      traders.map(async (address) => {
+        const [user, tradesCount, followersCount, followingCount] = await Promise.all([
+          User.findOne({ address }).lean(),
+          Trade.countDocuments({ trader: address }),
+          Follow.countDocuments({ following: address }),
+          Follow.countDocuments({ follower: address }),
+        ]);
+
+        return {
+          address,
+          username: user?.username,
+          totalTrades: tradesCount,
+          followersCount,
+          followingCount,
+        };
+      })
+    );
+
+    res.json({ traders: enrichedTraders });
+  } catch (error) {
+    console.error('Error searching traders:', error);
+    res.status(500).json({ error: 'Failed to search traders' });
+  }
+});
+
 export default router;
