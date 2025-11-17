@@ -6,11 +6,11 @@ import { Home, BarChart3, TrendingUp, Wallet, Database, PlusCircle, Zap } from '
 import { cn } from '@/lib/utils';
 
 const navigation = [
-  { name: 'Markets', href: '/', icon: Home },
-  { name: 'Game', href: '/price-game', icon: Zap },
-  { name: 'Create', href: '/create-market', icon: PlusCircle },
-  { name: 'Data', href: '/marketplace', icon: Database },
-  { name: 'Portfolio', href: '/portfolio', icon: Wallet },
+  { name: 'MARKETS', href: '/', icon: Home },
+  { name: 'GAME', href: '/price-game', icon: Zap },
+  { name: 'CREATE', href: '/create-market', icon: PlusCircle },
+  { name: 'DATA', href: '/marketplace', icon: Database },
+  { name: 'PORTFOLIO', href: '/portfolio', icon: Wallet },
 ];
 
 export function BottomNav() {
@@ -22,23 +22,23 @@ export function BottomNav() {
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-black/90 backdrop-blur-xl border-t border-gray-800 lg:hidden">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background border-t-8 border-foreground lg:hidden">
       <div className="flex justify-around items-center h-16">
-        {navigation.map((item) => {
+        {navigation.map((item, index) => {
           const isActive = pathname === item.href;
           return (
             <Link
               key={item.name}
               href={item.href}
               className={cn(
-                'flex flex-col items-center justify-center flex-1 h-full gap-1 transition-colors',
+                'flex flex-col items-center justify-center flex-1 h-full gap-1 transition-all border-r-4 border-foreground last:border-r-0 brutalist-mono',
                 isActive
-                  ? 'text-white bg-gray-800/50'
-                  : 'text-gray-400 hover:text-white active:bg-gray-800/30'
+                  ? 'bg-foreground text-background'
+                  : 'bg-background text-foreground hover:bg-foreground hover:text-background'
               )}
             >
-              <item.icon className={cn('h-5 w-5', isActive && 'stroke-[2.5px]')} />
-              <span className="text-xs font-medium">{item.name}</span>
+              <item.icon className={cn('h-4 w-4', isActive && 'stroke-[3px]')} />
+              <span className="text-[10px] font-bold">{item.name}</span>
             </Link>
           );
         })}

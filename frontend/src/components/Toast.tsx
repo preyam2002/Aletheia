@@ -26,7 +26,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback((message: string, type: ToastType = 'info') => {
     const id = `toast-${toastIdCounter++}`;
     const toast: Toast = { id, message, type };
-    
+
     setToasts((prev) => [...prev, toast]);
 
     // Auto-remove after 5 seconds
@@ -61,7 +61,7 @@ function ToastContainer() {
   const { toasts, removeToast } = useToast();
 
   return (
-    <div className="fixed top-4 right-4 z-50 space-y-2">
+    <div className="fixed top-4 right-4 z-50 space-y-0">
       {toasts.map((toast) => (
         <Toast
           key={toast.id}
@@ -84,20 +84,27 @@ function Toast({
   onClose: () => void;
 }) {
   const bgColor = {
-    success: 'bg-green-600',
-    error: 'bg-red-600',
-    info: 'bg-blue-600',
-    warning: 'bg-yellow-600',
+    success: 'bg-foreground',
+    error: 'bg-foreground',
+    info: 'bg-foreground',
+    warning: 'bg-foreground',
+  }[type];
+
+  const textColor = {
+    success: 'text-background',
+    error: 'text-background',
+    info: 'text-background',
+    warning: 'text-background',
   }[type];
 
   return (
     <div
-      className={`${bgColor} text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3 min-w-[300px] max-w-md`}
+      className={`${bgColor} ${textColor} border-4 border-foreground px-6 py-4 flex items-center gap-3 min-w-[300px] max-w-md mb-0`}
     >
-      <span className="flex-1">{message}</span>
+      <span className="flex-1 brutalist-mono text-sm font-bold uppercase">{message}</span>
       <button
         onClick={onClose}
-        className="text-white hover:text-gray-200 font-bold text-xl"
+        className="border-2 border-current px-2 hover:bg-background hover:text-foreground transition-all brutalist-mono font-bold"
       >
         ×
       </button>
