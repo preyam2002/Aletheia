@@ -22,6 +22,11 @@ export interface Market {
   sealEnabled?: boolean;
   nautilusEnabled?: boolean;
   anonymizeTraders?: boolean;
+  // Pool-based market fields (for token-based markets)
+  yesPoolId?: string;
+  noPoolId?: string;
+  yesPool?: number;
+  noPool?: number;
 }
 
 interface BackendMarket {
