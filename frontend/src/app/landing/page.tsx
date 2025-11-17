@@ -202,38 +202,42 @@ export default function LandingPage() {
           </motion.div>
 
           <motion.div variants={itemVariants} className="mb-8">
-            <h1 className="text-7xl md:text-8xl lg:text-9xl font-black mb-6 gradient-text-animated">
-              Aletheia
+            <h1 className="text-7xl md:text-8xl lg:text-9xl brutalist-title mb-6 text-reveal">
+              ALETHEIA
             </h1>
             <motion.p
-              className="text-2xl md:text-3xl text-muted-foreground font-light tracking-wide"
+              className="text-2xl md:text-3xl brutalist-mono font-bold uppercase tracking-wider animate-slide-up delay-300"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5, duration: 0.8 }}
             >
-              <span className="text-primary">ἀλήθεια</span> • Truth Unconceal
+              <span className="border-4 border-foreground bg-foreground text-background px-2">ἀλήθεια</span> • TRUTH UNVEILED
             </motion.p>
           </motion.div>
 
-          <motion.p
+          <motion.div
             variants={itemVariants}
-            className="text-xl md:text-2xl text-foreground/80 mb-4 max-w-3xl mx-auto leading-relaxed"
+            className="border-4 border-foreground bg-background p-6 mb-6 max-w-3xl mx-auto animate-slide-in-left delay-400"
           >
-            From Ancient Greek <span className="italic text-primary/80">ἀλήθεια</span> (alḗtheia):
-            <br />
-            <span className="text-primary font-semibold">&ldquo;un-concealment&rdquo;</span> •{" "}
-            <span className="text-accent font-semibold">&ldquo;un-hiddenness&rdquo;</span> •{" "}
-            <span className="text-success font-semibold">&ldquo;truth revealed&rdquo;</span>
-          </motion.p>
+            <p className="text-xl md:text-2xl brutalist-mono uppercase leading-relaxed">
+              FROM ANCIENT GREEK <span className="bg-foreground text-background px-1">ἀλήθεια</span> (ALḖTHEIA):
+              <br />
+              <span className="border-b-4 border-foreground inline-block mt-2">&ldquo;UN-CONCEALMENT&rdquo;</span> •{" "}
+              <span className="border-b-4 border-foreground inline-block">&ldquo;UN-HIDDENNESS&rdquo;</span> •{" "}
+              <span className="border-b-4 border-foreground inline-block">&ldquo;TRUTH REVEALED&rdquo;</span>
+            </p>
+          </motion.div>
 
-          <motion.p
+          <motion.div
             variants={itemVariants}
-            className="text-lg md:text-xl text-muted-foreground mb-12 max-w-4xl mx-auto"
+            className="border-8 border-foreground bg-foreground text-background p-6 mb-12 max-w-4xl mx-auto animate-slide-in-right delay-500"
           >
-            A decentralized prediction market where truth emerges through collective wisdom,
-            <br />
-            secured by AI verification and encrypted evidence.
-          </motion.p>
+            <p className="text-lg md:text-xl brutalist-mono uppercase font-bold">
+              A DECENTRALIZED PREDICTION MARKET WHERE TRUTH EMERGES THROUGH COLLECTIVE WISDOM,
+              <br />
+              SECURED BY AI VERIFICATION AND ENCRYPTED EVIDENCE.
+            </p>
+          </motion.div>
 
           <motion.div
             variants={itemVariants}

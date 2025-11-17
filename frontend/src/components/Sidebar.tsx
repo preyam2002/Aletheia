@@ -140,7 +140,9 @@ export function Sidebar() {
           {/* Logo Header */}
           <div className="p-6 border-b-8 border-foreground">
             <div className="flex items-center gap-3">
-              <Eye className="h-8 w-8" />
+              <div className="h-12 w-12 border-4 border-foreground bg-foreground flex items-center justify-center flex-shrink-0">
+                <Eye className="h-7 w-7 text-background" strokeWidth={3} />
+              </div>
               <div>
                 <h2 className="brutalist-title text-2xl">
                   ALETHEIA

@@ -2,7 +2,7 @@
 
 import { Sidebar } from '@/components/Sidebar';
 import { BottomNav } from '@/components/BottomNav';
-import { ConnectionStatus } from '@/components/ConnectionStatus';
+import { Header } from '@/components/Header';
 import { usePathname } from 'next/navigation';
 
 export function LayoutWrapper({ children }: { children: React.ReactNode }) {
@@ -12,9 +12,9 @@ export function LayoutWrapper({ children }: { children: React.ReactNode }) {
   return (
     <>
       {showSidebar && <Sidebar />}
+      <Header />
       {children}
       {showSidebar && <BottomNav />}
-      {showSidebar && <ConnectionStatus />}
     </>
   );
 }
