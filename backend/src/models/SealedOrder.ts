@@ -1,18 +1,25 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
-export interface ISealedOrder extends Document {
-  orderId: string;
-  marketId: string;
-  userAddress: string;
-  encryptedData: string; // Base64 encoded encrypted order data
-  encryptionKey: string; // Base64 encoded encryption key
+export interface IOracleEncryption {
+  oracleAddress: string;
+  oracleName: string;
+  encryptedData: string; // Base64 encoded encrypted order data for this oracle
+  encryptionKey: string; // Base64 encoded encryption key for this oracle
   metadata: {
-    encryptedFor: string; // Oracle address
+    encryptedFor: string;
     marketId: string;
     timestamp: number;
     packageId: string;
     id: string;
   };
+}
+
+export interface ISealedOrder extends Document {
+  orderId: string;
+  marketId: string;
+  userAddress: string;
+  // Multi-oracle support: array of encrypted versions
+  oracleEncryptions: IOracleEncryption[];
   revealTime: 'immediate' | 'resolution' | 'never';
   status: 'active' | 'matched' | 'revealed' | 'cancelled' | 'expired';
   expiresAt: Date;
@@ -26,7 +33,26 @@ export interface ISealedOrder extends Document {
     amount: number;
     orderType: 'buy' | 'sell';
   };
+  // Track which oracle revealed it
+  revealedBy?: {
+    oracleAddress: string;
+    oracleName: string;
+  };
 }
+
+const OracleEncryptionSchema = new Schema<IOracleEncryption>({
+  oracleAddress: { type: String, required: true },
+  oracleName: { type: String, required: true },
+  encryptedData: { type: String, required: true },
+  encryptionKey: { type: String, required: true },
+  metadata: {
+    encryptedFor: { type: String, required: true },
+    marketId: { type: String, required: true },
+    timestamp: { type: Number, required: true },
+    packageId: { type: String, required: true },
+    id: { type: String, required: true },
+  },
+});
 
 const SealedOrderSchema = new Schema<ISealedOrder>(
   {
@@ -46,20 +72,15 @@ const SealedOrderSchema = new Schema<ISealedOrder>(
       required: true,
       index: true,
     },
-    encryptedData: {
-      type: String,
+    oracleEncryptions: {
+      type: [OracleEncryptionSchema],
       required: true,
-    },
-    encryptionKey: {
-      type: String,
-      required: true,
-    },
-    metadata: {
-      encryptedFor: { type: String, required: true },
-      marketId: { type: String, required: true },
-      timestamp: { type: Number, required: true },
-      packageId: { type: String, required: true },
-      id: { type: String, required: true },
+      validate: {
+        validator: function (v: IOracleEncryption[]) {
+          return v && v.length > 0;
+        },
+        message: 'At least one oracle encryption is required',
+      },
     },
     revealTime: {
       type: String,
@@ -91,6 +112,10 @@ const SealedOrderSchema = new Schema<ISealedOrder>(
       amount: { type: Number },
       orderType: { type: String, enum: ['buy', 'sell'] },
     },
+    revealedBy: {
+      oracleAddress: String,
+      oracleName: String,
+    },
   },
   {
     timestamps: true,
@@ -100,5 +125,6 @@ const SealedOrderSchema = new Schema<ISealedOrder>(
 // Compound indexes for efficient queries
 SealedOrderSchema.index({ marketId: 1, status: 1, expiresAt: 1 });
 SealedOrderSchema.index({ userAddress: 1, status: 1, createdAt: -1 });
+SealedOrderSchema.index({ 'oracleEncryptions.oracleAddress': 1 });
 
 export const SealedOrder = mongoose.model<ISealedOrder>('SealedOrder', SealedOrderSchema);

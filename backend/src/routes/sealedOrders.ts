@@ -4,35 +4,35 @@ import { v4 as uuidv4 } from 'uuid';
 
 const router = express.Router();
 
-// Create a new sealed order
+// Create a new sealed order (multi-oracle support)
 router.post('/create', async (req, res) => {
   try {
     const {
       marketId,
       userAddress,
-      encryptedData,
-      encryptionKey,
-      metadata,
+      oracleEncryptions, // Array of encryptions for multiple oracles
       revealTime,
       expiresIn,
     } = req.body;
 
     // Validate required fields
-    if (!marketId || !userAddress || !encryptedData || !encryptionKey || !metadata) {
+    if (!marketId || !userAddress || !oracleEncryptions || !Array.isArray(oracleEncryptions)) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
+    if (oracleEncryptions.length === 0) {
+      return res.status(400).json({ error: 'At least one oracle encryption is required' });
+    }
+
     // Calculate expiration time
-    const expiresAt = new Date(Date.now() + expiresIn * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + (expiresIn || 24) * 60 * 60 * 1000);
 
     // Create sealed order
     const sealedOrder = new SealedOrder({
       orderId: uuidv4(),
       marketId,
       userAddress,
-      encryptedData,
-      encryptionKey,
-      metadata,
+      oracleEncryptions, // Store all encrypted versions
       revealTime: revealTime || 'resolution',
       status: 'active',
       expiresAt,
@@ -44,6 +44,7 @@ router.post('/create', async (req, res) => {
       success: true,
       orderId: sealedOrder.orderId,
       message: 'Sealed order created successfully',
+      oracleCount: oracleEncryptions.length,
     });
   } catch (error) {
     console.error('Error creating sealed order:', error);
@@ -160,7 +161,7 @@ router.post('/cancel/:orderId', async (req, res) => {
   }
 });
 
-// Oracle endpoint: Get encrypted order data for matching
+// Oracle endpoint: Get encrypted order data for matching (multi-oracle)
 router.post('/oracle/decrypt', async (req, res) => {
   try {
     const { orderId, oracleAddress } = req.body;
@@ -171,17 +172,22 @@ router.post('/oracle/decrypt', async (req, res) => {
       return res.status(404).json({ error: 'Order not found' });
     }
 
-    // Verify oracle address matches
-    if (order.metadata.encryptedFor !== oracleAddress) {
+    // Find encryption for this specific oracle
+    const oracleEncryption = order.oracleEncryptions.find(
+      (enc) => enc.oracleAddress === oracleAddress
+    );
+
+    if (!oracleEncryption) {
       return res.status(403).json({ error: 'Unauthorized oracle address' });
     }
 
     // Return encrypted data for oracle to decrypt
     res.json({
       orderId: order.orderId,
-      encryptedData: order.encryptedData,
-      encryptionKey: order.encryptionKey,
-      metadata: order.metadata,
+      encryptedData: oracleEncryption.encryptedData,
+      encryptionKey: oracleEncryption.encryptionKey,
+      metadata: oracleEncryption.metadata,
+      oracleName: oracleEncryption.oracleName,
     });
   } catch (error) {
     console.error('Error retrieving encrypted order:', error);
@@ -189,10 +195,10 @@ router.post('/oracle/decrypt', async (req, res) => {
   }
 });
 
-// Oracle endpoint: Reveal order after matching
+// Oracle endpoint: Reveal order after matching (multi-oracle)
 router.post('/oracle/reveal', async (req, res) => {
   try {
-    const { orderId, oracleAddress, revealedData } = req.body;
+    const { orderId, oracleAddress, oracleName, revealedData } = req.body;
 
     const order = await SealedOrder.findOne({ orderId });
 
@@ -200,8 +206,12 @@ router.post('/oracle/reveal', async (req, res) => {
       return res.status(404).json({ error: 'Order not found' });
     }
 
-    // Verify oracle address
-    if (order.metadata.encryptedFor !== oracleAddress) {
+    // Verify oracle is authorized (check if they have an encryption)
+    const hasAccess = order.oracleEncryptions.some(
+      (enc) => enc.oracleAddress === oracleAddress
+    );
+
+    if (!hasAccess) {
       return res.status(403).json({ error: 'Unauthorized oracle address' });
     }
 
@@ -210,6 +220,10 @@ router.post('/oracle/reveal', async (req, res) => {
       order.revealedData = revealedData;
       order.revealedAt = new Date();
       order.status = 'revealed';
+      order.revealedBy = {
+        oracleAddress,
+        oracleName: oracleName || 'Unknown Oracle',
+      };
     } else {
       order.status = 'matched';
     }
