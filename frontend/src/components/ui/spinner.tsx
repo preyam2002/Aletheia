@@ -17,7 +17,7 @@ export function Spinner({ className, size = "md", ...props }: SpinnerProps) {
   return (
     <div
       className={cn(
-        "animate-spin rounded-full border-t-transparent border-current",
+        "animate-spin rounded-full border-t-transparent border-cyan-400 shadow-[0_0_10px_#00ffff]",
         sizeClasses[size],
         className
       )}

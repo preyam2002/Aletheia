@@ -56,7 +56,7 @@ export function Logo({ size = "md", animated = true, showText = true }: LogoProp
         {/* Animated Glow */}
         {animated && (
           <motion.div
-            className="absolute inset-0 bg-gray-600/20 blur-xl rounded-full"
+            className="absolute inset-0 bg-cyan-400/20 blur-xl rounded-full"
             variants={glowVariants}
             initial="initial"
             animate="animate"
@@ -72,7 +72,7 @@ export function Logo({ size = "md", animated = true, showText = true }: LogoProp
           transition={animated ? { duration: 0.2 } : undefined}
           className="relative"
         >
-          <Eye className={`${sizeClasses[size]} text-gray-400`} strokeWidth={1.5} />
+          <Eye className={`${sizeClasses[size]} text-cyan-400 drop-shadow-[0_0_10px_rgba(0,255,255,0.8)]`} strokeWidth={1.5} />
         </motion.div>
       </div>
 
@@ -82,9 +82,9 @@ export function Logo({ size = "md", animated = true, showText = true }: LogoProp
           initial={animated ? { opacity: 0, x: -10 } : undefined}
           animate={animated ? { opacity: 1, x: 0 } : undefined}
           transition={animated ? { delay: 0.3, duration: 0.5 } : undefined}
-          className={`${textSizes[size]} font-bold text-gray-200`}
+          className={`cyber-title ${textSizes[size]} text-cyan-400 neon-text`}
         >
-          Aletheia
+          ALETHEIA
         </motion.span>
       )}
     </div>

@@ -10,22 +10,22 @@ export function ConnectionStatus() {
   return (
     <div
       className={cn(
-        'fixed bottom-4 right-4 z-50 flex items-center gap-2 px-3 py-2 rounded-full text-xs font-medium transition-all',
+        'cyber-mono fixed bottom-4 right-4 z-50 flex items-center gap-2 px-3 py-2 text-xs font-bold uppercase transition-all backdrop-blur-xl',
         'lg:bottom-auto lg:top-4',
         connected
-          ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-          : 'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+          ? 'bg-black/80 text-green-400 border-2 border-green-400 shadow-[0_0_10px_#00ff00,inset_0_0_5px_#00ff00]'
+          : 'bg-black/80 text-cyan-400/40 border-2 border-cyan-400/30'
       )}
     >
       {connected ? (
         <>
-          <Wifi className="h-3 w-3" />
-          <span>Live</span>
+          <Wifi className="h-3 w-3 terminal-cursor" />
+          <span>&gt; LIVE</span>
         </>
       ) : (
         <>
           <WifiOff className="h-3 w-3" />
-          <span>Offline</span>
+          <span>&gt; OFFLINE</span>
         </>
       )}
     </div>
