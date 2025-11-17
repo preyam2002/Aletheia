@@ -36,6 +36,13 @@ export interface IOracle extends Document {
     averageConfidence: number;
     lastActiveAt?: Date;
   };
+  onChain?: {
+    oracleReputationId?: string; // On-chain OracleReputation object ID
+    registeredOnChain: boolean;
+    lastSyncedAt?: Date;
+    reputationScore?: number; // On-chain reputation score (0-100)
+    calibrationScore?: number; // On-chain calibration score (0-100)
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -119,6 +126,13 @@ const OracleSchema = new Schema<IOracle>(
       totalMarketsResolved: { type: Number, default: 0 },
       averageConfidence: { type: Number, default: 0 },
       lastActiveAt: Date,
+    },
+    onChain: {
+      oracleReputationId: String,
+      registeredOnChain: { type: Boolean, default: false },
+      lastSyncedAt: Date,
+      reputationScore: Number,
+      calibrationScore: Number,
     },
   },
   {
