@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { TraderCard } from '@/components/TraderCard';
 import { useCurrentAccount } from '@mysten/dapp-kit';
 import { useDebounce } from '@/hooks/useDebounce';
+import { Logo } from '@/components/Logo';
 
 interface Trader {
   address: string;
@@ -147,13 +148,18 @@ export default function TradersPage() {
           animate={{ opacity: 1, y: 0 }}
           className="mb-8"
         >
-          <div className="flex items-center gap-3 mb-2">
-            <Users className="h-8 w-8 text-primary" />
-            <h1 className="text-4xl font-bold gradient-text-animated">Traders</h1>
+          <div className="flex items-center gap-4 mb-2">
+            <Logo size="md" animated={true} />
+            <div>
+              <div className="flex items-center gap-3">
+                <Users className="h-6 w-6 md:h-8 md:w-8 text-primary" />
+                <h1 className="text-3xl md:text-4xl font-bold gradient-text-animated">Traders</h1>
+              </div>
+              <p className="text-base md:text-lg text-muted-foreground mt-1">
+                Discover and follow the best prediction market traders
+              </p>
+            </div>
           </div>
-          <p className="text-lg text-muted-foreground">
-            Discover and follow the best prediction market traders
-          </p>
         </motion.div>
 
         {/* Search Bar */}

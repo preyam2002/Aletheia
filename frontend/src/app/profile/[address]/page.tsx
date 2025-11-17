@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCurrentAccount } from '@mysten/dapp-kit';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { Logo } from '@/components/Logo';
 
 interface TraderProfile {
   address: string;
@@ -196,13 +197,16 @@ export default function ProfilePage() {
   return (
     <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
       <div className="max-w-6xl mx-auto">
-        {/* Back Button */}
-        <Link href="/traders">
-          <Button variant="ghost" size="sm" className="mb-4">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Traders
-          </Button>
-        </Link>
+        {/* Back Button and Logo */}
+        <div className="flex items-center justify-between mb-4">
+          <Link href="/traders">
+            <Button variant="ghost" size="sm">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Traders
+            </Button>
+          </Link>
+          <Logo size="sm" animated={false} />
+        </div>
 
         {/* Profile Header */}
         <motion.div

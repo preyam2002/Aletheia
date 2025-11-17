@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useCurrentAccount } from '@mysten/dapp-kit';
 import { useActivityNotifications } from '@/hooks/useActivityNotifications';
+import { Logo } from '@/components/Logo';
 import Link from 'next/link';
 
 interface ActivityItem {
@@ -230,10 +231,18 @@ export default function FeedPage() {
           animate={{ opacity: 1, y: 0 }}
           className="mb-8"
         >
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-3">
-              <Activity className="h-8 w-8 text-primary" />
-              <h1 className="text-4xl font-bold gradient-text-animated">Activity Feed</h1>
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-4">
+              <Logo size="md" animated={true} />
+              <div>
+                <div className="flex items-center gap-3">
+                  <Activity className="h-6 w-6 text-primary" />
+                  <h1 className="text-3xl md:text-4xl font-bold gradient-text-animated">Activity Feed</h1>
+                </div>
+                <p className="text-base md:text-lg text-muted-foreground mt-1">
+                  See what traders you follow are up to
+                </p>
+              </div>
             </div>
 
             <Button
@@ -241,15 +250,12 @@ export default function FeedPage() {
               size="sm"
               onClick={handleRefresh}
               disabled={refreshing}
-              className="gap-2"
+              className="gap-2 flex-shrink-0"
             >
               <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-              Refresh
+              <span className="hidden md:inline">Refresh</span>
             </Button>
           </div>
-          <p className="text-lg text-muted-foreground">
-            See what traders you follow are up to
-          </p>
         </motion.div>
 
         {/* Recommended Markets */}
