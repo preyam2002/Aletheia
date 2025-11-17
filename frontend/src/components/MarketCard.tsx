@@ -1,4 +1,3 @@
-// @ts-nocheck
 "use client";
 
 import { useState, useEffect } from "react";
@@ -96,7 +95,7 @@ export function MarketCard({ market }: MarketCardProps) {
           balance: c.balance || "0",
         })),
       });
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Error loading user tokens:", err);
     } finally {
       setLoadingTokens(false);
@@ -113,6 +112,9 @@ export function MarketCard({ market }: MarketCardProps) {
   );
   const yesBalanceSui = Number(totalYesBalance) / 1_000_000_000;
   const noBalanceSui = Number(totalNoBalance) / 1_000_000_000;
+
+  // Calculate total pool size (use pool fields if available, otherwise use qYes + qNo)
+  const totalPool = (market.yesPool ?? market.qYes ?? 0) + (market.noPool ?? market.qNo ?? 0);
 
   const handleBuy = () => {
     if (!account || !stakeAmount) {
@@ -171,7 +173,7 @@ export function MarketCard({ market }: MarketCardProps) {
           setStakeAmount("");
           loadUserTokens();
         },
-        onError: (error) => {
+        onError: (error: Error) => {
           console.error("Error buying tokens:", error);
           const errorMessage = extractTransactionError(error);
           showToast(errorMessage, "error");
@@ -252,7 +254,7 @@ export function MarketCard({ market }: MarketCardProps) {
           );
           loadUserTokens();
         },
-        onError: (error) => {
+        onError: (error: Error) => {
           console.error("Error selling tokens:", error);
           const errorMessage = extractTransactionError(error);
           showToast(errorMessage, "error");
@@ -289,7 +291,7 @@ export function MarketCard({ market }: MarketCardProps) {
             "success"
           );
         },
-        onError: (error) => {
+        onError: (error: Error) => {
           console.error("Error requesting resolution:", error);
           const errorMessage = extractTransactionError(error);
           showToast(errorMessage, "error");
@@ -383,7 +385,7 @@ export function MarketCard({ market }: MarketCardProps) {
           );
           loadUserTokens();
         },
-        onError: (error) => {
+        onError: (error: Error) => {
           console.error("Error redeeming tokens:", error);
           const errorMessage = extractTransactionError(error);
           showToast(errorMessage, "error");
