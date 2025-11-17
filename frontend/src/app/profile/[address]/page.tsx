@@ -12,6 +12,9 @@ import {
   Award,
   BarChart3,
   ArrowLeft,
+  DollarSign,
+  Zap,
+  Target,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -28,6 +31,10 @@ interface TraderProfile {
   followingCount: number;
   totalTrades: number;
   winRate: string;
+  totalVolume: string;
+  avgTradeSize: string;
+  mostActiveMarkets: { marketId: string; count: number }[];
+  recentTradesCount: number;
   recentActivity: any[];
   joinedAt?: string;
 }
@@ -276,48 +283,125 @@ export default function ProfilePage() {
               <div className="text-sm text-muted-foreground">Win Rate</div>
             </CardContent>
           </Card>
+
+          <Card className="glassmorphic">
+            <CardContent className="p-6 text-center">
+              <DollarSign className="h-8 w-8 text-emerald-500 mx-auto mb-2" />
+              <div className="text-2xl font-bold">{parseFloat(profile.totalVolume).toFixed(0)}</div>
+              <div className="text-sm text-muted-foreground">Total Volume (SUI)</div>
+            </CardContent>
+          </Card>
+
+          <Card className="glassmorphic">
+            <CardContent className="p-6 text-center">
+              <Target className="h-8 w-8 text-orange-500 mx-auto mb-2" />
+              <div className="text-2xl font-bold">{parseFloat(profile.avgTradeSize).toFixed(2)}</div>
+              <div className="text-sm text-muted-foreground">Avg Trade Size</div>
+            </CardContent>
+          </Card>
+
+          <Card className="glassmorphic">
+            <CardContent className="p-6 text-center">
+              <Zap className="h-8 w-8 text-purple-500 mx-auto mb-2" />
+              <div className="text-2xl font-bold">{profile.recentTradesCount}</div>
+              <div className="text-sm text-muted-foreground">Last 30 Days</div>
+            </CardContent>
+          </Card>
+
+          <Card className="glassmorphic">
+            <CardContent className="p-6 text-center">
+              <BarChart3 className="h-8 w-8 text-cyan-500 mx-auto mb-2" />
+              <div className="text-2xl font-bold">{profile.mostActiveMarkets.length}</div>
+              <div className="text-sm text-muted-foreground">Active Markets</div>
+            </CardContent>
+          </Card>
         </div>
 
-        {/* Recent Activity */}
+        {/* Activity Tabs */}
         <Card className="glassmorphic">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <BarChart3 className="h-5 w-5" />
-              Recent Activity
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {profile.recentActivity && profile.recentActivity.length > 0 ? (
-              <div className="space-y-4">
-                {profile.recentActivity.map((activity, index) => {
-                  const formatted = formatActivity(activity);
-                  return (
-                    <div
-                      key={index}
-                      className="p-4 rounded-lg bg-accent/20 border border-border/50"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <Badge variant="outline" className="mb-2">
-                            {formatted.type}
-                          </Badge>
-                          <p className="text-sm text-muted-foreground">
-                            {formatted.description}...
-                          </p>
+          <CardContent className="p-6">
+            <Tabs defaultValue="activity" className="w-full">
+              <TabsList className="grid w-full grid-cols-2 mb-6">
+                <TabsTrigger value="activity" className="flex items-center gap-2">
+                  <BarChart3 className="h-4 w-4" />
+                  Recent Activity
+                </TabsTrigger>
+                <TabsTrigger value="markets" className="flex items-center gap-2">
+                  <Target className="h-4 w-4" />
+                  Most Active Markets
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="activity">
+                {profile.recentActivity && profile.recentActivity.length > 0 ? (
+                  <div className="space-y-4">
+                    {profile.recentActivity.map((activity, index) => {
+                      const formatted = formatActivity(activity);
+                      return (
+                        <div
+                          key={index}
+                          className="p-4 rounded-lg bg-accent/20 border border-border/50"
+                        >
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <Badge variant="outline" className="mb-2">
+                                {formatted.type}
+                              </Badge>
+                              <p className="text-sm text-muted-foreground">
+                                {formatted.description}...
+                              </p>
+                            </div>
+                            <span className="text-xs text-muted-foreground">
+                              {formatted.timestamp}
+                            </span>
+                          </div>
                         </div>
-                        <span className="text-xs text-muted-foreground">
-                          {formatted.timestamp}
-                        </span>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No recent activity
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="markets">
+                {profile.mostActiveMarkets && profile.mostActiveMarkets.length > 0 ? (
+                  <div className="space-y-3">
+                    {profile.mostActiveMarkets.map((market, index) => (
+                      <div
+                        key={market.marketId}
+                        className="p-4 rounded-lg bg-accent/20 border border-border/50 flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+                            <span className="text-sm font-bold text-primary">#{index + 1}</span>
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium font-mono">
+                              Market: {market.marketId.slice(0, 8)}...{market.marketId.slice(-6)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {market.count} {market.count === 1 ? 'trade' : 'trades'}
+                            </p>
+                          </div>
+                        </div>
+                        <Link href={`/market/${market.marketId}`}>
+                          <Button variant="outline" size="sm">
+                            View Market
+                          </Button>
+                        </Link>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                No recent activity
-              </div>
-            )}
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No trading history yet
+                  </div>
+                )}
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
       </div>

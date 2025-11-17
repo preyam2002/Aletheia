@@ -229,7 +229,7 @@ router.get('/profile/:address', async (req, res) => {
         .lean(),
     ]);
 
-    // Calculate win rate
+    // Calculate win rate and performance metrics
     const trades = await Trade.find({ trader: address }).lean();
     const profitableTrades = trades.filter((t: any) => {
       // This is simplified - you'd need market resolution data
@@ -238,6 +238,33 @@ router.get('/profile/:address', async (req, res) => {
 
     const winRate = trades.length > 0 ? (profitableTrades / trades.length) * 100 : 0;
 
+    // Calculate total volume
+    const totalVolume = trades.reduce((sum: number, trade: any) => {
+      return sum + (trade.cost || 0);
+    }, 0);
+
+    // Calculate average trade size
+    const avgTradeSize = trades.length > 0 ? totalVolume / trades.length : 0;
+
+    // Find most active markets
+    const marketCounts: { [key: string]: number } = {};
+    trades.forEach((trade: any) => {
+      if (trade.marketId) {
+        marketCounts[trade.marketId] = (marketCounts[trade.marketId] || 0) + 1;
+      }
+    });
+    const mostActiveMarkets = Object.entries(marketCounts)
+      .sort(([, a], [, b]) => (b as number) - (a as number))
+      .slice(0, 5)
+      .map(([marketId, count]) => ({ marketId, count }));
+
+    // Calculate trading activity over last 30 days
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const recentTrades = trades.filter((t: any) =>
+      new Date(t.timestamp) > thirtyDaysAgo
+    ).length;
+
     res.json({
       address,
       username: user?.username,
@@ -245,12 +272,75 @@ router.get('/profile/:address', async (req, res) => {
       followingCount,
       totalTrades,
       winRate: winRate.toFixed(2),
+      totalVolume: totalVolume.toFixed(2),
+      avgTradeSize: avgTradeSize.toFixed(2),
+      mostActiveMarkets,
+      recentTradesCount: recentTrades,
       recentActivity,
       joinedAt: user?.createdAt,
     });
   } catch (error) {
     console.error('Error fetching profile:', error);
     res.status(500).json({ error: 'Failed to fetch profile' });
+  }
+});
+
+// Get recommended markets based on who user follows
+router.get('/recommended-markets/:address', async (req, res) => {
+  try {
+    const { address } = req.params;
+    const { limit = 10 } = req.query;
+
+    // Get list of traders the user is following
+    const following = await Follow.find({ follower: address }).lean();
+    const followingAddresses = following.map(f => f.following);
+
+    if (followingAddresses.length === 0) {
+      return res.json({ markets: [] });
+    }
+
+    // Find markets where followed traders are active
+    const recentTrades = await Trade.find({
+      trader: { $in: followingAddresses },
+      timestamp: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }, // Last 7 days
+    })
+      .sort({ timestamp: -1 })
+      .limit(100)
+      .lean();
+
+    // Count trades per market
+    const marketCounts: { [key: string]: { count: number; traders: Set<string> } } = {};
+    recentTrades.forEach((trade: any) => {
+      if (trade.marketId) {
+        if (!marketCounts[trade.marketId]) {
+          marketCounts[trade.marketId] = { count: 0, traders: new Set() };
+        }
+        marketCounts[trade.marketId].count++;
+        marketCounts[trade.marketId].traders.add(trade.trader);
+      }
+    });
+
+    // Sort by number of unique traders and trade count
+    const sortedMarkets = Object.entries(marketCounts)
+      .map(([marketId, data]) => ({
+        marketId,
+        tradeCount: data.count,
+        traderCount: data.traders.size,
+      }))
+      .sort((a, b) => {
+        // Prioritize markets with more unique traders
+        if (b.traderCount !== a.traderCount) {
+          return b.traderCount - a.traderCount;
+        }
+        // Then by trade count
+        return b.tradeCount - a.tradeCount;
+      })
+      .slice(0, Number(limit));
+
+    res.json({ markets: sortedMarkets });
+  } catch (error) {
+    console.error('Error fetching recommended markets:', error);
+    res.status(500).json({ error: 'Failed to fetch recommended markets' });
   }
 });
 

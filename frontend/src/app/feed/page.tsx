@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Activity, TrendingUp, TrendingDown, Users, RefreshCw } from 'lucide-react';
+import { Activity, TrendingUp, TrendingDown, Users, RefreshCw, Sparkles } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useCurrentAccount } from '@mysten/dapp-kit';
+import { useActivityNotifications } from '@/hooks/useActivityNotifications';
 import Link from 'next/link';
 
 interface ActivityItem {
@@ -17,13 +18,23 @@ interface ActivityItem {
   timestamp: number;
   traderUsername?: string;
   isOwnActivity: boolean;
+  marketId?: string;
+  marketStatement?: string;
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
+interface RecommendedMarket {
+  marketId: string;
+  tradeCount: number;
+  traderCount: number;
+}
+
 export default function FeedPage() {
   const account = useCurrentAccount();
+  const { markAsRead } = useActivityNotifications();
   const [activities, setActivities] = useState<ActivityItem[]>([]);
+  const [recommendedMarkets, setRecommendedMarkets] = useState<RecommendedMarket[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -31,6 +42,9 @@ export default function FeedPage() {
   useEffect(() => {
     if (account?.address) {
       fetchFeed();
+      fetchRecommendedMarkets();
+      // Mark activities as read when visiting feed
+      markAsRead();
     }
   }, [account?.address]);
 
@@ -61,8 +75,23 @@ export default function FeedPage() {
     }
   };
 
+  const fetchRecommendedMarkets = async () => {
+    if (!account?.address) return;
+
+    try {
+      const response = await fetch(
+        `${API_URL}/social/recommended-markets/${account.address}?limit=5`
+      );
+      const data = await response.json();
+      setRecommendedMarkets(data.markets || []);
+    } catch (error) {
+      console.error('Error fetching recommended markets:', error);
+    }
+  };
+
   const handleRefresh = () => {
     fetchFeed(0);
+    fetchRecommendedMarkets();
   };
 
   const handleLoadMore = () => {
@@ -86,7 +115,7 @@ export default function FeedPage() {
   };
 
   const renderActivity = (activity: ActivityItem) => {
-    const { type, details, trader, traderUsername, isOwnActivity, timestamp } = activity;
+    const { type, details, trader, traderUsername, isOwnActivity, timestamp, marketId, marketStatement } = activity;
 
     let icon = <Activity className="h-5 w-5" />;
     let title = '';
@@ -95,12 +124,12 @@ export default function FeedPage() {
 
     switch (type) {
       case 'trade':
-        icon = details.side ?
+        icon = details.position === 'YES' ?
           <TrendingUp className="h-5 w-5 text-green-500" /> :
           <TrendingDown className="h-5 w-5 text-red-500" />;
-        color = details.side ? 'text-green-500' : 'text-red-500';
-        title = `${isOwnActivity ? 'You' : traderUsername || trader.slice(0, 8)} bought ${details.side ? 'YES' : 'NO'}`;
-        description = `${details.quantity} shares in "${details.marketStatement?.slice(0, 60)}..."`;
+        color = details.position === 'YES' ? 'text-green-500' : 'text-red-500';
+        title = `${isOwnActivity ? 'You' : traderUsername || trader.slice(0, 8)} bought ${details.position || 'shares'}`;
+        description = marketStatement || `${(details.shares || 0).toFixed(2)} shares`;
         break;
 
       case 'follow':
@@ -114,7 +143,7 @@ export default function FeedPage() {
         icon = <Activity className="h-5 w-5 text-purple-500" />;
         color = 'text-purple-500';
         title = `${isOwnActivity ? 'You' : traderUsername || trader.slice(0, 8)} created a market`;
-        description = details.statement?.slice(0, 60) + '...';
+        description = marketStatement || details.statement?.slice(0, 60) + '...';
         break;
 
       default:
@@ -150,13 +179,22 @@ export default function FeedPage() {
                   </span>
                 </div>
 
-                {!isOwnActivity && (
-                  <Link href={`/profile/${trader}`}>
-                    <Button variant="link" size="sm" className="h-auto p-0 mt-2 text-xs">
-                      View Profile
-                    </Button>
-                  </Link>
-                )}
+                <div className="flex gap-2 mt-2">
+                  {!isOwnActivity && (
+                    <Link href={`/profile/${trader}`}>
+                      <Button variant="link" size="sm" className="h-auto p-0 text-xs">
+                        View Profile
+                      </Button>
+                    </Link>
+                  )}
+                  {marketId && (
+                    <Link href={`/market/${marketId}`}>
+                      <Button variant="link" size="sm" className="h-auto p-0 text-xs text-primary">
+                        View Market →
+                      </Button>
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
           </CardContent>
@@ -213,6 +251,60 @@ export default function FeedPage() {
             See what traders you follow are up to
           </p>
         </motion.div>
+
+        {/* Recommended Markets */}
+        {recommendedMarkets.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="mb-6"
+          >
+            <Card className="glassmorphic border-primary/20">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Sparkles className="h-5 w-5 text-primary" />
+                  Recommended Markets
+                  <Badge variant="secondary" className="ml-2">
+                    Based on who you follow
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {recommendedMarkets.map((market) => (
+                    <Link key={market.marketId} href={`/market/${market.marketId}`}>
+                      <Card className="glassmorphic hover:border-primary/50 transition-all cursor-pointer">
+                        <CardContent className="p-4">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium font-mono truncate mb-2">
+                                {market.marketId.slice(0, 12)}...{market.marketId.slice(-8)}
+                              </p>
+                              <div className="flex gap-3 text-xs text-muted-foreground">
+                                <span className="flex items-center gap-1">
+                                  <Users className="h-3 w-3" />
+                                  {market.traderCount} {market.traderCount === 1 ? 'trader' : 'traders'}
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <Activity className="h-3 w-3" />
+                                  {market.tradeCount} {market.tradeCount === 1 ? 'trade' : 'trades'}
+                                </span>
+                              </div>
+                            </div>
+                            <Badge variant="outline" className="ml-2">
+                              Hot
+                            </Badge>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </Link>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
 
         {/* Activity List */}
         {loading ? (

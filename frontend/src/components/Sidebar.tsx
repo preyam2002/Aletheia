@@ -6,8 +6,10 @@ import { Home, TrendingUp, BarChart3, Menu, X, Wallet, CreditCard, Eye, Database
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { useActivityNotifications } from '@/hooks/useActivityNotifications';
 
 const navigation = [
   { name: 'Markets', href: '/', icon: Home },
@@ -33,6 +35,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const { unreadCount } = useActivityNotifications();
 
   // Detect mobile screen size
   useEffect(() => {
@@ -205,7 +208,15 @@ export function Sidebar() {
                       <item.icon className="h-5 w-5" />
                     </motion.div>
                     <span className="font-medium relative z-10">{item.name}</span>
-                    {isActive && (
+                    {item.href === '/feed' && unreadCount > 0 && (
+                      <Badge
+                        variant="destructive"
+                        className="ml-auto relative z-10 h-5 min-w-[20px] px-1 text-xs"
+                      >
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </Badge>
+                    )}
+                    {isActive && !item.href.includes('/feed') && (
                       <motion.div
                         className="ml-auto w-1.5 h-1.5 rounded-full bg-primary"
                         initial={{ scale: 0 }}
