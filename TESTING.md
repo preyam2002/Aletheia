@@ -89,6 +89,10 @@ Jest + Supertest + TypeScript
 - `referrals.test.ts` - Referral tracking API
 - `resolutions.test.ts` - Market resolution API
 - `rewards.test.ts` - Rewards and claims API
+- `limitOrders.test.ts` - Limit orders, order book, matching
+- `ai.test.ts` - AI suggestions, market analysis, predictions
+- `users.test.ts` - User profiles, stats, activity
+- `priceHistory.test.ts` - Price history, charts, snapshots
 
 ### Running Backend Tests
 
@@ -136,6 +140,8 @@ TSX + Sui SDK
 - `multi-outcome.e2e.test.ts` - Multi-outcome markets (3+ options)
 - `yield-vault.e2e.test.ts` - Yield vault deposit/withdraw
 - `admin.e2e.test.ts` - Admin capability management
+- `oracle-reputation.e2e.test.ts` - Oracle reputation tracking and weighting
+- `price-prediction.e2e.test.ts` - BTC/ETH/SUI/SOL price prediction markets
 - `auto-distribution.e2e.test.ts` - Automatic payout distribution
 - `auto-redeem-all.ts` - Batch redemption testing
 - `auto-redeem-loop.ts` - Continuous redemption loop
@@ -154,6 +160,8 @@ npm run test:multi           # Multi-user tests
 npm run test:multi-outcome   # Multi-outcome markets
 npm run test:yield           # Yield vault tests
 npm run test:admin           # Admin capabilities
+npm run test:oracle-reputation  # Oracle reputation system
+npm run test:price-prediction   # Price prediction markets
 
 # Utility scripts
 npm run setup               # Setup test environment
@@ -210,6 +218,16 @@ Smart contract tests require:
    - Adds/removes admins
    - Verifies permissions
 
+5. **oracle-reputation.e2e.test.ts**
+   - Records oracle resolutions
+   - Tracks oracle accuracy
+   - Tests reputation-based weighting
+
+6. **price-prediction.e2e.test.ts**
+   - Creates BTC/ETH/SUI/SOL prediction markets
+   - Places higher/lower predictions
+   - Tests price range generation
+
 ## Test Coverage
 
 ### Frontend Coverage
@@ -228,6 +246,11 @@ Smart contract tests require:
 | Dark Mode | ✅ Theme Toggle |
 | Responsive | ✅ Mobile/Tablet |
 | Accessibility | ✅ A11y Compliance |
+| AI Suggestions | ✅ Page rendering |
+| Earnings Dashboard | ✅ UI display |
+| Market Discovery | ✅ Filters & search |
+| Resolutions | ✅ Interface |
+| Evidence Marketplace | ✅ Page load |
 
 ### Backend Coverage
 
@@ -242,6 +265,10 @@ Smart contract tests require:
 | Referrals | 4+ endpoints |
 | Resolutions | 3+ endpoints |
 | Rewards | 4+ endpoints |
+| Limit Orders | 7+ endpoints |
+| AI | 7+ endpoints |
+| Users | 8+ endpoints |
+| Price History | 6+ endpoints |
 
 ### Smart Contract Coverage
 
@@ -252,7 +279,8 @@ Smart contract tests require:
 | yield_vault | ✅ Deposit/Withdraw |
 | admin | ✅ Capabilities |
 | early_resolution | ✅ SEAL evidence |
-| oracle_reputation | 🔄 Partial |
+| oracle_reputation | ✅ Reputation tracking |
+| price_prediction | ✅ BTC/ETH/SUI/SOL markets |
 
 ## CI/CD Integration
 
