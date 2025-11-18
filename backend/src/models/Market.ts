@@ -23,6 +23,11 @@ export interface IMarket extends Document {
   nautilusEnabled?: boolean; // Use Nautilus TEE
   anonymizeTraders?: boolean; // Hide trader identities
 
+  // SEAL configuration (for private markets)
+  keyServers?: string[]; // SEAL key server addresses
+  publicKeys?: string[]; // Base64-encoded public keys for each key server
+  sealThreshold?: number; // Number of key servers required for decryption (e.g., 2 out of 3)
+
   // Multi-outcome market fields
   marketType?: 'binary' | 'multi-outcome' | 'price-prediction' | 'yielding';
   outcomes?: string[]; // List of outcome options (for multi-outcome)
@@ -72,6 +77,11 @@ const MarketSchema: Schema = new Schema({
   sealEnabled: { type: Boolean, default: false },
   nautilusEnabled: { type: Boolean, default: false },
   anonymizeTraders: { type: Boolean, default: false },
+
+  // SEAL configuration
+  keyServers: { type: [String] },
+  publicKeys: { type: [String] },
+  sealThreshold: { type: Number },
 
   // Multi-outcome market fields
   marketType: {

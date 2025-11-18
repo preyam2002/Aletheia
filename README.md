@@ -59,14 +59,25 @@ A next-generation prediction market platform that combines automated market maki
 - **Automated Trust Scoring**: Based on historical accuracy and resolution performance
 - **See**: [ORACLE_QUICK_START.md](./ORACLE_QUICK_START.md) for complete setup guide
 
-### 🔐 **6. Nautilus ZK Privacy Integration** (Documented)
+### 🔒 **6. Sealed Markets with SEAL On-Chain Encryption** ⭐ **NEW**
+- **Complete privacy** for all trades using SEAL (Sui Encrypted Archive Layer)
+- **On-chain decryption** - Trades encrypted/decrypted during smart contract execution
+- **BLS12-381 threshold cryptography** - Requires 2 of 3 key servers for decryption
+- **Hidden trade details** - Trader addresses, sides (YES/NO), amounts all encrypted
+- **Aggregate-only visibility** - Only probability changes and total volume visible
+- **Normal LMSR flow** - Immediate execution, no order matching delays
+- **Privacy-preserving events** - Custom events that never reveal individual trades
+- **Full implementation** including tests, UI, API, and comprehensive documentation
+- **See**: [SEALED_MARKETS_GUIDE.md](./SEALED_MARKETS_GUIDE.md) for complete technical guide
+
+### 🔐 **7. Nautilus ZK Privacy Integration** (Documented)
 - **Private trading** with ZK-SNARKs (hide position sizes)
 - **Anonymous evidence** submission for whistleblowers
 - **Verifiable AI computation** with zkML proofs
 - Comprehensive integration plan with 4-6 week roadmap
 - See `NAUTILUS_ZK_PRIVACY_PLAN.md` for full technical spec
 
-### 💎 **7. Verified Data Marketplace**
+### 💎 **8. Verified Data Marketplace**
 - **Browse and purchase** oracle-verified evidence from resolved markets
 - **Filter** by confidence score, category, rating, downloads
 - **Monetize truth** - Sell verified datasets
