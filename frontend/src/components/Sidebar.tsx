@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, TrendingUp, BarChart3, Menu, X, Wallet, CreditCard, Eye, Database, Shield, PlusCircle, Zap, Sparkles, Search, Trophy, LineChart, Gift, Activity, Users, Scale, UserSearch, Rss } from 'lucide-react';
+import { Home, TrendingUp, BarChart3, Menu, X, Wallet, CreditCard, Eye, Database, Shield, PlusCircle, Zap, Sparkles, Search, Trophy, LineChart, Gift, Activity, Users, Scale, UserSearch, Rss, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import { useActivityNotifications } from '@/hooks/useActivityNotifications';
 
 const navigation = [
   { name: 'Markets', href: '/', icon: Home },
+  { name: 'Sealed Markets', href: '/sealed-markets', icon: Lock, badge: 'Private' },
   { name: 'Discover', href: '/discover', icon: Search },
   { name: 'Activity Feed', href: '/feed', icon: Rss },
   { name: 'Traders', href: '/traders', icon: UserSearch },
@@ -173,6 +174,14 @@ export function Sidebar() {
                 >
                   <item.icon className="h-4 w-4" />
                   <span>{item.name}</span>
+                  {item.badge && (
+                    <Badge
+                      variant="secondary"
+                      className="ml-auto h-5 px-2 text-xs"
+                    >
+                      {item.badge}
+                    </Badge>
+                  )}
                   {item.href === '/feed' && unreadCount > 0 && (
                     <Badge
                       variant="destructive"
@@ -181,7 +190,7 @@ export function Sidebar() {
                       {unreadCount > 99 ? '99+' : unreadCount}
                     </Badge>
                   )}
-                  {isActive && (
+                  {isActive && !item.badge && (
                     <span className="ml-auto">→</span>
                   )}
                 </Link>
