@@ -27,6 +27,7 @@ const NETWORK =
   (process.env.SUI_NETWORK as "testnet" | "mainnet" | "devnet") || "testnet";
 const RPC_URL = process.env.SUI_RPC_URL || getFullnodeUrl(NETWORK);
 const PACKAGE_ID = process.env.PACKAGE_ID || "";
+const TREASURY_ID = process.env.TREASURY_ID || "";
 const ORACLE_CAP_ID = process.env.ORACLE_CAP_ID || "";
 
 if (!PACKAGE_ID) {
@@ -74,7 +75,7 @@ async function getBalance(address: string): Promise<bigint> {
 /**
  * Create test users (simulated by generating keypairs)
  */
-function createTestUser(index: number): {
+function _createTestUser(index: number): {
   keypair: Ed25519Keypair;
   address: string;
 } {
@@ -101,8 +102,8 @@ async function testCreateMarket(): Promise<string> {
   const closeTime = Date.now() + 5 * 1000; // 5 seconds
   const resolveTime = 0; // Immediately resolvable
   const walrusCid = `auto_test_${Date.now()}`;
-  const liquidityParam = 1000;
-  const initialFunding = 1_000_000n; // 0.001 SUI
+  const liquidityParam = 1_000_000; // b parameter for liquidity (minimum: 0.001 SUI)
+  const initialFunding = 10_000_000n; // 0.01 SUI
 
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
@@ -152,11 +153,14 @@ async function testBuyShares(
   console.log("💰 Step 2: Buying shares from multiple users...");
 
   // Buy YES shares
+  if (!TREASURY_ID) {
+    throw new Error("TREASURY_ID environment variable is required for buy operations");
+  }
   const tx1 = new Transaction();
-  const [payment1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(500_000)]);
+  const [payment1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(10_000_000)]); // 0.01 SUI
   tx1.moveCall({
     target: `${PACKAGE_ID}::lmsr_simple::buy_yes`,
-    arguments: [tx1.object(marketId), tx1.pure.u64(100), payment1],
+    arguments: [tx1.object(marketId), tx1.object(TREASURY_ID), tx1.pure.u64(1_000_000), payment1], // Minimum trade quantity
   });
 
   const result1 = await suiClient.signAndExecuteTransaction({
@@ -164,14 +168,14 @@ async function testBuyShares(
     transaction: tx1,
   });
   await waitForTx(result1.digest);
-  console.log(`   ✅ Bought 100 YES shares`);
+  console.log(`   ✅ Bought YES shares`);
 
   // Buy NO shares
   const tx2 = new Transaction();
-  const [payment2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(500_000)]);
+  const [payment2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(10_000_000)]); // 0.01 SUI
   tx2.moveCall({
     target: `${PACKAGE_ID}::lmsr_simple::buy_no`,
-    arguments: [tx2.object(marketId), tx2.pure.u64(50), payment2],
+    arguments: [tx2.object(marketId), tx2.object(TREASURY_ID), tx2.pure.u64(1_000_000), payment2], // Minimum trade quantity
   });
 
   const result2 = await suiClient.signAndExecuteTransaction({
@@ -179,9 +183,9 @@ async function testBuyShares(
     transaction: tx2,
   });
   await waitForTx(result2.digest);
-  console.log(`   ✅ Bought 50 NO shares\n`);
+  console.log(`   ✅ Bought NO shares\n`);
 
-  return { yesSharesBought: 100, noSharesBought: 50 };
+  return { yesSharesBought: 1_000_000, noSharesBought: 1_000_000 };
 }
 
 /**

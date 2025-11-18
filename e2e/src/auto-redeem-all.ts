@@ -1,13 +1,13 @@
 /**
  * Automatic Fund Recovery Script for All LMSR Markets
- * 
+ *
  * This script automatically:
  * 1. Finds all LMSR markets by querying events
  * 2. Finds your owned OracleCapability objects
  * 3. Checks each market's state and your shares
  * 4. Resolves markets if needed (if you have oracle capability)
  * 5. Automatically redeems all winning shares
- * 
+ *
  * Usage:
  *   npm run auto-redeem-all
  */
@@ -29,7 +29,11 @@ if (!PACKAGE_ID) {
   throw new Error("PACKAGE_ID environment variable is required");
 }
 
-if (!process.env.SUI_TEST_PRIVATE_KEY && !process.env.SUI_TEST_PRIVATE_KEY_2 && !process.env.SUI_TEST_ADDRESS) {
+if (
+  !process.env.SUI_TEST_PRIVATE_KEY &&
+  !process.env.SUI_TEST_PRIVATE_KEY_2 &&
+  !process.env.SUI_TEST_ADDRESS
+) {
   throw new Error(
     "At least one of SUI_TEST_PRIVATE_KEY, SUI_TEST_PRIVATE_KEY_2, or SUI_TEST_ADDRESS is required"
   );
@@ -83,7 +87,7 @@ while (true) {
 }
 
 // Use first address as primary (for Oracle Capability check)
-const primaryKeypair = addresses.find(a => a.keypair)?.keypair;
+const primaryKeypair = addresses.find((a) => a.keypair)?.keypair;
 const userAddress = addresses[0]?.address || "";
 
 if (!userAddress) {
@@ -123,7 +127,7 @@ async function waitForTransaction(digest: string): Promise<void> {
  */
 async function findOracleCapabilities(): Promise<string[]> {
   console.log("🔍 Finding Oracle Capabilities...");
-  
+
   const oracleCaps: string[] = [];
   const oracleType = `${PACKAGE_ID}::lmsr_simple::OracleCapability`;
 
@@ -143,7 +147,10 @@ async function findOracleCapabilities(): Promise<string[]> {
       });
 
       for (const obj of objects.data) {
-        if (obj.data?.type === oracleType && !oracleCaps.includes(obj.data.objectId)) {
+        if (
+          obj.data?.type === oracleType &&
+          !oracleCaps.includes(obj.data.objectId)
+        ) {
           oracleCaps.push(obj.data.objectId);
         }
       }
@@ -154,20 +161,27 @@ async function findOracleCapabilities(): Promise<string[]> {
   }
 
   // Also check if ORACLE_CAP_ID is set in environment
-  if (process.env.ORACLE_CAP_ID && !oracleCaps.includes(process.env.ORACLE_CAP_ID)) {
+  if (
+    process.env.ORACLE_CAP_ID &&
+    !oracleCaps.includes(process.env.ORACLE_CAP_ID)
+  ) {
     // Verify it exists and is owned by one of our addresses
     try {
       const obj = await suiClient.getObject({
         id: process.env.ORACLE_CAP_ID,
         options: { showOwner: true },
       });
-      if (obj.data?.owner && typeof obj.data.owner === "object" && "AddressOwner" in obj.data.owner) {
+      if (
+        obj.data?.owner &&
+        typeof obj.data.owner === "object" &&
+        "AddressOwner" in obj.data.owner
+      ) {
         const owner = (obj.data.owner as { AddressOwner: string }).AddressOwner;
-        if (addresses.some(a => a.address === owner)) {
+        if (addresses.some((a) => a.address === owner)) {
           oracleCaps.push(process.env.ORACLE_CAP_ID);
         }
       }
-    } catch (error) {
+    } catch (_error) {
       // Object doesn't exist or not accessible
     }
   }
@@ -177,9 +191,15 @@ async function findOracleCapabilities(): Promise<string[]> {
     oracleCaps.forEach((id, i) => console.log(`   ${i + 1}. ${id}`));
   } else {
     console.log(`   ⚠️  No Oracle Capability found in your owned objects`);
-    console.log(`   💡 Tip: The OracleCapability was created during contract deployment`);
-    console.log(`   💡 Tip: Set ORACLE_CAP_ID in .env if you know the object ID`);
-    console.log(`   💡 Tip: Check your deployment transaction or use: sui client objects`);
+    console.log(
+      `   💡 Tip: The OracleCapability was created during contract deployment`
+    );
+    console.log(
+      `   💡 Tip: Set ORACLE_CAP_ID in .env if you know the object ID`
+    );
+    console.log(
+      `   💡 Tip: Check your deployment transaction or use: sui client objects`
+    );
   }
   console.log();
 
@@ -220,7 +240,10 @@ async function findAllMarkets(): Promise<MarketInfo[]> {
           options: { showContent: true },
         });
 
-        if (!marketObj.data || marketObj.data.content?.dataType !== "moveObject") {
+        if (
+          !marketObj.data ||
+          marketObj.data.content?.dataType !== "moveObject"
+        ) {
           continue;
         }
 
@@ -228,14 +251,19 @@ async function findAllMarkets(): Promise<MarketInfo[]> {
 
         // Parse balance
         let balanceValue = "0";
-        if (typeof fields.balance === "number" || typeof fields.balance === "string") {
+        if (
+          typeof fields.balance === "number" ||
+          typeof fields.balance === "string"
+        ) {
           balanceValue = String(fields.balance);
         } else if (fields.balance && typeof fields.balance === "object") {
-          const balanceObj = fields.balance as { fields?: { value?: string | number } } | { value?: string | number };
+          const balanceObj = fields.balance as
+            | { fields?: { value?: string | number } }
+            | { value?: string | number };
           balanceValue = String(
             ("fields" in balanceObj && balanceObj.fields?.value) ||
-            ("value" in balanceObj && balanceObj.value) ||
-            0
+              ("value" in balanceObj && balanceObj.value) ||
+              0
           );
         }
 
@@ -273,9 +301,7 @@ async function getUserShares(
   address: string
 ): Promise<number> {
   try {
-    const functionName = outcome
-      ? "get_user_yes_shares"
-      : "get_user_no_shares";
+    const functionName = outcome ? "get_user_yes_shares" : "get_user_no_shares";
 
     const tx = new Transaction();
     tx.moveCall({
@@ -292,7 +318,10 @@ async function getUserShares(
       const [bytes] = result.results[0].returnValues[0];
       // Decode u64 from base64 bytes (little-endian)
       // bytes is a number array, convert to base64 string first
-      const base64String = typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('base64');
+      const base64String =
+        typeof bytes === "string"
+          ? bytes
+          : Buffer.from(bytes).toString("base64");
       const binaryString = atob(base64String);
       const uint8Array = new Uint8Array(binaryString.length);
       for (let i = 0; i < binaryString.length; i++) {
@@ -305,7 +334,7 @@ async function getUserShares(
       }
       return Number(shares);
     }
-  } catch (error) {
+  } catch (_error) {
     // Silently fail - user might not have shares
   }
   return 0;
@@ -314,7 +343,10 @@ async function getUserShares(
 /**
  * Request market resolution
  */
-async function requestResolution(marketId: string, keypair: Ed25519Keypair): Promise<void> {
+async function requestResolution(
+  marketId: string,
+  keypair: Ed25519Keypair
+): Promise<void> {
   const tx = new Transaction();
   // Don't set gas budget - let SDK auto-determine
   tx.moveCall({
@@ -391,7 +423,11 @@ async function resolveMarketEarly(
 /**
  * Redeem shares from a market
  */
-async function redeemShares(marketId: string, keypair: Ed25519Keypair, address: string): Promise<RedemptionResult> {
+async function redeemShares(
+  marketId: string,
+  keypair: Ed25519Keypair,
+  address: string
+): Promise<RedemptionResult> {
   try {
     const tx = new Transaction();
     tx.moveCall({
@@ -451,17 +487,29 @@ async function processMarket(
   const isPastResolveTime = now >= market.resolveTime;
 
   console.log(`\n📊 Market: ${market.marketId.substring(0, 16)}...`);
-  console.log(`   Statement: ${market.statement.substring(0, 60)}${market.statement.length > 60 ? "..." : ""}`);
+  console.log(
+    `   Statement: ${market.statement.substring(0, 60)}${
+      market.statement.length > 60 ? "..." : ""
+    }`
+  );
   console.log(`   Balance: ${balanceSui} SUI`);
   console.log(`   Resolved: ${market.isResolved ? "Yes" : "No"}`);
-  console.log(`   Outcome: ${market.outcome !== undefined ? (market.outcome ? "YES" : "NO") : "Not set"}`);
+  console.log(
+    `   Outcome: ${
+      market.outcome !== undefined ? (market.outcome ? "YES" : "NO") : "Not set"
+    }`
+  );
 
   // If not resolved, try to resolve if we can
   if (!market.isResolved) {
     if (!isPastResolveTime) {
-      console.log(`   ⏰ Resolve time not reached yet (${new Date(market.resolveTime).toISOString()})`);
+      console.log(
+        `   ⏰ Resolve time not reached yet (${new Date(
+          market.resolveTime
+        ).toISOString()})`
+      );
       console.log(`   🔓 Attempting early resolution with oracle...`);
-      
+
       if (oracleCaps.length === 0) {
         console.log(`   ⚠️  No Oracle Capability - cannot resolve early`);
         return {
@@ -493,13 +541,21 @@ async function processMarket(
           },
           limit: 200, // Get enough events to find this market
         });
-        
+
         let totalYes = 0;
         let totalNo = 0;
         for (const event of events.data) {
-          const parsed = event.parsedJson as { market_id: string; side: boolean; quantity: number; buyer: string };
+          const parsed = event.parsedJson as {
+            market_id: string;
+            side: boolean;
+            quantity: number;
+            buyer: string;
+          };
           // Only count purchases for this market by addresses we're checking
-          if (parsed.market_id === market.marketId && addresses.some(a => a.address === parsed.buyer)) {
+          if (
+            parsed.market_id === market.marketId &&
+            addresses.some((a) => a.address === parsed.buyer)
+          ) {
             if (parsed.side) {
               totalYes += parsed.quantity;
             } else {
@@ -507,21 +563,31 @@ async function processMarket(
             }
           }
         }
-        
+
         // Resolve to the side with more shares (or YES if equal)
         outcome = totalYes >= totalNo;
-        console.log(`   📊 Market has ${totalYes} YES and ${totalNo} NO shares from our addresses`);
+        console.log(
+          `   📊 Market has ${totalYes} YES and ${totalNo} NO shares from our addresses`
+        );
         console.log(`   🎯 Resolving as: ${outcome ? "YES" : "NO"}`);
-      } catch (error) {
-        console.log(`   ⚠️  Could not determine outcome from events, defaulting to YES`);
+      } catch (_error) {
+        console.log(
+          `   ⚠️  Could not determine outcome from events, defaulting to YES`
+        );
       }
-      
+
       const evidenceSummary = `Early resolution by oracle. Market statement: ${market.statement}`;
-      
+
       try {
-        await resolveMarketEarly(market.marketId, outcome, evidenceSummary, oracleCaps[0], primaryKeypair);
+        await resolveMarketEarly(
+          market.marketId,
+          outcome,
+          evidenceSummary,
+          oracleCaps[0],
+          primaryKeypair
+        );
         // Wait a bit for state to update
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        await new Promise((resolve) => setTimeout(resolve, 2000));
         // Refresh market state
         const updated = await suiClient.getObject({
           id: market.marketId,
@@ -532,7 +598,9 @@ async function processMarket(
           market.isResolved = fields.is_resolved as boolean;
           market.outcome = fields.outcome as boolean | undefined;
         }
-        console.log(`   ✅ Market resolved early as: ${outcome ? "YES" : "NO"}`);
+        console.log(
+          `   ✅ Market resolved early as: ${outcome ? "YES" : "NO"}`
+        );
       } catch (error: any) {
         console.log(`   ❌ Early resolution failed: ${error.message}`);
         return {
@@ -568,29 +636,37 @@ async function processMarket(
     try {
       await requestResolution(market.marketId, primaryKeypair);
     } catch (error: any) {
-      if (!error.message?.includes("AlreadyResolved") && !error.message?.includes("3")) {
+      if (
+        !error.message?.includes("AlreadyResolved") &&
+        !error.message?.includes("3")
+      ) {
         console.log(`   ⚠️  Failed to request resolution: ${error.message}`);
       }
     }
 
-      // Resolve market (use first oracle cap, default to YES)
-      // NOTE: You may want to change this logic to determine the actual outcome
-      if (!primaryKeypair) {
-        console.log(`   ⚠️  No keypair available to resolve market`);
-        return {
-          marketId: market.marketId,
-          statement: market.statement,
-          success: false,
-          error: "No keypair for resolution",
-        };
-      }
-      console.log(`   ⚖️  Resolving market as YES (default - change code if needed)...`);
-      try {
-        await resolveMarket(market.marketId, true, oracleCaps[0], primaryKeypair);
-        market.isResolved = true;
-        market.outcome = true;
-      } catch (error: any) {
-      if (error.message?.includes("AlreadyResolved") || error.message?.includes("3")) {
+    // Resolve market (use first oracle cap, default to YES)
+    // NOTE: You may want to change this logic to determine the actual outcome
+    if (!primaryKeypair) {
+      console.log(`   ⚠️  No keypair available to resolve market`);
+      return {
+        marketId: market.marketId,
+        statement: market.statement,
+        success: false,
+        error: "No keypair for resolution",
+      };
+    }
+    console.log(
+      `   ⚖️  Resolving market as YES (default - change code if needed)...`
+    );
+    try {
+      await resolveMarket(market.marketId, true, oracleCaps[0], primaryKeypair);
+      market.isResolved = true;
+      market.outcome = true;
+    } catch (error: any) {
+      if (
+        error.message?.includes("AlreadyResolved") ||
+        error.message?.includes("3")
+      ) {
         // Market was already resolved, fetch updated state
         const updated = await suiClient.getObject({
           id: market.marketId,
@@ -628,20 +704,30 @@ async function processMarket(
   let bestShares = 0;
 
   for (const addrInfo of addresses) {
-    const shares = await getUserShares(market.marketId, market.outcome, addrInfo.address);
+    const shares = await getUserShares(
+      market.marketId,
+      market.outcome,
+      addrInfo.address
+    );
     if (shares > bestShares) {
       bestShares = shares;
       bestAddress = addrInfo;
     }
   }
 
-  console.log(`   💰 Total ${market.outcome ? "YES" : "NO"} shares found: ${bestShares}`);
+  console.log(
+    `   💰 Total ${market.outcome ? "YES" : "NO"} shares found: ${bestShares}`
+  );
   if (bestAddress) {
-    console.log(`   👤 Address with shares: ${bestAddress.address.substring(0, 16)}...`);
+    console.log(
+      `   👤 Address with shares: ${bestAddress.address.substring(0, 16)}...`
+    );
   }
 
   if (bestShares === 0 || !bestAddress || !bestAddress.keypair) {
-    console.log(`   ⏭️  No winning shares to redeem (or no keypair for address)`);
+    console.log(
+      `   ⏭️  No winning shares to redeem (or no keypair for address)`
+    );
     return {
       marketId: market.marketId,
       statement: market.statement,
@@ -651,8 +737,17 @@ async function processMarket(
   }
 
   // Redeem shares
-  console.log(`   💸 Redeeming ${bestShares} shares from ${bestAddress.address.substring(0, 16)}...`);
-  const result = await redeemShares(market.marketId, bestAddress.keypair, bestAddress.address);
+  console.log(
+    `   💸 Redeeming ${bestShares} shares from ${bestAddress.address.substring(
+      0,
+      16
+    )}...`
+  );
+  const result = await redeemShares(
+    market.marketId,
+    bestAddress.keypair,
+    bestAddress.address
+  );
   result.statement = market.statement;
 
   if (result.success) {
@@ -674,7 +769,11 @@ async function autoRedeemAll() {
     console.log(`Network: ${NETWORK}`);
     console.log(`Checking ${addresses.length} address(es):`);
     addresses.forEach((addr, i) => {
-      console.log(`   ${i + 1}. ${addr.address}${addr.keypair ? " (has keypair)" : " (read-only)"}`);
+      console.log(
+        `   ${i + 1}. ${addr.address}${
+          addr.keypair ? " (has keypair)" : " (read-only)"
+        }`
+      );
     });
     console.log();
 
@@ -698,7 +797,9 @@ async function autoRedeemAll() {
         const result = await processMarket(market, oracleCaps);
         results.push(result);
       } catch (error) {
-        console.error(`   ❌ Error processing market ${market.marketId}: ${error}`);
+        console.error(
+          `   ❌ Error processing market ${market.marketId}: ${error}`
+        );
         results.push({
           marketId: market.marketId,
           statement: market.statement,
@@ -713,9 +814,14 @@ async function autoRedeemAll() {
     console.log("==========");
     const successful = results.filter((r) => r.success);
     const failed = results.filter((r) => !r.success);
-    const totalRecovered = successful.reduce((sum, r) => sum + (r.amount || 0), 0);
+    const totalRecovered = successful.reduce(
+      (sum, r) => sum + (r.amount || 0),
+      0
+    );
 
-    console.log(`\n✅ Successfully redeemed from ${successful.length} market(s):`);
+    console.log(
+      `\n✅ Successfully redeemed from ${successful.length} market(s):`
+    );
     successful.forEach((r) => {
       console.log(`   • ${r.statement.substring(0, 50)}...`);
       console.log(`     ${r.amount} SUI`);
@@ -737,7 +843,6 @@ async function autoRedeemAll() {
       console.log(`   https://suiscan.xyz/${NETWORK}/object/${m.marketId}`);
     });
     console.log();
-
   } catch (error) {
     console.error("❌ Fatal error:", error);
     if (error instanceof Error) {
@@ -753,4 +858,3 @@ autoRedeemAll().catch((error) => {
   console.error("Fatal error:", error);
   process.exit(1);
 });
-

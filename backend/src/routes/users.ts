@@ -10,7 +10,6 @@ router.get('/:address/earnings', async (req, res) => {
   try {
     const { address } = req.params;
     const SUI_RPC_URL = process.env.SUI_RPC_URL || 'https://fullnode.testnet.sui.io:443';
-    const PACKAGE_ID = process.env.PACKAGE_ID || '';
     const client = new SuiClient({ url: SUI_RPC_URL });
 
     // Get all trades for this user

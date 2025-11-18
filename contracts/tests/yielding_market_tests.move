@@ -11,7 +11,6 @@ module aletheia::yielding_market_tests {
     const ADMIN: address = @0xAD;
 
     const ONE_SUI: u64 = 1_000_000_000;
-    const ONE_WEEK_MS: u64 = 604_800_000;
     const ONE_MONTH_MS: u64 = 2_592_000_000;
 
     fun setup_test(scenario: &mut Scenario) {
@@ -60,7 +59,7 @@ module aletheia::yielding_market_tests {
         // Verify market created
         ts::next_tx(&mut scenario, ADMIN);
         {
-            assert!(ts::has_most_recent_shared<YieldingMarket>(&scenario), 0);
+            assert!(ts::has_most_recent_shared<YieldingMarket>(), 0);
         };
 
         ts::end(scenario);
@@ -446,9 +445,9 @@ module aletheia::yielding_market_tests {
         {
             let market = ts::take_shared<YieldingMarket>(&scenario);
 
-            let (yes_shares_1, no_shares_1, deposited_1, _) =
+            let (yes_shares_1, _no_shares_1, deposited_1, _) =
                 yielding_market::get_user_position(&market, USER1);
-            let (yes_shares_2, no_shares_2, deposited_2, _) =
+            let (_yes_shares_2, no_shares_2, deposited_2, _) =
                 yielding_market::get_user_position(&market, USER2);
 
             assert!(yes_shares_1 > 0, 0);

@@ -1,5 +1,4 @@
 import OpenAI from 'openai';
-import Market from '../models/Market';
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || '',

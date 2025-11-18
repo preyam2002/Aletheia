@@ -1,17 +1,20 @@
 /**
- * Multi-User E2E Test for Aletheia LMSR Prediction Markets
+ * Multi-User E2E Test for Aletheia LMSR Prediction Markets (Normal Resolution)
  *
- * This test demonstrates the complete market lifecycle with TWO users:
- * 1. User 1 creates a market
+ * This test demonstrates the complete market lifecycle with TWO users using NORMAL resolution:
+ * 1. User 1 creates a market (with resolve_time = 0 for immediate resolution)
  * 2. User 1 buys YES tokens
  * 3. User 2 buys NO tokens
- * 4. Market resolves to YES
+ * 4. Market resolves to YES using normal resolve_market (checks resolve_time)
  * 5. User 1 redeems and receives payout (winner)
  * 6. User 2 redeems and gets nothing (loser)
+ * 7. Creator reclaims remaining liquidity
  *
  * Requirements:
  * - SUI_TEST_PRIVATE_KEY environment variable (User 1 with sufficient SUI)
  * - PACKAGE_ID environment variable
+ * - TREASURY_ID environment variable
+ * - ORACLE_CAP_ID environment variable
  * - Sui testnet RPC access
  */
 
@@ -26,6 +29,7 @@ const NETWORK =
   (process.env.SUI_NETWORK as "testnet" | "mainnet" | "devnet") || "testnet";
 const RPC_URL = process.env.SUI_RPC_URL || getFullnodeUrl(NETWORK);
 const PACKAGE_ID = process.env.PACKAGE_ID || "";
+const TREASURY_ID = process.env.TREASURY_ID || "";
 const ORACLE_CAP_ID = process.env.ORACLE_CAP_ID || "";
 
 if (!PACKAGE_ID) {
@@ -126,7 +130,7 @@ async function getMarketState(marketId: string): Promise<MarketState> {
 /**
  * Get user's positions for a market
  */
-async function getUserPositions(
+async function _getUserPositions(
   userAddress: string,
   marketId: string
 ): Promise<PositionObject[]> {
@@ -161,47 +165,84 @@ async function getUserPositions(
 /**
  * Step 1: Fund User 2
  */
-async function fundUser2(): Promise<void> {
+async function fundUser2(): Promise<number> {
   console.log("💸 Step 1: Funding User 2...");
 
   const user1Balance = await getBalance(user1Address);
   console.log(`   User 1 balance: ${Number(user1Balance) / 1e9} SUI`);
 
   if (user1Balance < 5_000_000n) {
-    throw new Error("User 1 has insufficient balance (need at least 0.005 SUI)");
+    throw new Error(
+      "User 1 has insufficient balance (need at least 0.005 SUI)"
+    );
   }
 
-  // Send 0.001 SUI to User 2 (minimum for transactions)
+  // Send 0.01 SUI to User 2
   const tx = new Transaction();
-  const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(1_000_000)]);
+  const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]);
   tx.transferObjects([coin], tx.pure.address(user2Address));
 
   const result = await suiClient.signAndExecuteTransaction({
     signer: user1Keypair,
     transaction: tx,
+    options: {
+      showEffects: true,
+    },
   });
 
   await waitForTx(result.digest);
 
+  const gasUsed = result.effects?.gasUsed?.computationCost
+    ? Number(result.effects.gasUsed.computationCost) +
+      Number(result.effects.gasUsed.storageCost || 0) -
+      Number(result.effects.gasUsed.storageRebate || 0)
+    : 0;
+
   const user2Balance = await getBalance(user2Address);
-  console.log(`   ✅ User 2 funded: ${Number(user2Balance) / 1e9} SUI\n`);
+  console.log(`   ✅ User 2 funded: ${Number(user2Balance) / 1e9} SUI`);
+  console.log(`   ⛽ Gas used: ${gasUsed.toLocaleString()} MIST\n`);
+  return gasUsed;
 }
 
 /**
  * Step 2: Create Market (User 1)
  */
-async function createMarket(): Promise<string> {
+async function createMarket(): Promise<{ marketId: string; gasUsed: number }> {
   console.log("📝 Step 2: Creating market (User 1)...");
+
+  // Verify package exists and is accessible
+  try {
+    const packageInfo = await suiClient.getObject({
+      id: PACKAGE_ID,
+      options: { showContent: true, showType: true },
+    });
+    if (!packageInfo.data) {
+      throw new Error(
+        `Package ${PACKAGE_ID} not found on ${NETWORK}. Please verify PACKAGE_ID is correct.`
+      );
+    }
+    console.log(`   ✅ Package verified: ${PACKAGE_ID}`);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message?.includes("not found")) {
+      throw new Error(
+        `Package ${PACKAGE_ID} not found on ${NETWORK}. Please verify PACKAGE_ID is correct and the package was deployed successfully.`
+      );
+    }
+    throw error;
+  }
 
   const tx = new Transaction();
 
   const statement = `E2E Test: Multi-user market ${Date.now()}`;
   const now = Date.now();
   const closeTime = now + 5 * 1000; // 5 seconds from now
-  const resolveTime = now + 10 * 1000; // 10 seconds from now (can resolve quickly!)
+  // Set resolve time to 0 (epoch start) so it's immediately resolvable
+  // This avoids timestamp sync issues between JavaScript Date.now() and blockchain epoch_timestamp_ms()
+  // The blockchain's timestamp can differ from local time, so using 0 ensures it's always in the past
+  const resolveTime = 0; // Epoch start (immediately resolvable for testing)
   const walrusCid = `e2e_test_${now}`;
-  const liquidityParam = 1000;
-  const initialFunding = 100_000n; // 0.0001 SUI (absolute minimum)
+  const liquidityParam = 1_000_000; // b parameter for liquidity (minimum: 0.001 SUI)
+  const initialFunding = 10_000_000n; // 0.01 SUI
 
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
@@ -229,6 +270,12 @@ async function createMarket(): Promise<string> {
 
   await waitForTx(result.digest);
 
+  const gasUsed = result.effects?.gasUsed?.computationCost
+    ? Number(result.effects.gasUsed.computationCost) +
+      Number(result.effects.gasUsed.storageCost || 0) -
+      Number(result.effects.gasUsed.storageRebate || 0)
+    : 0;
+
   // Extract market ID
   const createdObjects =
     result.objectChanges?.filter(
@@ -247,26 +294,35 @@ async function createMarket(): Promise<string> {
 
   console.log(`   ✅ Market created: ${marketId}`);
   console.log(`   Statement: "${statement}"`);
-  console.log(
-    `   View: https://suiscan.xyz/${NETWORK}/object/${marketId}\n`
-  );
+  console.log(`   ⛽ Gas used: ${gasUsed.toLocaleString()} MIST`);
+  console.log(`   View: https://suiscan.xyz/${NETWORK}/object/${marketId}\n`);
 
-  return marketId;
+  return { marketId, gasUsed };
 }
 
 /**
  * Step 3: User 1 buys YES tokens
  */
-async function user1BuysYes(marketId: string): Promise<void> {
+async function user1BuysYes(marketId: string): Promise<number> {
   console.log("💰 Step 3: User 1 buys YES tokens...");
 
+  if (!TREASURY_ID) {
+    throw new Error(
+      "TREASURY_ID environment variable is required for buy operations"
+    );
+  }
   const tx = new Transaction();
-  const sharesAmount = 50;
-  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(100_000)]); // 0.0001 SUI (absolute minimum)
+  const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
+  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_simple::buy_yes`,
-    arguments: [tx.object(marketId), tx.pure.u64(sharesAmount), payment],
+    arguments: [
+      tx.object(marketId),
+      tx.object(TREASURY_ID),
+      tx.pure.u64(sharesAmount),
+      payment,
+    ],
   });
 
   const result = await suiClient.signAndExecuteTransaction({
@@ -280,6 +336,12 @@ async function user1BuysYes(marketId: string): Promise<void> {
 
   await waitForTx(result.digest);
 
+  const gasUsed = result.effects?.gasUsed?.computationCost
+    ? Number(result.effects.gasUsed.computationCost) +
+      Number(result.effects.gasUsed.storageCost || 0) -
+      Number(result.effects.gasUsed.storageRebate || 0)
+    : 0;
+
   const costEvent = result.events?.find((e) =>
     e.type?.includes("SharesPurchased")
   );
@@ -288,27 +350,36 @@ async function user1BuysYes(marketId: string): Promise<void> {
     const prob = (costEvent.parsedJson as { new_probability?: number })
       ?.new_probability;
     console.log(
-      `   💰 Cost: ${Number(cost) / 1e9} SUI for ${sharesAmount} YES shares`
+      `   💰 Cost: ${Number(
+        cost
+      ).toLocaleString()} MIST for ${sharesAmount.toLocaleString()} YES shares`
     );
     console.log(`   📈 New probability: ${prob ? prob / 100 : "?"}%`);
   }
 
+  console.log(`   ⛽ Gas used: ${gasUsed.toLocaleString()} MIST`);
   console.log(`   ✅ User 1 purchased YES tokens\n`);
+  return gasUsed;
 }
 
 /**
  * Step 4: User 2 buys NO tokens
  */
-async function user2BuysNo(marketId: string): Promise<void> {
+async function user2BuysNo(marketId: string): Promise<number> {
   console.log("💰 Step 4: User 2 buys NO tokens...");
 
   const tx = new Transaction();
-  const sharesAmount = 50;
-  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(100_000)]); // 0.0001 SUI (absolute minimum)
+  const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
+  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_simple::buy_no`,
-    arguments: [tx.object(marketId), tx.pure.u64(sharesAmount), payment],
+    arguments: [
+      tx.object(marketId),
+      tx.object(TREASURY_ID),
+      tx.pure.u64(sharesAmount),
+      payment,
+    ],
   });
 
   const result = await suiClient.signAndExecuteTransaction({
@@ -322,6 +393,12 @@ async function user2BuysNo(marketId: string): Promise<void> {
 
   await waitForTx(result.digest);
 
+  const gasUsed = result.effects?.gasUsed?.computationCost
+    ? Number(result.effects.gasUsed.computationCost) +
+      Number(result.effects.gasUsed.storageCost || 0) -
+      Number(result.effects.gasUsed.storageRebate || 0)
+    : 0;
+
   const costEvent = result.events?.find((e) =>
     e.type?.includes("SharesPurchased")
   );
@@ -330,12 +407,16 @@ async function user2BuysNo(marketId: string): Promise<void> {
     const prob = (costEvent.parsedJson as { new_probability?: number })
       ?.new_probability;
     console.log(
-      `   💰 Cost: ${Number(cost) / 1e9} SUI for ${sharesAmount} NO shares`
+      `   💰 Cost: ${Number(
+        cost
+      ).toLocaleString()} MIST for ${sharesAmount.toLocaleString()} NO shares`
     );
     console.log(`   📈 New probability: ${prob ? prob / 100 : "?"}%`);
   }
 
+  console.log(`   ⛽ Gas used: ${gasUsed.toLocaleString()} MIST`);
   console.log(`   ✅ User 2 purchased NO tokens\n`);
+  return gasUsed;
 }
 
 /**
@@ -353,66 +434,104 @@ async function displayMarketState(marketId: string): Promise<void> {
 
   // Calculate probability
   if (state.qYes > 0 || state.qNo > 0) {
-    const b = 1000; // liquidity param
+    const b = 1_000_000; // liquidity param (matches test value)
     const expYes = Math.exp(state.qYes / b);
     const expNo = Math.exp(state.qNo / b);
     const probYes = (expYes / (expYes + expNo)) * 100;
     const probNo = (expNo / (expYes + expNo)) * 100;
-    console.log(`   📊 YES: ${probYes.toFixed(2)}% | NO: ${probNo.toFixed(2)}%\n`);
+    console.log(
+      `   📊 YES: ${probYes.toFixed(2)}% | NO: ${probNo.toFixed(2)}%\n`
+    );
   }
 }
 
 /**
- * Step 6: Wait for resolve time and resolve market
+ * Step 6: Wait for resolve time and resolve market (normal flow)
  */
-async function resolveMarket(marketId: string): Promise<void> {
+async function resolveMarket(marketId: string): Promise<number> {
   console.log("⚖️  Step 6: Resolving market as YES...\n");
-
-  const state = await getMarketState(marketId);
-  const now = Date.now();
-  const timeUntilResolve = state.resolveTime ? (state.resolveTime - now) : 0;
-
-  if (timeUntilResolve > 0) {
-    console.log(`   ⏰ Waiting ${(timeUntilResolve / 1000).toFixed(1)} seconds for resolve_time...`);
-    await new Promise((resolve) => setTimeout(resolve, timeUntilResolve + 2000)); // Wait + 2 sec buffer
-    console.log(`   ✅ Resolve time reached!\n`);
-  }
 
   console.log(`   🔑 Using Oracle capability: ${ORACLE_CAP_ID}`);
 
-  // Resolve market as YES (User 1 wins)
-  const resolveTx = new Transaction();
-  const outcome = true; // YES wins
+  // With resolve_time = 0, the market should be immediately resolvable
+  // But we still add retry logic in case of any blockchain timestamp sync issues
+  let retries = 0;
+  const maxRetries = 5; // Just a few retries since resolve_time is 0
+  const retryDelay = 2000; // 2 seconds between retries
 
-  resolveTx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::resolve_market`,
-    arguments: [
-      resolveTx.object(marketId),
-      resolveTx.pure.bool(outcome),
-      resolveTx.object(ORACLE_CAP_ID),
-    ],
-  });
+  while (retries < maxRetries) {
+    console.log(
+      `   🎯 Attempting to resolve (attempt ${retries + 1}/${maxRetries})...`
+    );
 
-  const resolveResult = await suiClient.signAndExecuteTransaction({
-    signer: user1Keypair,
-    transaction: resolveTx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-    },
-  });
+    try {
+      // Try to resolve using normal resolve_market (checks resolve_time)
+      const resolveTx = new Transaction();
+      const outcome = true; // YES wins
 
-  await waitForTx(resolveResult.digest);
+      resolveTx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_simple::resolve_market`,
+        arguments: [
+          resolveTx.object(marketId),
+          resolveTx.pure.bool(outcome),
+          resolveTx.object(ORACLE_CAP_ID),
+        ],
+      });
 
-  console.log(`   ✅ Market resolved to: YES`);
-  console.log(`   🎉 User 1 (YES holder) wins!`);
-  console.log(`   😢 User 2 (NO holder) loses\n`);
+      const resolveResult = await suiClient.signAndExecuteTransaction({
+        signer: user1Keypair,
+        transaction: resolveTx,
+        options: {
+          showEffects: true,
+          showEvents: true,
+        },
+      });
+
+      await waitForTx(resolveResult.digest);
+
+      const gasUsed = resolveResult.effects?.gasUsed?.computationCost
+        ? Number(resolveResult.effects.gasUsed.computationCost) +
+          Number(resolveResult.effects.gasUsed.storageCost || 0) -
+          Number(resolveResult.effects.gasUsed.storageRebate || 0)
+        : 0;
+
+      console.log(`   ✅ Market resolved to: YES`);
+      console.log(`   🎉 User 1 (YES holder) wins!`);
+      console.log(`   😢 User 2 (NO holder) loses`);
+      console.log(`   ⛽ Oracle gas used: ${gasUsed.toLocaleString()} MIST\n`);
+      return gasUsed; // Success!
+    } catch (error: unknown) {
+      // Check if it's the "not resolved yet" error (code 2)
+      if (
+        error instanceof Error &&
+        error.message?.includes("MoveAbort") &&
+        error.message?.includes("2")
+      ) {
+        retries++;
+        if (retries < maxRetries) {
+          console.log(
+            `   ⏳ Blockchain timestamp not ready yet, waiting ${
+              retryDelay / 1000
+            } seconds... (attempt ${retries}/${maxRetries})`
+          );
+          await new Promise((resolve) => setTimeout(resolve, retryDelay));
+          continue;
+        }
+      }
+      // If it's a different error, throw it
+      throw error;
+    }
+  }
+
+  throw new Error(
+    "Failed to resolve market after multiple retries - blockchain timestamp may be significantly behind"
+  );
 }
 
 /**
  * Step 7: User 1 redeems (winner)
  */
-async function user1Redeems(marketId: string): Promise<void> {
+async function user1Redeems(marketId: string): Promise<number> {
   console.log("💰 Step 7: User 1 redeems winnings...\n");
 
   const balanceBefore = await getBalance(user1Address);
@@ -435,18 +554,30 @@ async function user1Redeems(marketId: string): Promise<void> {
 
   await waitForTx(result.digest);
 
-  const balanceAfter = await getBalance(user1Address);
-  const profit = Number(balanceAfter - balanceBefore) / 1e9;
+  const gasUsed = result.effects?.gasUsed?.computationCost
+    ? Number(result.effects.gasUsed.computationCost) +
+      Number(result.effects.gasUsed.storageCost || 0) -
+      Number(result.effects.gasUsed.storageRebate || 0)
+    : 0;
 
-  console.log(`   Balance after: ${Number(balanceAfter) / 1e9} SUI`);
-  console.log(`   💰 Net change: ${profit > 0 ? "+" : ""}${profit.toFixed(6)} SUI`);
+  const balanceAfter = await getBalance(user1Address);
+  const profit = balanceAfter - balanceBefore;
+
+  console.log(
+    `   Balance after: ${Number(balanceAfter).toLocaleString()} MIST`
+  );
+  console.log(
+    `   💰 Net change: ${profit > 0n ? "+" : ""}${profit.toString()} MIST`
+  );
+  console.log(`   ⛽ Gas used: ${gasUsed.toLocaleString()} MIST`);
   console.log(`   ✅ User 1 redeemed successfully (WINNER)\n`);
+  return gasUsed;
 }
 
 /**
  * Step 8: User 2 tries to redeem (loser)
  */
-async function user2Redeems(marketId: string): Promise<void> {
+async function user2Redeems(marketId: string): Promise<number> {
   console.log("💸 Step 8: User 2 tries to redeem...\n");
 
   const balanceBefore = await getBalance(user2Address);
@@ -470,61 +601,316 @@ async function user2Redeems(marketId: string): Promise<void> {
 
     await waitForTx(result.digest);
 
+    const gasUsed = result.effects?.gasUsed?.computationCost
+      ? Number(result.effects.gasUsed.computationCost) +
+        Number(result.effects.gasUsed.storageCost || 0) -
+        Number(result.effects.gasUsed.storageRebate || 0)
+      : 0;
+
     const balanceAfter = await getBalance(user2Address);
-    const change = Number(balanceAfter - balanceBefore) / 1e9;
+    const change = balanceAfter - balanceBefore;
 
-    console.log(`   Balance after: ${Number(balanceAfter) / 1e9} SUI`);
-    console.log(`   💸 Net change: ${change > 0 ? "+" : ""}${change.toFixed(6)} SUI`);
+    console.log(
+      `   Balance after: ${Number(balanceAfter).toLocaleString()} MIST`
+    );
+    console.log(
+      `   💸 Net change: ${change > 0n ? "+" : ""}${change.toString()} MIST`
+    );
+    console.log(`   ⛽ Gas used: ${gasUsed.toLocaleString()} MIST`);
 
-    if (change <= 0) {
+    if (change <= 0n) {
       console.log(`   😢 User 2 received no payout (LOSER)\n`);
     }
-  } catch (error) {
+    return gasUsed;
+  } catch {
     console.log(`   ❌ Redemption failed (expected for losing side)`);
     console.log(`   😢 User 2 is a LOSER - no payout\n`);
+    return 0; // No gas used if transaction failed
   }
+}
+
+/**
+ * Step 9: Creator reclaims remaining liquidity
+ */
+async function reclaimLiquidity(marketId: string): Promise<number> {
+  console.log("🔄 Step 9: Creator reclaiming remaining liquidity...\n");
+
+  const balanceBefore = await getBalance(user1Address);
+  console.log(
+    `   Creator (User 1) balance before: ${Number(balanceBefore) / 1e9} SUI`
+  );
+
+  // Get market state to check remaining balance
+  const state = await getMarketState(marketId);
+  console.log(
+    `   Market remaining balance: ${Number(state.balance) / 1e9} SUI`
+  );
+
+  if (state.balance === 0) {
+    console.log(`   ⚠️  No remaining liquidity to reclaim\n`);
+    return 0;
+  }
+
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${PACKAGE_ID}::lmsr_simple::reclaim_liquidity`,
+    arguments: [tx.object(marketId)],
+  });
+
+  const result = await suiClient.signAndExecuteTransaction({
+    signer: user1Keypair,
+    transaction: tx,
+    options: {
+      showEffects: true,
+      showBalanceChanges: true,
+    },
+  });
+
+  await waitForTx(result.digest);
+
+  const gasUsed = result.effects?.gasUsed?.computationCost
+    ? Number(result.effects.gasUsed.computationCost) +
+      Number(result.effects.gasUsed.storageCost || 0) -
+      Number(result.effects.gasUsed.storageRebate || 0)
+    : 0;
+
+  const balanceAfter = await getBalance(user1Address);
+  const reclaimed = balanceAfter - balanceBefore;
+
+  console.log(
+    `   Creator (User 1) balance after: ${Number(
+      balanceAfter
+    ).toLocaleString()} MIST`
+  );
+  console.log(`   💰 Reclaimed: ${reclaimed.toString()} MIST`);
+  console.log(`   ⛽ Gas used: ${gasUsed.toLocaleString()} MIST`);
+  console.log(`   ✅ Liquidity reclaimed successfully\n`);
+  return gasUsed;
 }
 
 /**
  * Main test runner
  */
 async function runMultiUserTest() {
+  // Track all financial transactions (all in MIST - whole numbers)
+  const financials = {
+    user1: {
+      initialBalance: 0n,
+      finalBalance: 0n,
+      marketCreationCost: 0n,
+      marketCreationGas: 0,
+      buyYesCost: 0n,
+      buyYesGas: 0,
+      redemptionProfit: 0n,
+      redemptionGas: 0,
+      liquidityReclaimed: 0n,
+      liquidityReclaimGas: 0,
+      fundingGas: 0,
+      totalGas: 0,
+      totalProfit: 0n,
+    },
+    user2: {
+      initialBalance: 0n,
+      finalBalance: 0n,
+      fundingReceived: 0n,
+      buyNoCost: 0n,
+      buyNoGas: 0,
+      redemptionProfit: 0n,
+      redemptionGas: 0,
+      totalGas: 0,
+      totalProfit: 0n,
+    },
+    oracle: {
+      resolveGas: 0,
+      totalGas: 0,
+    },
+  };
+
   try {
     console.log("🚀 Starting multi-user E2E test...\n");
 
+    // Get initial balances (in MIST)
+    financials.user1.initialBalance = await getBalance(user1Address);
+    financials.user2.initialBalance = await getBalance(user2Address);
+
     // Step 1: Fund User 2
-    await fundUser2();
+    financials.user1.fundingGas = await fundUser2();
+    financials.user2.fundingReceived = 10_000_000n; // 0.01 SUI
 
     // Step 2: Create market (User 1)
-    const marketId = await createMarket();
+    const { marketId, gasUsed: createGas } = await createMarket();
+    financials.user1.marketCreationGas = createGas;
+    const user1BalanceAfterCreation = await getBalance(user1Address);
+    financials.user1.marketCreationCost =
+      financials.user1.initialBalance - user1BalanceAfterCreation;
 
     // Step 3: User 1 buys YES
-    await user1BuysYes(marketId);
+    const balanceBeforeYes = await getBalance(user1Address);
+    financials.user1.buyYesGas = await user1BuysYes(marketId);
+    const balanceAfterYes = await getBalance(user1Address);
+    financials.user1.buyYesCost = balanceBeforeYes - balanceAfterYes;
 
     // Step 4: User 2 buys NO
-    await user2BuysNo(marketId);
+    const balanceBeforeNo = await getBalance(user2Address);
+    financials.user2.buyNoGas = await user2BuysNo(marketId);
+    const balanceAfterNo = await getBalance(user2Address);
+    financials.user2.buyNoCost = balanceBeforeNo - balanceAfterNo;
 
     // Step 5: Display state
     await displayMarketState(marketId);
 
-    // Step 6: Wait and resolve market as YES
-    await resolveMarket(marketId);
+    // Step 6: Wait and resolve market as YES (Oracle transaction)
+    financials.oracle.resolveGas = await resolveMarket(marketId);
+    financials.oracle.totalGas = financials.oracle.resolveGas;
 
     // Step 7: User 1 redeems (winner)
-    await user1Redeems(marketId);
+    const balanceBeforeRedeem = await getBalance(user1Address);
+    financials.user1.redemptionGas = await user1Redeems(marketId);
+    const balanceAfterRedeem = await getBalance(user1Address);
+    financials.user1.redemptionProfit =
+      balanceAfterRedeem - balanceBeforeRedeem;
 
     // Step 8: User 2 tries to redeem (loser)
-    await user2Redeems(marketId);
+    const balanceBeforeRedeem2 = await getBalance(user2Address);
+    financials.user2.redemptionGas = await user2Redeems(marketId);
+    const balanceAfterRedeem2 = await getBalance(user2Address);
+    financials.user2.redemptionProfit =
+      balanceAfterRedeem2 - balanceBeforeRedeem2;
+
+    // Step 9: Creator reclaims remaining liquidity
+    const balanceBeforeReclaim = await getBalance(user1Address);
+    financials.user1.liquidityReclaimGas = await reclaimLiquidity(marketId);
+    const balanceAfterReclaim = await getBalance(user1Address);
+    financials.user1.liquidityReclaimed =
+      balanceAfterReclaim - balanceBeforeReclaim;
+
+    // Get final balances
+    financials.user1.finalBalance = await getBalance(user1Address);
+    financials.user2.finalBalance = await getBalance(user2Address);
+
+    // Calculate total gas
+    financials.user1.totalGas =
+      financials.user1.fundingGas +
+      financials.user1.marketCreationGas +
+      financials.user1.buyYesGas +
+      financials.user1.redemptionGas +
+      financials.user1.liquidityReclaimGas;
+    financials.user2.totalGas =
+      financials.user2.buyNoGas + financials.user2.redemptionGas;
+
+    // Calculate total profits (including gas costs)
+    financials.user1.totalProfit =
+      financials.user1.finalBalance -
+      financials.user1.initialBalance -
+      BigInt(financials.user1.totalGas);
+    financials.user2.totalProfit =
+      financials.user2.finalBalance -
+      financials.user2.initialBalance -
+      BigInt(financials.user2.totalGas);
+
+    // Display comprehensive financial summary (all in MIST)
+    console.log("\n" + "=".repeat(80));
+    console.log(
+      "💰 FINANCIAL SUMMARY - PROFITS & LOSSES (All amounts in MIST)"
+    );
+    console.log("=".repeat(80) + "\n");
+
+    console.log("👤 USER 1 (Market Creator / YES Trader):");
+    console.log(
+      `   Initial Balance:        ${financials.user1.initialBalance.toLocaleString()} MIST`
+    );
+    console.log(
+      `   Market Creation:        -${financials.user1.marketCreationCost.toLocaleString()} MIST (Gas: ${financials.user1.marketCreationGas.toLocaleString()} MIST)`
+    );
+    console.log(
+      `   Buy YES Shares:         -${financials.user1.buyYesCost.toLocaleString()} MIST (Gas: ${financials.user1.buyYesGas.toLocaleString()} MIST)`
+    );
+    console.log(
+      `   Redemption (WIN):       +${financials.user1.redemptionProfit.toLocaleString()} MIST (Gas: ${financials.user1.redemptionGas.toLocaleString()} MIST)`
+    );
+    console.log(
+      `   Liquidity Reclaim:      +${financials.user1.liquidityReclaimed.toLocaleString()} MIST (Gas: ${financials.user1.liquidityReclaimGas.toLocaleString()} MIST)`
+    );
+    console.log(
+      `   Funding User 2 Gas:     ${financials.user1.fundingGas.toLocaleString()} MIST`
+    );
+    console.log(
+      `   Final Balance:          ${financials.user1.finalBalance.toLocaleString()} MIST`
+    );
+    console.log(
+      `   Total Gas Consumed:     ${financials.user1.totalGas.toLocaleString()} MIST`
+    );
+    console.log(
+      `   📊 NET PROFIT/LOSS:     ${
+        financials.user1.totalProfit >= 0n ? "+" : ""
+      }${financials.user1.totalProfit.toLocaleString()} MIST`
+    );
+    console.log("");
+
+    console.log("👤 USER 2 (NO Trader):");
+    console.log(
+      `   Initial Balance:        ${financials.user2.initialBalance.toLocaleString()} MIST`
+    );
+    console.log(
+      `   Funding Received:       +${financials.user2.fundingReceived.toLocaleString()} MIST`
+    );
+    console.log(
+      `   Buy NO Shares:          -${financials.user2.buyNoCost.toLocaleString()} MIST (Gas: ${financials.user2.buyNoGas.toLocaleString()} MIST)`
+    );
+    console.log(
+      `   Redemption (LOSS):      ${
+        financials.user2.redemptionProfit >= 0n ? "+" : ""
+      }${financials.user2.redemptionProfit.toLocaleString()} MIST (Gas: ${financials.user2.redemptionGas.toLocaleString()} MIST)`
+    );
+    console.log(
+      `   Final Balance:          ${financials.user2.finalBalance.toLocaleString()} MIST`
+    );
+    console.log(
+      `   Total Gas Consumed:     ${financials.user2.totalGas.toLocaleString()} MIST`
+    );
+    console.log(
+      `   📊 NET PROFIT/LOSS:     ${
+        financials.user2.totalProfit >= 0n ? "+" : ""
+      }${financials.user2.totalProfit.toLocaleString()} MIST`
+    );
+    console.log("");
+
+    console.log("🔮 ORACLE (Market Resolution):");
+    console.log(
+      `   Resolve Market Gas:     ${financials.oracle.resolveGas.toLocaleString()} MIST`
+    );
+    console.log(
+      `   Total Oracle Gas:       ${financials.oracle.totalGas.toLocaleString()} MIST`
+    );
+    console.log("");
+
+    console.log("📈 MARKET OUTCOME:");
+    console.log(`   Resolution: YES (User 1 wins, User 2 loses)`);
+    console.log(
+      `   User 1 Profit: ${
+        financials.user1.totalProfit >= 0n ? "+" : ""
+      }${financials.user1.totalProfit.toLocaleString()} MIST`
+    );
+    console.log(
+      `   User 2 Loss:   ${financials.user2.totalProfit.toLocaleString()} MIST`
+    );
+    console.log(
+      `   Oracle Gas:    ${financials.oracle.totalGas.toLocaleString()} MIST`
+    );
+    console.log("");
 
     console.log("✅ Multi-user E2E test completed successfully!\n");
     console.log("📊 Test Summary:");
     console.log("   ✅ Market created by User 1");
-    console.log("   ✅ User 1 bought 50 YES tokens");
-    console.log("   ✅ User 2 bought 50 NO tokens");
+    console.log("   ✅ User 1 bought YES tokens");
+    console.log("   ✅ User 2 bought NO tokens");
     console.log("   ✅ Market resolved to YES");
     console.log("   ✅ User 1 received payout (WINNER)");
     console.log("   ✅ User 2 received nothing (LOSER)");
-    console.log(`\n🔗 Market: https://suiscan.xyz/${NETWORK}/object/${marketId}`);
+    console.log("   ✅ Creator reclaimed remaining liquidity");
+    console.log(
+      `\n🔗 Market: https://suiscan.xyz/${NETWORK}/object/${marketId}`
+    );
     console.log("\n🎉 Complete prediction market flow executed successfully!");
   } catch (error) {
     console.error("❌ Multi-user test failed:", error);

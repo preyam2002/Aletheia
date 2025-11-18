@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
 import {
-  Eye,
   Shield,
   Zap,
   Lock,
@@ -20,6 +19,8 @@ import {
   XCircle,
   Wallet,
 } from "lucide-react";
+import { EyeOfHorusIcon } from "@/components/Logo";
+import Image from "next/image";
 import { useRef } from "react";
 
 export default function LandingPage() {
@@ -69,13 +70,17 @@ export default function LandingPage() {
   };
 
   return (
-    <main ref={containerRef} className="min-h-screen bg-background overflow-x-hidden">
+    <main
+      ref={containerRef}
+      className="min-h-screen bg-background overflow-x-hidden"
+    >
       {/* Animated background gradient orbs */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <motion.div
           className="absolute top-0 left-1/4 w-[600px] h-[600px] rounded-full blur-3xl opacity-20"
           style={{
-            background: "radial-gradient(circle, hsl(var(--primary)) 0%, transparent 70%)",
+            background:
+              "radial-gradient(circle, hsl(var(--primary)) 0%, transparent 70%)",
           }}
           animate={{
             scale: [1, 1.3, 1],
@@ -91,7 +96,8 @@ export default function LandingPage() {
         <motion.div
           className="absolute bottom-0 right-1/4 w-[800px] h-[800px] rounded-full blur-3xl opacity-20"
           style={{
-            background: "radial-gradient(circle, hsl(var(--accent)) 0%, transparent 70%)",
+            background:
+              "radial-gradient(circle, hsl(var(--accent)) 0%, transparent 70%)",
           }}
           animate={{
             scale: [1.3, 1, 1.3],
@@ -107,7 +113,8 @@ export default function LandingPage() {
         <motion.div
           className="absolute top-1/2 left-1/2 w-[500px] h-[500px] rounded-full blur-3xl opacity-10"
           style={{
-            background: "radial-gradient(circle, hsl(var(--success)) 0%, transparent 70%)",
+            background:
+              "radial-gradient(circle, hsl(var(--success)) 0%, transparent 70%)",
             x: "-50%",
             y: "-50%",
           }}
@@ -146,7 +153,7 @@ export default function LandingPage() {
                   ease: "easeInOut",
                 }}
               />
-              <Eye className="h-8 w-8 text-primary relative" />
+              <EyeOfHorusIcon className="h-8 w-8 text-primary relative" />
             </motion.div>
             <span className="text-2xl font-bold gradient-text-animated">
               Aletheia
@@ -159,7 +166,10 @@ export default function LandingPage() {
             className="flex items-center gap-4 lg:gap-6"
           >
             <Link href="/">
-              <Button variant="ghost" className="text-muted-foreground hover:text-foreground transition-colors">
+              <Button
+                variant="ghost"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
                 Markets
               </Button>
             </Link>
@@ -177,7 +187,10 @@ export default function LandingPage() {
           animate="visible"
         >
           {/* Logo with 3D effect */}
-          <motion.div variants={logoVariants} className="mb-10 flex justify-center perspective-1000">
+          <motion.div
+            variants={logoVariants}
+            className="mb-10 flex justify-center perspective-1000"
+          >
             <motion.div
               className="relative"
               whileHover={{ scale: 1.05, rotateY: 15 }}
@@ -196,7 +209,7 @@ export default function LandingPage() {
                 }}
               />
               <div className="relative-glow p-10 ">
-                <Eye className="h-28 w-28 text-primary" strokeWidth={1.5} />
+                <EyeOfHorusIcon className="h-28 w-28 text-primary" />
               </div>
             </motion.div>
           </motion.div>
@@ -211,7 +224,10 @@ export default function LandingPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5, duration: 0.8 }}
             >
-              <span className="border-4 border-foreground bg-foreground text-background px-2">ἀλήθεια</span> • TRUTH UNVEILED
+              <span className="border-4 border-foreground bg-foreground text-background px-2">
+                ἀλήθεια
+              </span>{" "}
+              • TRUTH UNVEILED
             </motion.p>
           </motion.div>
 
@@ -220,11 +236,23 @@ export default function LandingPage() {
             className="border-4 border-foreground bg-background p-6 mb-6 max-w-3xl mx-auto animate-slide-in-left delay-400"
           >
             <p className="text-xl md:text-2xl brutalist-mono uppercase leading-relaxed">
-              FROM ANCIENT GREEK <span className="bg-foreground text-background px-1">ἀλήθεια</span> (ALḖTHEIA):
+              FROM ANCIENT GREEK{" "}
+              <span className="bg-foreground text-background px-1">
+                ἀλήθεια
+              </span>{" "}
+              (ALḖTHEIA):
               <br />
-              <span className="border-b-4 border-foreground inline-block mt-2">&ldquo;UN-CONCEALMENT&rdquo;</span> •{" "}
-              <span className="border-b-4 border-foreground inline-block">&ldquo;UN-HIDDENNESS&rdquo;</span> •{" "}
-              <span className="border-b-4 border-foreground inline-block">&ldquo;TRUTH REVEALED&rdquo;</span>
+              <span className="border-b-4 border-foreground inline-block mt-2">
+                &ldquo;UN-CONCEALMENT&rdquo;
+              </span>{" "}
+              •{" "}
+              <span className="border-b-4 border-foreground inline-block">
+                &ldquo;UN-HIDDENNESS&rdquo;
+              </span>{" "}
+              •{" "}
+              <span className="border-b-4 border-foreground inline-block">
+                &ldquo;TRUTH REVEALED&rdquo;
+              </span>
             </p>
           </motion.div>
 
@@ -233,7 +261,8 @@ export default function LandingPage() {
             className="border-8 border-foreground bg-foreground text-background p-6 mb-12 max-w-4xl mx-auto animate-slide-in-right delay-500"
           >
             <p className="text-lg md:text-xl brutalist-mono uppercase font-bold">
-              A DECENTRALIZED PREDICTION MARKET WHERE TRUTH EMERGES THROUGH COLLECTIVE WISDOM,
+              A DECENTRALIZED PREDICTION MARKET WHERE TRUTH EMERGES THROUGH
+              COLLECTIVE WISDOM,
               <br />
               SECURED BY AI VERIFICATION AND ENCRYPTED EVIDENCE.
             </p>
@@ -281,9 +310,24 @@ export default function LandingPage() {
             className="mt-24 grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto"
           >
             {[
-              { label: "Verified Results", value: "100%", icon: Shield, color: "primary" },
-              { label: "Privacy Protected", value: "E2E", icon: Lock, color: "accent" },
-              { label: "AI Confidence", value: ">90%", icon: Brain, color: "success" },
+              {
+                label: "Verified Results",
+                value: "100%",
+                icon: Shield,
+                color: "primary",
+              },
+              {
+                label: "Privacy Protected",
+                value: "E2E",
+                icon: Lock,
+                color: "accent",
+              },
+              {
+                label: "AI Confidence",
+                value: ">90%",
+                icon: Brain,
+                color: "success",
+              },
             ].map((stat, i) => (
               <motion.div
                 key={i}
@@ -303,10 +347,16 @@ export default function LandingPage() {
                     delay: i * 0.2,
                   }}
                 >
-                  <stat.icon className={`h-10 w-10 text-${stat.color} mx-auto mb-4`} />
+                  <stat.icon
+                    className={`h-10 w-10 text-${stat.color} mx-auto mb-4`}
+                  />
                 </motion.div>
-                <div className="text-4xl font-bold gradient-text mb-2">{stat.value}</div>
-                <div className="text-sm text-muted-foreground">{stat.label}</div>
+                <div className="text-4xl font-bold gradient-text mb-2">
+                  {stat.value}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {stat.label}
+                </div>
               </motion.div>
             ))}
           </motion.div>
@@ -327,7 +377,12 @@ export default function LandingPage() {
                 initial={{ scale: 0, rotate: -180 }}
                 whileInView={{ scale: 1, rotate: 0 }}
                 viewport={{ once: true }}
-                transition={{ type: "spring", stiffness: 200, damping: 15, delay: 0.2 }}
+                transition={{
+                  type: "spring",
+                  stiffness: 200,
+                  damping: 15,
+                  delay: 0.2,
+                }}
                 className="inline-block mb-6"
               >
                 <motion.div
@@ -357,9 +412,12 @@ export default function LandingPage() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.4 }}
               >
-                Unlike the Roman <span className="italic text-foreground">veritas</span> (static, fixed truth),
-                Aletheia represents truth as an{" "}
-                <span className="text-primary font-semibold">ongoing process of unveiling</span>
+                Unlike the Roman{" "}
+                <span className="italic text-foreground">veritas</span> (static,
+                fixed truth), Aletheia represents truth as an{" "}
+                <span className="text-primary font-semibold">
+                  ongoing process of unveiling
+                </span>
               </motion.p>
             </div>
 
@@ -391,7 +449,9 @@ export default function LandingPage() {
                       viewport={{ once: true }}
                       transition={{ delay: i * 0.1 }}
                     >
-                      <span className="text-destructive/60 mt-1 text-xl">✕</span>
+                      <span className="text-destructive/60 mt-1 text-xl">
+                        ✕
+                      </span>
                       <span>{item}</span>
                     </motion.li>
                   ))}
@@ -453,10 +513,14 @@ export default function LandingPage() {
               whileHover={{ scale: 1.01 }}
             >
               <blockquote className="text-xl md:text-2xl italic text-foreground/90 text-center">
-                &ldquo;Aletheia is the state of not being hidden; the state of being evident.
+                &ldquo;Aletheia is the state of not being hidden; the state of
+                being evident.
                 <br />
                 Truth is not found—it is{" "}
-                <span className="text-primary font-semibold not-italic">revealed</span>.&rdquo;
+                <span className="text-primary font-semibold not-italic">
+                  revealed
+                </span>
+                .&rdquo;
               </blockquote>
               <p className="text-muted-foreground mt-6 text-center">
                 — Heidegger&apos;s interpretation of Greek philosophy
@@ -492,7 +556,8 @@ export default function LandingPage() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.2 }}
               >
-                A decentralized prediction market powered by smart pricing algorithms, encryption, and AI verification
+                A decentralized prediction market powered by smart pricing
+                algorithms, encryption, and AI verification
               </motion.p>
             </div>
 
@@ -545,7 +610,11 @@ export default function LandingPage() {
                   initial={{ opacity: 0, x: i % 2 === 0 ? -60 : 60 }}
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true, margin: "-100px" }}
-                  transition={{ duration: 0.8, delay: i * 0.1, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{
+                    duration: 0.8,
+                    delay: i * 0.1,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
                 >
                   <motion.div
                     className="p-8  group cursor-pointer relative overflow-hidden"
@@ -567,9 +636,13 @@ export default function LandingPage() {
                         <h3 className="text-2xl font-bold mb-3 text-foreground group-hover:text-primary transition-colors">
                           {step.title}
                         </h3>
-                        <p className="text-muted-foreground text-lg mb-4">{step.description}</p>
+                        <p className="text-muted-foreground text-lg mb-4">
+                          {step.description}
+                        </p>
                         <div className="inline-block px-4 py-2 rounded-full">
-                          <code className="text-xs text-primary/80">{step.tech}</code>
+                          <code className="text-xs text-primary/80">
+                            {step.tech}
+                          </code>
                         </div>
                       </div>
                     </div>
@@ -602,14 +675,26 @@ export default function LandingPage() {
               </h3>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-6 relative z-10">
                 {[
-                  { name: "Blockchain", desc: "Decentralized ledger", icon: Shield },
+                  {
+                    name: "Blockchain",
+                    desc: "Decentralized ledger",
+                    icon: Shield,
+                  },
                   { name: "Storage", desc: "Decentralized data", icon: Lock },
-                  { name: "Encryption", desc: "Privacy protection", icon: Lock },
+                  {
+                    name: "Encryption",
+                    desc: "Privacy protection",
+                    icon: Lock,
+                  },
                   { name: "AI", desc: "Smart verification", icon: Brain },
                   { name: "Database", desc: "Fast indexing", icon: FileCheck },
                   { name: "Web Framework", desc: "Modern UI", icon: Zap },
                   { name: "TypeScript", desc: "Type safety", icon: Zap },
-                  { name: "Smart Contracts", desc: "Automated logic", icon: FileCheck },
+                  {
+                    name: "Smart Contracts",
+                    desc: "Automated logic",
+                    icon: FileCheck,
+                  },
                 ].map((tech, i) => (
                   <motion.div
                     key={i}
@@ -631,8 +716,12 @@ export default function LandingPage() {
                     >
                       <tech.icon className="h-8 w-8 text-primary mx-auto mb-3" />
                     </motion.div>
-                    <div className="font-semibold text-foreground mb-1">{tech.name}</div>
-                    <div className="text-xs text-muted-foreground">{tech.desc}</div>
+                    <div className="font-semibold text-foreground mb-1">
+                      {tech.name}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {tech.desc}
+                    </div>
                   </motion.div>
                 ))}
               </div>
@@ -708,12 +797,16 @@ export default function LandingPage() {
                     }}
                     className="relative z-10"
                   >
-                    <feature.icon className={`h-14 w-14 text-${feature.color} mb-6`} />
+                    <feature.icon
+                      className={`h-14 w-14 text-${feature.color} mb-6`}
+                    />
                   </motion.div>
                   <h3 className="text-2xl font-bold text-foreground mb-4 relative z-10">
                     {feature.title}
                   </h3>
-                  <p className="text-muted-foreground text-lg relative z-10">{feature.description}</p>
+                  <p className="text-muted-foreground text-lg relative z-10">
+                    {feature.description}
+                  </p>
                 </motion.div>
               ))}
             </div>
@@ -747,7 +840,8 @@ export default function LandingPage() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.2 }}
               >
-                Trade on the future by buying YES or NO shares. Prices reflect market probability.
+                Trade on the future by buying YES or NO shares. Prices reflect
+                market probability.
               </motion.p>
             </div>
 
@@ -762,14 +856,19 @@ export default function LandingPage() {
               <div className="grid md:grid-cols-2 gap-8 mb-8">
                 <motion.div
                   className="p-8  border-2 border-success/30"
-                  whileHover={{ scale: 1.03, borderColor: "rgba(34, 197, 94, 0.5)" }}
+                  whileHover={{
+                    scale: 1.03,
+                    borderColor: "rgba(34, 197, 94, 0.5)",
+                  }}
                   transition={{ type: "spring", stiffness: 300, damping: 20 }}
                 >
                   <div className="flex items-center justify-between mb-6">
                     <h3 className="text-3xl font-bold text-success">YES</h3>
                     <div className="text-right">
                       <div className="text-4xl font-bold text-success">68%</div>
-                      <div className="text-sm text-muted-foreground">Current Price</div>
+                      <div className="text-sm text-muted-foreground">
+                        Current Price
+                      </div>
                     </div>
                   </div>
                   <p className="text-foreground/80 mb-4">
@@ -777,47 +876,75 @@ export default function LandingPage() {
                   </p>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Cost per share:</span>
-                      <span className="text-foreground font-semibold">0.68 SUI</span>
+                      <span className="text-muted-foreground">
+                        Cost per share:
+                      </span>
+                      <span className="text-foreground font-semibold">
+                        0.68 SUI
+                      </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">If correct:</span>
-                      <span className="text-success font-semibold">1.00 SUI</span>
+                      <span className="text-success font-semibold">
+                        1.00 SUI
+                      </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Potential profit:</span>
-                      <span className="text-success font-semibold">+47% (0.32 SUI)</span>
+                      <span className="text-muted-foreground">
+                        Potential profit:
+                      </span>
+                      <span className="text-success font-semibold">
+                        +47% (0.32 SUI)
+                      </span>
                     </div>
                   </div>
                 </motion.div>
 
                 <motion.div
                   className="p-8  border-2 border-destructive/30"
-                  whileHover={{ scale: 1.03, borderColor: "rgba(239, 68, 68, 0.5)" }}
+                  whileHover={{
+                    scale: 1.03,
+                    borderColor: "rgba(239, 68, 68, 0.5)",
+                  }}
                   transition={{ type: "spring", stiffness: 300, damping: 20 }}
                 >
                   <div className="flex items-center justify-between mb-6">
                     <h3 className="text-3xl font-bold text-destructive">NO</h3>
                     <div className="text-right">
-                      <div className="text-4xl font-bold text-destructive">32%</div>
-                      <div className="text-sm text-muted-foreground">Current Price</div>
+                      <div className="text-4xl font-bold text-destructive">
+                        32%
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        Current Price
+                      </div>
                     </div>
                   </div>
                   <p className="text-foreground/80 mb-4">
-                    Buy NO shares if you believe the statement will NOT come true.
+                    Buy NO shares if you believe the statement will NOT come
+                    true.
                   </p>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Cost per share:</span>
-                      <span className="text-foreground font-semibold">0.32 SUI</span>
+                      <span className="text-muted-foreground">
+                        Cost per share:
+                      </span>
+                      <span className="text-foreground font-semibold">
+                        0.32 SUI
+                      </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">If correct:</span>
-                      <span className="text-success font-semibold">1.00 SUI</span>
+                      <span className="text-success font-semibold">
+                        1.00 SUI
+                      </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Potential profit:</span>
-                      <span className="text-success font-semibold">+213% (0.68 SUI)</span>
+                      <span className="text-muted-foreground">
+                        Potential profit:
+                      </span>
+                      <span className="text-success font-semibold">
+                        +213% (0.68 SUI)
+                      </span>
                     </div>
                   </div>
                 </motion.div>
@@ -831,10 +958,14 @@ export default function LandingPage() {
                 transition={{ delay: 0.3 }}
               >
                 <p className="text-lg text-foreground/90 mb-2">
-                  <span className="font-semibold text-primary">Key Insight:</span> Prices always add up to 100%
+                  <span className="font-semibold text-primary">
+                    Key Insight:
+                  </span>{" "}
+                  Prices always add up to 100%
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  The market automatically adjusts prices based on supply and demand. Early traders get better prices!
+                  The market automatically adjusts prices based on supply and
+                  demand. Early traders get better prices!
                 </p>
               </motion.div>
             </motion.div>
@@ -844,12 +975,14 @@ export default function LandingPage() {
               {[
                 {
                   title: "Dynamic Pricing",
-                  description: "Prices automatically adjust based on trades. More YES buyers = higher YES price. Our smart algorithm ensures fair pricing for all.",
+                  description:
+                    "Prices automatically adjust based on trades. More YES buyers = higher YES price. Our smart algorithm ensures fair pricing for all.",
                   icon: TrendingUp,
                 },
                 {
                   title: "Instant Settlement",
-                  description: "When markets resolve, winning shares automatically redeem for 1 token each. Losing shares become worthless. All automated, no intermediaries.",
+                  description:
+                    "When markets resolve, winning shares automatically redeem for 1 token each. Losing shares become worthless. All automated, no intermediaries.",
                   icon: Zap,
                 },
               ].map((item, i) => (
@@ -863,7 +996,9 @@ export default function LandingPage() {
                   whileHover={{ scale: 1.03, y: -5 }}
                 >
                   <item.icon className="h-12 w-12 text-primary mb-4" />
-                  <h3 className="text-2xl font-bold text-foreground mb-3">{item.title}</h3>
+                  <h3 className="text-2xl font-bold text-foreground mb-3">
+                    {item.title}
+                  </h3>
                   <p className="text-muted-foreground">{item.description}</p>
                 </motion.div>
               ))}
@@ -898,7 +1033,8 @@ export default function LandingPage() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.2 }}
               >
-                Create markets on any future event that can be objectively verified
+                Create markets on any future event that can be objectively
+                verified
               </motion.p>
             </div>
 
@@ -945,8 +1081,12 @@ export default function LandingPage() {
                   whileHover={{ scale: 1.05, y: -8 }}
                 >
                   <div className="flex items-center gap-3 mb-6">
-                    <category.icon className={`h-8 w-8 text-${category.color}`} />
-                    <h3 className="text-2xl font-bold text-foreground">{category.category}</h3>
+                    <category.icon
+                      className={`h-8 w-8 text-${category.color}`}
+                    />
+                    <h3 className="text-2xl font-bold text-foreground">
+                      {category.category}
+                    </h3>
                   </div>
                   <ul className="space-y-3">
                     {category.examples.map((example, j) => (
@@ -996,19 +1136,22 @@ export default function LandingPage() {
                 {
                   step: "1",
                   title: "Connect Wallet",
-                  description: "Connect your digital wallet. No account creation needed - everything is secure and decentralized.",
+                  description:
+                    "Connect your digital wallet. No account creation needed - everything is secure and decentralized.",
                   icon: Wallet,
                 },
                 {
                   step: "2",
                   title: "Browse Markets",
-                  description: "Explore active prediction markets. Check probabilities, trading volume, and resolution dates.",
+                  description:
+                    "Explore active prediction markets. Check probabilities, trading volume, and resolution dates.",
                   icon: TrendingUp,
                 },
                 {
                   step: "3",
                   title: "Trade & Earn",
-                  description: "Buy YES or NO shares with tokens. When the market resolves, winning shares redeem for 1 token each.",
+                  description:
+                    "Buy YES or NO shares with tokens. When the market resolves, winning shares redeem for 1 token each.",
                   icon: Zap,
                 },
               ].map((step, i) => (
@@ -1026,12 +1169,18 @@ export default function LandingPage() {
                   >
                     <div className="flex items-center gap-4 mb-6">
                       <div className="w-16 h-16 rounded-full flex items-center justify-center border-2 border-primary/30">
-                        <span className="text-3xl font-bold text-primary">{step.step}</span>
+                        <span className="text-3xl font-bold text-primary">
+                          {step.step}
+                        </span>
                       </div>
                       <step.icon className="h-10 w-10 text-primary" />
                     </div>
-                    <h3 className="text-2xl font-bold text-foreground mb-4">{step.title}</h3>
-                    <p className="text-muted-foreground text-lg">{step.description}</p>
+                    <h3 className="text-2xl font-bold text-foreground mb-4">
+                      {step.title}
+                    </h3>
+                    <p className="text-muted-foreground text-lg">
+                      {step.description}
+                    </p>
                   </motion.div>
                 </motion.div>
               ))}
@@ -1048,7 +1197,8 @@ export default function LandingPage() {
                 Need tokens?
               </h3>
               <p className="text-muted-foreground mb-6">
-                Get tokens from exchanges like Binance, Coinbase, or KuCoin. Transfer to your wallet to start trading.
+                Get tokens from exchanges like Binance, Coinbase, or KuCoin.
+                Transfer to your wallet to start trading.
               </p>
               <Link href="/buy-sui">
                 <Button variant="outline" size="lg" className="gap-2">
@@ -1095,14 +1245,14 @@ export default function LandingPage() {
               }}
               className="mb-8"
             >
-              <Eye className="h-20 w-20 text-primary mx-auto" />
+              <EyeOfHorusIcon className="h-20 w-20 text-primary mx-auto" />
             </motion.div>
             <h2 className="text-4xl md:text-5xl font-bold mb-6 gradient-text">
               Ready to Reveal the Truth?
             </h2>
             <p className="text-xl md:text-2xl text-muted-foreground mb-10 max-w-2xl mx-auto">
-              Join the decentralized prediction market where truth emerges through wisdom,
-              not authority.
+              Join the decentralized prediction market where truth emerges
+              through wisdom, not authority.
             </p>
             <Link href="/">
               <motion.div
@@ -1133,7 +1283,7 @@ export default function LandingPage() {
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
           >
-            <Eye className="h-7 w-7 text-primary" />
+            <EyeOfHorusIcon className="h-7 w-7 text-primary" />
             <span className="text-2xl font-bold gradient-text">Aletheia</span>
           </motion.div>
           <motion.p
@@ -1143,7 +1293,8 @@ export default function LandingPage() {
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.2 }}
           >
-            <span className="text-primary">ἀλήθεια</span> • Truth through collective wisdom
+            <span className="text-primary">ἀλήθεια</span> • Truth through
+            collective wisdom
           </motion.p>
           <motion.p
             className="text-sm text-muted-foreground/60"

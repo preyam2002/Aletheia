@@ -20,17 +20,32 @@ export async function updateMarketStats(
       stats = new MarketStats({ marketId });
     }
 
+    // Ensure cost is a valid number
+    const numericCost = Number(cost);
+    if (isNaN(numericCost) || !isFinite(numericCost) || numericCost < 0) {
+      console.error(`Invalid cost value for market stats: ${cost}`);
+      return;
+    }
+
+    // Ensure totalVolume is a valid number (handle Infinity, NaN, or string values)
+    const currentVolume = Number(stats.totalVolume);
+    const safeVolume = (isNaN(currentVolume) || !isFinite(currentVolume)) ? 0 : currentVolume;
+
     // Update totals
-    stats.totalVolume += cost;
+    stats.totalVolume = safeVolume + numericCost;
     stats.totalTrades += 1;
     stats.lastTradeTimestamp = timestamp;
 
     // Update side-specific stats
     if (side) {
-      stats.volumeYes += cost;
+      const currentVolumeYes = Number(stats.volumeYes);
+      const safeVolumeYes = (isNaN(currentVolumeYes) || !isFinite(currentVolumeYes)) ? 0 : currentVolumeYes;
+      stats.volumeYes = safeVolumeYes + numericCost;
       stats.tradesYes += 1;
     } else {
-      stats.volumeNo += cost;
+      const currentVolumeNo = Number(stats.volumeNo);
+      const safeVolumeNo = (isNaN(currentVolumeNo) || !isFinite(currentVolumeNo)) ? 0 : currentVolumeNo;
+      stats.volumeNo = safeVolumeNo + numericCost;
       stats.tradesNo += 1;
     }
 
@@ -212,9 +227,20 @@ export async function updateUserStatsOnTrade(
       });
     }
 
+    // Ensure cost is a valid number
+    const numericCost = Number(cost);
+    if (isNaN(numericCost) || !isFinite(numericCost) || numericCost < 0) {
+      console.error(`Invalid cost value for trade: ${cost}`);
+      return;
+    }
+
+    // Ensure totalVolume is a valid number (handle Infinity, NaN, or string values)
+    const currentVolume = Number(stats.totalVolume);
+    const safeVolume = (isNaN(currentVolume) || !isFinite(currentVolume)) ? 0 : currentVolume;
+
     // Update trade counts
     stats.totalTrades += 1;
-    stats.totalVolume += cost;
+    stats.totalVolume = safeVolume + numericCost;
 
     // Update category breakdown
     const market = await Market.findOne({ marketId });
@@ -225,12 +251,17 @@ export async function updateUserStatsOnTrade(
 
       if (categoryIndex >= 0) {
         stats.categoryBreakdown[categoryIndex].trades += 1;
-        stats.categoryBreakdown[categoryIndex].volume += cost;
+        // Ensure category volume is a valid number
+        const currentCategoryVolume = Number(stats.categoryBreakdown[categoryIndex].volume);
+        const safeCategoryVolume = (isNaN(currentCategoryVolume) || !isFinite(currentCategoryVolume)) 
+          ? 0 
+          : currentCategoryVolume;
+        stats.categoryBreakdown[categoryIndex].volume = safeCategoryVolume + numericCost;
       } else {
         stats.categoryBreakdown.push({
           category: market.category,
           trades: 1,
-          volume: cost,
+          volume: numericCost,
           profit: 0,
         });
       }

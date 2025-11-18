@@ -29,6 +29,8 @@ export default [
         fetch: 'readonly',
         TextDecoder: 'readonly',
         TextEncoder: 'readonly',
+        atob: 'readonly',
+        btoa: 'readonly',
         describe: 'readonly',
         it: 'readonly',
         beforeEach: 'readonly',

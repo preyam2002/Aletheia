@@ -321,7 +321,7 @@ export default function LeaderboardPage() {
               Find User
             </CardTitle>
             <CardDescription>
-              Search by wallet address to find a user's rank and stats
+              Search by wallet address to find a user&apos;s rank and stats
             </CardDescription>
           </CardHeader>
           <CardContent>

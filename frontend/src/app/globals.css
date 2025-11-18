@@ -161,13 +161,13 @@ body {
 @layer base {
   :root {
     /* Brutalist Light Mode - White background, Black text */
-    --background: 0 0% 100%;
+    --background: 0 0% 98%;
     --foreground: 0 0% 0%;
 
-    --card: 0 0% 100%;
+    --card: 0 0% 98%;
     --card-foreground: 0 0% 0%;
 
-    --popover: 0 0% 100%;
+    --popover: 0 0% 98%;
     --popover-foreground: 0 0% 0%;
 
     --primary: 0 0% 0%;
@@ -203,7 +203,7 @@ body {
 
     --radius: 0rem;
 
-    --brutalist-bg: hsl(0, 0%, 100%);
+    --brutalist-bg: hsl(0, 0%, 98%);
     --brutalist-fg: hsl(0, 0%, 0%);
   }
 

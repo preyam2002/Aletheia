@@ -10,7 +10,7 @@ const router = express.Router();
 router.get('/:marketId', async (req, res) => {
   try {
     const { marketId } = req.params;
-    const { range = '7d', interval = '1h' } = req.query;
+    const { range = '7d', interval: _interval = '1h' } = req.query;
 
     // Calculate start time based on range
     const now = new Date();

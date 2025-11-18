@@ -1,7 +1,7 @@
 import express from "express";
 import Market from "../models/Market";
 import Download from "../models/Download";
-import { SuiClient } from "@mysten/sui/client";
+import type { IMarket } from "../models/Market";
 
 const router = express.Router();
 
@@ -28,7 +28,7 @@ router.get("/", async (req, res) => {
     const { category, search, sortBy } = req.query;
 
     // Get all resolved markets
-    const query: any = { isResolved: true };
+    const query: Record<string, unknown> = { isResolved: true };
 
     if (category && category !== "all") {
       query.category = category;
@@ -194,8 +194,8 @@ router.post("/:marketId/purchase", async (req, res) => {
 });
 
 // Helper functions
-function determineVerifier(market: any): string {
-  if (market.marketType === "price_prediction") {
+function determineVerifier(market: IMarket): string {
+  if (market.marketType === "price-prediction") {
     return "Price Oracle";
   } else if (market.privacyMode === "tee_compute") {
     return "Nautilus TEE Oracle";
@@ -206,7 +206,7 @@ function determineVerifier(market: any): string {
   }
 }
 
-function calculateConfidence(market: any): number {
+function calculateConfidence(market: IMarket): number {
   // Base confidence on final probability divergence from 50%
   const finalProb = market.finalProbability || 0.5;
   const divergence = Math.abs(finalProb - 0.5);
@@ -218,7 +218,7 @@ function calculateConfidence(market: any): number {
   return Math.min(confidence, 0.99);
 }
 
-function calculatePrice(market: any): number {
+function calculatePrice(market: IMarket): number {
   // Price based on market liquidity and data quality
   const basePrice = 0.1; // 0.1 SUI base
 
@@ -237,7 +237,7 @@ function calculatePrice(market: any): number {
   return Math.round(price * 100) / 100; // Round to 2 decimals
 }
 
-function calculateRating(market: any): number {
+function calculateRating(market: IMarket): number {
   // Rating based on resolution confidence and market quality
   const confidence = calculateConfidence(market);
 

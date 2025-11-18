@@ -111,7 +111,7 @@ export default function CreateMarketPage() {
                   <h3 className="text-lg font-semibold mb-2">Binary Prediction Market</h3>
                   <p className="text-sm text-muted-foreground">
                     Create a market with two outcomes: YES or NO. Perfect for predictions
-                    with a clear binary outcome like "Will Bitcoin reach $100k by end of 2025?"
+                    with a clear binary outcome like &quot;Will Bitcoin reach $100k by end of 2025?&quot;
                   </p>
                 </div>
                 <BinaryMarketForm />
@@ -126,7 +126,7 @@ export default function CreateMarketPage() {
                   </h3>
                   <p className="text-sm text-muted-foreground">
                     Create a market with 2-10 possible outcomes. Ideal for questions like
-                    "Which team will win the championship?" or "What will be the winner of the election?"
+                    &quot;Which team will win the championship?&quot; or &quot;What will be the winner of the election?&quot;
                   </p>
                 </div>
                 <MultiOutcomeMarketForm />

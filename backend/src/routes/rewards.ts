@@ -1,7 +1,6 @@
 import express from 'express';
 import Reward from '../models/Reward';
 import Trade from '../models/Trade';
-import Market from '../models/Market';
 import { v4 as uuidv4 } from 'uuid';
 
 const router = express.Router();

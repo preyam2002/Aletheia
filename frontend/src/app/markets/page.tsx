@@ -2,6 +2,7 @@
 
 import { WalletButton } from "@/components/WalletButton";
 import { CreateMarketForm } from "@/components/CreateMarketForm";
+import { LMSRCreateMarketForm } from "@/components/LMSRCreateMarketForm";
 import { BinaryMarketForm } from "@/components/BinaryMarketForm";
 import { MarketDiscovery } from "@/components/MarketDiscovery";
 import { useMarkets } from "@/hooks/useMarkets";

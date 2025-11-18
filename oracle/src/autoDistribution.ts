@@ -14,6 +14,33 @@ export class AutoDistributionService {
   }
 
   /**
+   * Extract outcome value from market field
+   * Handles both formats:
+   * - { vec: [true] } or { vec: [false] } (standard Option format)
+   * - true or false (direct boolean format)
+   */
+  private extractOutcome(outcomeField: unknown): boolean | null {
+    if (outcomeField === null || outcomeField === undefined) {
+      return null;
+    }
+
+    // Handle direct boolean format
+    if (typeof outcomeField === "boolean") {
+      return outcomeField;
+    }
+
+    // Handle Option format { vec: [boolean] }
+    if (typeof outcomeField === "object" && outcomeField !== null) {
+      const obj = outcomeField as { vec?: boolean[] };
+      if (obj.vec && Array.isArray(obj.vec) && obj.vec.length > 0) {
+        return obj.vec[0];
+      }
+    }
+
+    return null;
+  }
+
+  /**
    * Find all participants in a market by querying SharesPurchased events
    */
   private async findMarketParticipants(marketId: string): Promise<Set<string>> {
@@ -96,12 +123,10 @@ export class AutoDistributionService {
         return false;
       }
 
-      const outcomeField = fields.outcome as { vec: boolean[] } | undefined;
-      if (!outcomeField || !outcomeField.vec || outcomeField.vec.length === 0) {
+      const outcome = this.extractOutcome(fields.outcome);
+      if (outcome === null) {
         return false;
       }
-
-      const outcome = outcomeField.vec[0];
 
       // Check if user has shares in the winning side
       const yesSharesTable = fields.yes_shares as {
@@ -251,30 +276,16 @@ export class AutoDistributionService {
         JSON.stringify(fields.outcome, null, 2)
       );
 
-      const outcomeField = fields.outcome as { vec: boolean[] } | undefined;
-      if (!outcomeField) {
-        console.log("   ❌ Market outcome field is missing");
+      const outcome = this.extractOutcome(fields.outcome);
+      if (outcome === null) {
+        console.log("   ❌ Market outcome is missing or invalid");
         console.log("   Available fields:", Object.keys(fields));
-        throw new Error(`Market ${marketId} outcome field is missing`);
-      }
-
-      if (!outcomeField.vec) {
-        console.log("   ❌ Market outcome vec is missing");
-        console.log("   Outcome field structure:", outcomeField);
-        throw new Error(`Market ${marketId} outcome vec is missing`);
-      }
-
-      if (outcomeField.vec.length === 0) {
-        console.log("   ❌ Market outcome is None (not set)");
-        console.log(
-          "   This can happen if the market was resolved incorrectly"
-        );
+        console.log("   Outcome field structure:", fields.outcome);
         throw new Error(
-          `Market ${marketId} outcome is None (not set) - market may have been resolved incorrectly`
+          `Market ${marketId} outcome is missing or invalid - market may not be resolved correctly`
         );
       }
 
-      const outcome = outcomeField.vec[0];
       console.log(`   Outcome: ${outcome ? "YES" : "NO"}`);
 
       // Find all participants

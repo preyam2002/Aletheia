@@ -266,7 +266,7 @@ router.get('/suggestions/history', async (req, res) => {
 // Get AI-powered market advice
 router.get('/market-advice/:marketId', async (req, res) => {
   try {
-    const { marketId } = req.params;
+    const { marketId: _marketId } = req.params;
     const { statement, category, probability } = req.query;
 
     if (!statement) {

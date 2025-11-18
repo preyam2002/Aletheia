@@ -1,12 +1,21 @@
-import type { Metadata } from 'next';
-import { Providers } from '@/lib/providers';
-import { LayoutWrapper } from '@/components/LayoutWrapper';
-import { ErrorBoundary } from '@/components/ErrorBoundary';
-import './globals.css';
+import type { Metadata } from "next";
+import { Providers } from "@/lib/providers";
+import { LayoutWrapper } from "@/components/LayoutWrapper";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import "./globals.css";
 
 export const metadata: Metadata = {
-  title: 'Aletheia - Prediction Market for Truth',
-  description: 'Decentralized prediction market for truth verification on Sui',
+  title: "Aletheia - Prediction Market for Truth",
+  description: "Decentralized prediction market for truth verification on Sui",
+  icons: {
+    icon: [
+      { url: "/favicon.png", sizes: "192x192", type: "image/png" },
+      { url: "/favicon.png", sizes: "128x128", type: "image/png" },
+      { url: "/favicon.png", sizes: "96x96", type: "image/png" },
+      { url: "/favicon.png", sizes: "64x64", type: "image/png" },
+    ],
+    apple: [{ url: "/favicon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({
@@ -16,6 +25,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
+        <link rel="icon" type="image/png" sizes="256x256" href="/favicon.png" />
+        <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+      </head>
       <body className="antialiased">
         <ErrorBoundary>
           <Providers>

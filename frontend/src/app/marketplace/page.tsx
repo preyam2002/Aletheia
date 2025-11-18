@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import {
   Database,
@@ -60,12 +60,7 @@ export default function DataMarketplace() {
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const { showToast } = useToast();
 
-  // Fetch data from backend
-  useEffect(() => {
-    fetchEvidence();
-  }, [categoryFilter, sortBy]);
-
-  const fetchEvidence = async () => {
+  const fetchEvidence = useCallback(async () => {
     try {
       setLoading(true);
       const params = new URLSearchParams();
@@ -88,14 +83,19 @@ export default function DataMarketplace() {
 
       const data = await response.json();
       setEvidence(data);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error fetching evidence:", error);
       showToast("Failed to load verified data", "error");
       setEvidence([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [categoryFilter, searchQuery, sortBy, showToast]);
+
+  // Fetch data from backend
+  useEffect(() => {
+    fetchEvidence();
+  }, [fetchEvidence]);
 
   // Debounced search
   useEffect(() => {
@@ -106,7 +106,7 @@ export default function DataMarketplace() {
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, fetchEvidence]);
 
   const handlePurchase = async (item: VerifiedEvidence) => {
     if (!account) {

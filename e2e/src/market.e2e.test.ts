@@ -31,7 +31,7 @@ const NETWORK =
   (process.env.SUI_NETWORK as "testnet" | "mainnet" | "devnet") || "testnet";
 const RPC_URL = process.env.SUI_RPC_URL || getFullnodeUrl(NETWORK);
 const PACKAGE_ID = process.env.PACKAGE_ID || "";
-const _TREASURY_ID = process.env.TREASURY_ID || ""; // MarketTokenTreasury object ID
+const TREASURY_ID = process.env.TREASURY_ID || ""; // ProtocolTreasury shared object ID
 const ORACLE_CAP_ID = process.env.ORACLE_CAP_ID || ""; // OracleCapability object ID
 
 if (!PACKAGE_ID) {
@@ -168,9 +168,7 @@ async function testCreateMarket(): Promise<string> {
     console.log(
       "   ⚠️  Low balance detected. Testing package validation only..."
     );
-    console.log(
-      `   💰 Current balance: ${Number(balance) / 1e9} SUI`
-    );
+    console.log(`   💰 Current balance: ${Number(balance) / 1e9} SUI`);
     console.log(
       `   💰 Required: ~0.0065 SUI (gas ~0.00524 + funding 0.0001 + buffer)`
     );
@@ -208,8 +206,8 @@ async function testCreateMarket(): Promise<string> {
   // This ensures the market can be resolved immediately for testing
   const resolveTime = 0; // Epoch start (for testing - immediately resolvable)
   const walrusCid = "test_cid_" + Date.now();
-  const liquidityParam = 1000; // b parameter for liquidity
-  const initialFunding = 100_000n; // 0.0001 SUI for initial funding (absolute minimum)
+  const liquidityParam = 1_000_000; // b parameter for liquidity (minimum: 0.001 SUI)
+  const initialFunding = 10_000_000n; // 0.01 SUI for initial funding
 
   // Split gas coin for initial funding
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
@@ -294,14 +292,24 @@ async function testBuyYes(marketId: string): Promise<void> {
 
   const tx = new Transaction();
 
-  // Buy 100 YES shares (spend SUI to get shares)
-  const sharesAmount = 100; // Number of YES shares to buy
-  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(100_000)]); // 0.0001 SUI (absolute minimum)
+  // Buy YES shares (spend SUI to get shares)
+  const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
+  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
   // Buy YES shares using LMSR
+  if (!TREASURY_ID) {
+    throw new Error(
+      "TREASURY_ID environment variable is required for buy operations"
+    );
+  }
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_simple::buy_yes`,
-    arguments: [tx.object(marketId), tx.pure.u64(sharesAmount), payment],
+    arguments: [
+      tx.object(marketId),
+      tx.object(TREASURY_ID),
+      tx.pure.u64(sharesAmount),
+      payment,
+    ],
   });
 
   const result = await suiClient.signAndExecuteTransaction({
@@ -343,14 +351,24 @@ async function testBuyNo(marketId: string): Promise<void> {
 
   const tx = new Transaction();
 
-  // Buy 100 NO shares (spend SUI to get shares)
-  const sharesAmount = 100; // Number of NO shares to buy
-  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(100_000)]); // 0.0001 SUI (absolute minimum)
+  // Buy NO shares (spend SUI to get shares)
+  const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
+  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
   // Buy NO shares using LMSR
+  if (!TREASURY_ID) {
+    throw new Error(
+      "TREASURY_ID environment variable is required for buy operations"
+    );
+  }
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_simple::buy_no`,
-    arguments: [tx.object(marketId), tx.pure.u64(sharesAmount), payment],
+    arguments: [
+      tx.object(marketId),
+      tx.object(TREASURY_ID),
+      tx.pure.u64(sharesAmount),
+      payment,
+    ],
   });
 
   const result = await suiClient.signAndExecuteTransaction({
@@ -456,7 +474,7 @@ async function testRequestResolution(marketId: string): Promise<void> {
   let retries = 0;
   const maxRetries = 30; // Increased retries for blockchain timestamp sync
   const retryDelay = 5000; // 5 seconds between retries
-  
+
   while (retries < maxRetries) {
     try {
       const tx = new Transaction();
@@ -484,10 +502,17 @@ async function testRequestResolution(marketId: string): Promise<void> {
       return; // Success!
     } catch (error: any) {
       // Check if it's the "not resolved yet" error (code 2)
-      if (error.message?.includes("MoveAbort") && error.message?.includes("2")) {
+      if (
+        error.message?.includes("MoveAbort") &&
+        error.message?.includes("2")
+      ) {
         retries++;
         if (retries < maxRetries) {
-          console.log(`   ⏳ Blockchain timestamp not ready yet, waiting ${retryDelay/1000} seconds... (attempt ${retries}/${maxRetries})`);
+          console.log(
+            `   ⏳ Blockchain timestamp not ready yet, waiting ${
+              retryDelay / 1000
+            } seconds... (attempt ${retries}/${maxRetries})`
+          );
           await new Promise((resolve) => setTimeout(resolve, retryDelay));
           continue;
         }
@@ -496,8 +521,10 @@ async function testRequestResolution(marketId: string): Promise<void> {
       throw error;
     }
   }
-  
-  throw new Error("Failed to request resolution after multiple retries - blockchain timestamp may be significantly behind");
+
+  throw new Error(
+    "Failed to request resolution after multiple retries - blockchain timestamp may be significantly behind"
+  );
 }
 
 /**
@@ -510,9 +537,7 @@ async function testResolveMarket(marketId: string): Promise<void> {
   let oracleCapId = ORACLE_CAP_ID;
 
   if (!oracleCapId) {
-    console.log(
-      "   ⚠️  ORACLE_CAP_ID not set - skipping resolution test"
-    );
+    console.log("   ⚠️  ORACLE_CAP_ID not set - skipping resolution test");
     console.log(
       "   💡 Set ORACLE_CAP_ID environment variable to test resolution"
     );
@@ -616,8 +641,8 @@ async function testEarlyResolution(): Promise<void> {
   // resolve_early now uses resolve_market_internal which bypasses the time check
   const resolveTime = now + 60 * 60 * 1000; // 1 hour from now (allows early resolution)
   const walrusCid = "early_test_cid_" + Date.now();
-  const liquidityParam = 1000;
-  const initialFunding = 100_000n; // 0.0001 SUI
+  const liquidityParam = 1_000_000; // b parameter for liquidity (minimum: 0.001 SUI)
+  const initialFunding = 10_000_000n; // 0.01 SUI
 
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
@@ -663,8 +688,10 @@ async function testEarlyResolution(): Promise<void> {
   console.log("   📤 Uploading evidence to Walrus...");
   const evidenceData = {
     statement: statement,
-    evidence: "This is test evidence for early resolution. The market outcome is conclusive.",
-    earlyResolutionJustification: "Test evidence is sufficient for early resolution.",
+    evidence:
+      "This is test evidence for early resolution. The market outcome is conclusive.",
+    earlyResolutionJustification:
+      "Test evidence is sufficient for early resolution.",
     submitter: testAddress,
     timestamp: Date.now(),
   };
@@ -672,7 +699,7 @@ async function testEarlyResolution(): Promise<void> {
   const walrusPublisherUrl =
     process.env.WALRUS_PUBLISHER_URL ||
     "https://publisher.walrus-testnet.walrus.space";
-  
+
   let sealBlobId: string;
   try {
     const walrusResponse = await fetch(`${walrusPublisherUrl}/v1/store`, {
@@ -687,7 +714,7 @@ async function testEarlyResolution(): Promise<void> {
       throw new Error(`Walrus upload failed: ${walrusResponse.statusText}`);
     }
 
-    const walrusData = await walrusResponse.json() as {
+    const walrusData = (await walrusResponse.json()) as {
       newlyCreated?: { blobObject?: { blobId?: string } };
       alreadyCertified?: { blobId?: string };
       blobId?: string;
@@ -705,7 +732,9 @@ async function testEarlyResolution(): Promise<void> {
     console.log(`   ✅ Evidence uploaded to Walrus: ${sealBlobId}`);
   } catch (error) {
     console.log(
-      `   ⚠️  Walrus upload failed (using mock blob ID): ${error instanceof Error ? error.message : "Unknown"}`
+      `   ⚠️  Walrus upload failed (using mock blob ID): ${
+        error instanceof Error ? error.message : "Unknown"
+      }`
     );
     // Use a mock blob ID for testing if Walrus is unavailable
     sealBlobId = `mock_blob_${Date.now()}`;
@@ -717,7 +746,10 @@ async function testEarlyResolution(): Promise<void> {
 
   requestTx.moveCall({
     target: `${PACKAGE_ID}::early_resolution::request_early_resolution`,
-    arguments: [requestTx.object(earlyMarketId), requestTx.pure.string(sealBlobId)],
+    arguments: [
+      requestTx.object(earlyMarketId),
+      requestTx.pure.string(sealBlobId),
+    ],
   });
 
   const requestResult = await suiClient.signAndExecuteTransaction({
@@ -751,7 +783,8 @@ async function testEarlyResolution(): Promise<void> {
     const resolveTx = new Transaction();
 
     const outcome = true; // Resolve as YES
-    const evidenceSummary = "Test evidence analyzed - conclusive for early resolution";
+    const evidenceSummary =
+      "Test evidence analyzed - conclusive for early resolution";
 
     resolveTx.moveCall({
       target: `${PACKAGE_ID}::early_resolution::resolve_early`,
@@ -828,7 +861,9 @@ async function runE2ETests() {
     if (marketId === "mock_market_id_for_testing") {
       console.log("✅ Package Validation Test Passed!");
       console.log("📦 Package ID is valid and accessible on testnet");
-      console.log("💡 Full E2E test requires funded wallet (~0.0065+ SUI minimum)");
+      console.log(
+        "💡 Full E2E test requires funded wallet (~0.0065+ SUI minimum)"
+      );
       console.log("🔗 Get testnet SUI: https://faucet.sui.io/\n");
       return;
     }
@@ -860,14 +895,20 @@ async function runE2ETests() {
 
       if (timeUntilResolve > 0) {
         console.log(
-          `⏰ Waiting ${(timeUntilResolve / 1000).toFixed(1)} seconds for resolve time...`
+          `⏰ Waiting ${(timeUntilResolve / 1000).toFixed(
+            1
+          )} seconds for resolve time...`
         );
         // Wait with extra buffer for blockchain timestamp vs local time
-        await new Promise((resolve) => setTimeout(resolve, timeUntilResolve + 10000)); // Wait + 10 sec buffer
+        await new Promise((resolve) =>
+          setTimeout(resolve, timeUntilResolve + 10000)
+        ); // Wait + 10 sec buffer
         console.log(`   ✅ Resolve time reached!\n`);
       } else {
         // If resolve time has passed locally, wait a bit for blockchain to catch up
-        console.log(`⏰ Resolve time is in the past, waiting 5 seconds for blockchain sync...`);
+        console.log(
+          `⏰ Resolve time is in the past, waiting 5 seconds for blockchain sync...`
+        );
         await new Promise((resolve) => setTimeout(resolve, 5000));
         console.log(`   ✅ Ready to request resolution\n`);
       }

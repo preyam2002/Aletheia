@@ -454,7 +454,7 @@ export default function YieldPage() {
                   <Alert>
                     <Info className="h-4 w-4" />
                     <AlertDescription>
-                      You don't have any deposits yet. Deposit SUI to start earning yield!
+                      You don&apos;t have any deposits yet. Deposit SUI to start earning yield!
                     </AlertDescription>
                   </Alert>
                 )}

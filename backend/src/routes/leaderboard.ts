@@ -5,7 +5,7 @@ import { Position } from '../models/Position';
 
 const router = express.Router();
 
-interface UserStats {
+interface _UserStats {
   address: string;
   totalTrades: number;
   totalVolume: number;
@@ -60,7 +60,7 @@ router.get('/global', async (req, res) => {
 
     // Add ranks and calculate profit/win rate for each user
     const leaderboardWithStats = await Promise.all(
-      userStats.map(async (user, index) => {
+      userStats.map(async (user) => {
         const profitStats = await calculateProfitAndWinRate(user.address);
         return {
           ...user,

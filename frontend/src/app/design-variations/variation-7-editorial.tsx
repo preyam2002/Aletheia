@@ -103,7 +103,7 @@ export default function EditorialMarkets() {
               THE ALETHEIA
             </h1>
             <div className="editorial-body text-sm italic text-gray-600">
-              "All the Truth That's Fit to Predict"
+              &quot;All the Truth That&apos;s Fit to Predict&quot;
             </div>
           </div>
 

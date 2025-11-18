@@ -238,28 +238,60 @@ export class AutoResolutionHandler {
         return;
       }
 
-      console.log(`      📝 Building transaction...`);
-      const tx = new Transaction();
+      // Retry logic to handle blockchain timestamp lag
+      // The blockchain's epoch_timestamp_ms() can lag behind local time
+      let retries = 0;
+      const maxRetries = 12; // Try for up to 1 minute (12 * 5 seconds)
+      const retryDelay = 5000; // 5 seconds between retries
 
-      tx.moveCall({
-        target: `${this.packageId}::lmsr_simple::request_resolution`,
-        arguments: [tx.object(marketId)],
-      });
+      while (retries < maxRetries) {
+        console.log(`      📝 Building transaction... (attempt ${retries + 1}/${maxRetries})`);
+        const tx = new Transaction();
 
-      console.log(`      📤 Signing and executing transaction...`);
-      const txStart = Date.now();
-      const result = await this.client.signAndExecuteTransaction({
-        signer: this.keypair,
-        transaction: tx,
-      });
-      const txTime = Date.now() - txStart;
-      
-      const totalTime = Date.now() - requestStart;
-      console.log(`      ✅ Transaction executed in ${txTime}ms`);
-      console.log(`      Transaction digest: ${result.digest}`);
-      console.log(`      Effects status: ${result.effects?.status?.status || "unknown"}`);
-      console.log(`   ✅ [AUTO RESOLUTION] Resolution requested successfully`);
-      console.log(`      Total processing time: ${totalTime}ms`);
+        tx.moveCall({
+          target: `${this.packageId}::lmsr_simple::request_resolution`,
+          arguments: [tx.object(marketId)],
+        });
+
+        try {
+          console.log(`      📤 Signing and executing transaction...`);
+          const txStart = Date.now();
+          const result = await this.client.signAndExecuteTransaction({
+            signer: this.keypair,
+            transaction: tx,
+          });
+          const txTime = Date.now() - txStart;
+          
+          const totalTime = Date.now() - requestStart;
+          console.log(`      ✅ Transaction executed in ${txTime}ms`);
+          console.log(`      Transaction digest: ${result.digest}`);
+          console.log(`      Effects status: ${result.effects?.status?.status || "unknown"}`);
+          console.log(`   ✅ [AUTO RESOLUTION] Resolution requested successfully`);
+          console.log(`      Total processing time: ${totalTime}ms`);
+          return; // Success!
+        } catch (txError) {
+          // Check if it's the "not resolved yet" error (code 2)
+          if (
+            txError instanceof Error &&
+            txError.message?.includes("MoveAbort") &&
+            txError.message?.includes("2")
+          ) {
+            retries++;
+            if (retries < maxRetries) {
+              console.log(
+                `      ⏳ Blockchain timestamp not ready yet, waiting ${retryDelay / 1000} seconds... (attempt ${retries}/${maxRetries})`
+              );
+              await new Promise((resolve) => setTimeout(resolve, retryDelay));
+              continue;
+            } else {
+              // Max retries reached, throw the error
+              throw txError;
+            }
+          }
+          // If it's a different error, throw it immediately
+          throw txError;
+        }
+      }
     } catch (error) {
       const totalTime = Date.now() - requestStart;
       console.error(`   ❌ [AUTO RESOLUTION] Error requesting resolution for market ${marketId}:`);
@@ -267,6 +299,17 @@ export class AutoResolutionHandler {
       if (error instanceof Error) {
         console.error(`      Error message: ${error.message}`);
         console.error(`      Error stack: ${error.stack}`);
+        
+        // Check if it's the "not resolved yet" error (abort code 2) - timestamp sync issue
+        if (
+          error.message.includes("MoveAbort") &&
+          error.message.includes("2")
+        ) {
+          console.log(`      ⏳ Market resolve_time not reached on blockchain yet (timestamp sync issue)`);
+          console.log(`      🔄 Removing from processed set to allow retry on next poll`);
+          this.processedMarkets.delete(marketId); // Remove so it can be retried
+          return; // Don't throw, allow next poll to retry
+        }
         
         // Check if it's the "already resolved" error (abort code 3)
         if (

@@ -195,7 +195,7 @@ export default function ReferralsPage() {
                 <Gift className="h-12 w-12 text-primary mx-auto mb-4" />
                 <h3 className="text-2xl font-bold mb-2">Your Referral Code</h3>
                 <p className="text-sm text-muted-foreground">
-                  Share this code and earn 5% of your referrals' first trade
+                  Share this code and earn 5% of your referrals&apos; first trade
                 </p>
               </div>
 

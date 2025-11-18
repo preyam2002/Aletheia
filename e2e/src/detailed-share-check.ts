@@ -81,7 +81,7 @@ async function getMarket(marketId: string) {
       statement: fields.statement as string,
       resolveTime: Number(fields.resolve_time || 0),
     };
-  } catch (error) {
+  } catch (_error) {
     return null;
   }
 }

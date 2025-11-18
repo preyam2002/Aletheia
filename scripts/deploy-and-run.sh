@@ -195,8 +195,26 @@ fi
 if [ ! -z "$PACKAGE_ID" ] && [ "$PACKAGE_ID" != "null" ]; then
     print_info "Using manually set deployment values (skipping publish)"
     print_info "Package ID: $PACKAGE_ID"
+    
+    # Try to read other IDs from root .env if not set as environment variables
+    if [ -z "$COMMENT_REGISTRY_ID" ] || [ "$COMMENT_REGISTRY_ID" = "null" ]; then
+        COMMENT_REGISTRY_ID=$(get_env_var .env "COMMENT_REGISTRY_ID")
+    fi
+    if [ -z "$TREASURY_ID" ] || [ "$TREASURY_ID" = "null" ]; then
+        TREASURY_ID=$(get_env_var .env "TREASURY_ID")
+    fi
+    if [ -z "$ORACLE_CAP_ID" ] || [ "$ORACLE_CAP_ID" = "null" ]; then
+        ORACLE_CAP_ID=$(get_env_var .env "ORACLE_CAP_ID")
+    fi
+    
     if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
         print_info "Oracle Cap ID: $ORACLE_CAP_ID"
+    fi
+    if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+        print_info "Comment Registry ID: $COMMENT_REGISTRY_ID"
+    fi
+    if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+        print_info "Treasury ID: $TREASURY_ID"
     fi
 else
     # Attempt deployment and capture both stdout and stderr
@@ -302,13 +320,27 @@ else
         exit 1
     fi
 
-    # Try to extract ORACLE_CAP_ID from deployment
-    # Look for shared objects first (oracle capabilities are often shared)
-    ORACLE_CAP_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | .objectId' | head -1)
+    # Extract ORACLE_CAP_ID from deployment (after PACKAGE_ID is extracted)
+    # ORACLE_CAP_ID should be the object ID (e.g., 0x9f4b69dd18c3e57f86690da7d9ac0eeadf5bb5420ffdb1c871928e2c0cddbfee)
+    # OracleCapability is created in init() and transferred to the deployer
+    ORACLE_TYPE="${PACKAGE_ID}::lmsr_simple::OracleCapability"
+    
+    # First, try exact type match in created objects
+    ORACLE_CAP_ID=$(echo "$DEPLOY_OUTPUT" | jq -r --arg oracleType "$ORACLE_TYPE" '.objectChanges[]? | select(.type == "created") | select(.objectType == $oracleType) | .objectId' | head -1)
 
-    # If not found, look for created objects with capability-related types
+    # If not found, try case-insensitive match in created objects
     if [ -z "$ORACLE_CAP_ID" ] || [ "$ORACLE_CAP_ID" = "null" ]; then
-        ORACLE_CAP_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)(cap|oracle)")) | .objectId' | head -1)
+        ORACLE_CAP_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[]? | select(.type == "created") | select(.objectType | test("(?i)OracleCapability")) | .objectId' | head -1)
+    fi
+
+    # If still not found, check effects.created array (alternative location)
+    if [ -z "$ORACLE_CAP_ID" ] || [ "$ORACLE_CAP_ID" = "null" ]; then
+        ORACLE_CAP_ID=$(echo "$DEPLOY_OUTPUT" | jq -r --arg oracleType "$ORACLE_TYPE" '.effects.created[]? | select(.owner.AddressOwner == "'"$ACTIVE_ADDRESS"'") | select(.reference.objectId) | .reference.objectId' | head -1)
+    fi
+
+    # If still not found, look for shared objects with OracleCapability type
+    if [ -z "$ORACLE_CAP_ID" ] || [ "$ORACLE_CAP_ID" = "null" ]; then
+        ORACLE_CAP_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[]? | select(.type == "shared") | select(.objectType | test("(?i)OracleCapability")) | .objectId' | head -1)
     fi
 
     # If still not found, list all created objects for manual identification
@@ -383,7 +415,20 @@ if [ ! -f .env ]; then
     print_status "Created root .env"
 fi
 update_env_var .env "PACKAGE_ID" "$PACKAGE_ID"
-print_status "Updated root .env with PACKAGE_ID"
+update_env_var .env "SUI_NETWORK" "$SUI_NETWORK"
+update_env_var .env "SUI_RPC_URL" "$SUI_RPC_URL"
+update_env_var .env "WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
+update_env_var .env "WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
+if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+    update_env_var .env "COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
+fi
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    update_env_var .env "TREASURY_ID" "$TREASURY_ID"
+fi
+if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
+    update_env_var .env "ORACLE_CAP_ID" "$ORACLE_CAP_ID"
+fi
+print_status "Updated root .env with all deployment variables"
 
 # Update backend/.env
 if [ ! -f backend/.env ]; then
@@ -402,9 +447,17 @@ update_env_var backend/.env "PORT" "$BACKEND_PORT"
 update_env_var backend/.env "MONGODB_URI" "$BACKEND_MONGODB"
 update_env_var backend/.env "SUI_RPC_URL" "$SUI_RPC_URL"
 update_env_var backend/.env "PACKAGE_ID" "$PACKAGE_ID"
+if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+    update_env_var backend/.env "COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
+fi
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    update_env_var backend/.env "TREASURY_ID" "$TREASURY_ID"
+fi
+if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
+    update_env_var backend/.env "ORACLE_CAP_ID" "$ORACLE_CAP_ID"
+fi
 if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
     update_env_var backend/.env "ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
-    print_status "Updated backend/.env with ORACLE_REGISTRY_ID"
 fi
 print_status "Updated backend/.env with all required variables"
 
@@ -427,11 +480,12 @@ update_env_var frontend/.env.local "NEXT_PUBLIC_WALRUS_PUBLISHER" "$WALRUS_PUBLI
 update_env_var frontend/.env.local "NEXT_PUBLIC_WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
 if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
     update_env_var frontend/.env.local "NEXT_PUBLIC_COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
-    print_status "Updated frontend/.env.local with COMMENT_REGISTRY_ID"
 fi
 if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
     update_env_var frontend/.env.local "NEXT_PUBLIC_TREASURY_ID" "$TREASURY_ID"
-    print_status "Updated frontend/.env.local with NEXT_PUBLIC_TREASURY_ID"
+fi
+if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
+    update_env_var frontend/.env.local "NEXT_PUBLIC_ORACLE_CAP_ID" "$ORACLE_CAP_ID"
 fi
 if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
     update_env_var frontend/.env.local "NEXT_PUBLIC_ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
@@ -489,20 +543,65 @@ update_env_var oracle/.env "MONGODB_URI" "$ORACLE_MONGODB"
 update_env_var oracle/.env "WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
 update_env_var oracle/.env "WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
 update_env_var oracle/.env "BACKEND_URL" "http://localhost:${BACKEND_PORT}"
-
-# Update ORACLE_CAP_ID if we found it
+if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+    update_env_var oracle/.env "COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
+fi
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    update_env_var oracle/.env "TREASURY_ID" "$TREASURY_ID"
+fi
 if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
     update_env_var oracle/.env "ORACLE_CAP_ID" "$ORACLE_CAP_ID"
-    print_status "Updated oracle/.env with ORACLE_CAP_ID"
 fi
-
-# Update ORACLE_REGISTRY_ID if we found it
 if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
     update_env_var oracle/.env "ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
-    print_status "Updated oracle/.env with ORACLE_REGISTRY_ID"
+fi
+print_status "Updated oracle/.env with all required variables"
+
+# Update e2e/.env
+if [ ! -f e2e/.env ]; then
+    touch e2e/.env
+    echo "# E2E Test Configuration" >> e2e/.env
+    print_status "Created e2e/.env"
 fi
 
-print_status "Updated oracle/.env with all required variables"
+# Get existing test keys to preserve them (don't overwrite)
+EXISTING_E2E_PRIVATE_KEY=$(get_env_var e2e/.env "SUI_TEST_PRIVATE_KEY")
+EXISTING_E2E_PRIVATE_KEY_2=$(get_env_var e2e/.env "SUI_TEST_PRIVATE_KEY_2")
+EXISTING_E2E_ADDRESS=$(get_env_var e2e/.env "SUI_TEST_ADDRESS")
+
+# Update deployment-related variables
+update_env_var e2e/.env "SUI_NETWORK" "$SUI_NETWORK"
+update_env_var e2e/.env "SUI_RPC_URL" "$SUI_RPC_URL"
+update_env_var e2e/.env "PACKAGE_ID" "$PACKAGE_ID"
+if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
+    update_env_var e2e/.env "COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
+fi
+if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
+    update_env_var e2e/.env "TREASURY_ID" "$TREASURY_ID"
+fi
+if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
+    update_env_var e2e/.env "ORACLE_CAP_ID" "$ORACLE_CAP_ID"
+fi
+if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
+    update_env_var e2e/.env "ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
+fi
+update_env_var e2e/.env "WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
+update_env_var e2e/.env "WALRUS_PUBLISHER_URL" "$WALRUS_PUBLISHER"
+update_env_var e2e/.env "WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
+
+# Preserve existing test keys (only update if they already exist in the file)
+# This ensures we don't overwrite user-configured test keys
+if [ ! -z "$EXISTING_E2E_PRIVATE_KEY" ]; then
+    update_env_var e2e/.env "SUI_TEST_PRIVATE_KEY" "$EXISTING_E2E_PRIVATE_KEY"
+fi
+if [ ! -z "$EXISTING_E2E_PRIVATE_KEY_2" ]; then
+    update_env_var e2e/.env "SUI_TEST_PRIVATE_KEY_2" "$EXISTING_E2E_PRIVATE_KEY_2"
+fi
+if [ ! -z "$EXISTING_E2E_ADDRESS" ]; then
+    update_env_var e2e/.env "SUI_TEST_ADDRESS" "$EXISTING_E2E_ADDRESS"
+fi
+
+print_status "Updated e2e/.env with all required variables"
 
 echo ""
 

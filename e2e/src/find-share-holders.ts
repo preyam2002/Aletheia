@@ -19,7 +19,7 @@ if (!PACKAGE_ID) {
 
 const suiClient = new SuiClient({ url: RPC_URL });
 
-interface SharePurchase {
+interface _SharePurchase {
   marketId: string;
   buyer: string;
   side: boolean; // true = YES, false = NO

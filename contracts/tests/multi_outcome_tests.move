@@ -2,16 +2,15 @@
 #[test_only]
 module aletheia::multi_outcome_tests;
 
-use sui::test_scenario::{Self as ts, Scenario};
-use sui::coin::{Self, Coin};
+use sui::test_scenario::{Self as ts};
+use sui::coin::Self;
 use sui::sui::SUI;
-use sui::test_utils;
 use std::string;
 use aletheia::multi_outcome_lmsr::{Self, AdminCap, MultiOutcomeLMSRMarket};
 
-const ADMIN: address = @0xADMIN;
-const USER1: address = @0xUSER1;
-const USER2: address = @0xUSER2;
+const ADMIN: address = @0xAD;
+const USER1: address = @0x1;
+const USER2: address = @0x2;
 
 /// Test: Create a 3-outcome market
 #[test]

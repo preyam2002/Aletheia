@@ -75,7 +75,7 @@ export default function TraderProfilePage() {
             <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
             <h3 className="text-lg font-semibold mb-2">Trader Not Found</h3>
             <p className="text-sm text-muted-foreground mb-6">
-              This trader profile doesn't exist or hasn't made any trades yet
+              This trader profile doesn&apos;t exist or hasn&apos;t made any trades yet
             </p>
             <Button onClick={() => router.back()}>
               <ArrowLeft className="h-4 w-4 mr-2" />

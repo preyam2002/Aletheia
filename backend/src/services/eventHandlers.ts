@@ -905,7 +905,7 @@ export async function handleMultiOutcomeMarketCreatedEvents(
 
 export async function handleMultiOutcomeSharesPurchasedEvents(
   events: SuiEvent[],
-  client: SuiClient
+  _client: SuiClient
 ): Promise<void> {
   console.log(
     `🎯 [EVENT HANDLER] Processing ${events.length} MultiOutcome SharesPurchased event(s)...`

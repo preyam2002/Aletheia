@@ -5,8 +5,8 @@ module aletheia::price_prediction_tests {
     use sui::sui::SUI;
     use std::string::{Self, String};
     use aletheia::price_prediction;
-    use aletheia::multi_outcome_lmsr::{Self, MultiOutcomeLMSRMarket};
-    use aletheia::admin::{Self, AdminCap, AdminRegistry};
+    use aletheia::multi_outcome_lmsr::{Self, MultiOutcomeLMSRMarket, AdminCap};
+    use aletheia::admin::{Self, AdminRegistry};
 
     const ADMIN: address = @0xAD;
     const USER1: address = @0x1;
@@ -468,14 +468,17 @@ module aletheia::price_prediction_tests {
         ts::next_tx(&mut scenario, ADMIN);
         {
             let mut market = ts::take_shared<MultiOutcomeLMSRMarket>(&scenario);
+            let admin_cap = ts::take_from_sender<AdminCap>(&scenario);
 
             // Wait for market to close and resolve
             multi_outcome_lmsr::resolve_market(
                 &mut market,
                 1, // Winning outcome
+                &admin_cap,
                 ts::ctx(&mut scenario),
             );
 
+            ts::return_to_sender(&scenario, admin_cap);
             ts::return_shared(market);
         };
 
@@ -484,7 +487,7 @@ module aletheia::price_prediction_tests {
         {
             let mut market = ts::take_shared<MultiOutcomeLMSRMarket>(&scenario);
 
-            multi_outcome_lmsr::redeem_winning_shares(
+            multi_outcome_lmsr::redeem_shares(
                 &mut market,
                 ts::ctx(&mut scenario),
             );

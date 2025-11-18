@@ -303,7 +303,7 @@ export default function TradersPage() {
                   </div>
                 ) : (
                   <div className="text-center py-8 text-muted-foreground">
-                    You're not following any traders yet
+                    You&apos;re not following any traders yet
                   </div>
                 )}
               </TabsContent>
@@ -331,7 +331,7 @@ export default function TradersPage() {
                   </div>
                 ) : (
                   <div className="text-center py-8 text-muted-foreground">
-                    No traders found for "{searchQuery}"
+                    No traders found for &quot;{searchQuery}&quot;
                   </div>
                 )}
               </TabsContent>
