@@ -67,6 +67,14 @@ if [ -z "$TREASURY_ID" ] || [ "$TREASURY_ID" = "null" ]; then
     TREASURY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)ProtocolTreasury")) | .objectId' | head -1)
 fi
 
+# Extract SealedProtocolTreasury ID (for sealed markets)
+SEALED_TREASURY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)SealedProtocolTreasury")) | .objectId' | head -1)
+
+# If not found, try looking in created objects
+if [ -z "$SEALED_TREASURY_ID" ] || [ "$SEALED_TREASURY_ID" = "null" ]; then
+    SEALED_TREASURY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)SealedProtocolTreasury")) | .objectId' | head -1)
+fi
+
 cd ..
 
 echo ""
@@ -112,6 +120,15 @@ if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
     echo "   .env -> TREASURY_ID=$TREASURY_ID"
 fi
 
+# Sealed Markets (SEAL encrypted trading)
+update_env_var ".env" "SEALED_LMSR_PACKAGE_ID" "$PACKAGE_ID"
+echo "   .env -> SEALED_LMSR_PACKAGE_ID=$PACKAGE_ID"
+
+if [ ! -z "$SEALED_TREASURY_ID" ] && [ "$SEALED_TREASURY_ID" != "null" ]; then
+    update_env_var ".env" "SEALED_TREASURY_ID" "$SEALED_TREASURY_ID"
+    echo "   .env -> SEALED_TREASURY_ID=$SEALED_TREASURY_ID"
+fi
+
 # Update frontend/.env.local with all required Next.js environment variables
 update_env_var "frontend/.env.local" "NEXT_PUBLIC_PACKAGE_ID" "$PACKAGE_ID"
 echo "   frontend/.env.local -> NEXT_PUBLIC_PACKAGE_ID=$PACKAGE_ID"
@@ -141,6 +158,25 @@ if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
     echo "   frontend/.env.local -> NEXT_PUBLIC_TREASURY_ID=$TREASURY_ID"
 fi
 
+# Sealed Markets frontend
+update_env_var "frontend/.env.local" "NEXT_PUBLIC_SEALED_LMSR_PACKAGE_ID" "$PACKAGE_ID"
+echo "   frontend/.env.local -> NEXT_PUBLIC_SEALED_LMSR_PACKAGE_ID=$PACKAGE_ID"
+
+if [ ! -z "$SEALED_TREASURY_ID" ] && [ "$SEALED_TREASURY_ID" != "null" ]; then
+    update_env_var "frontend/.env.local" "NEXT_PUBLIC_SEALED_TREASURY_ID" "$SEALED_TREASURY_ID"
+    echo "   frontend/.env.local -> NEXT_PUBLIC_SEALED_TREASURY_ID=$SEALED_TREASURY_ID"
+fi
+
+# Update backend/.env
+update_env_var "backend/.env" "PACKAGE_ID" "$PACKAGE_ID"
+echo "   backend/.env -> PACKAGE_ID=$PACKAGE_ID"
+
+update_env_var "backend/.env" "SEALED_LMSR_PACKAGE_ID" "$PACKAGE_ID"
+echo "   backend/.env -> SEALED_LMSR_PACKAGE_ID=$PACKAGE_ID"
+
+update_env_var "backend/.env" "SUI_RPC_URL" "$SUI_RPC_URL"
+echo "   backend/.env -> SUI_RPC_URL=$SUI_RPC_URL"
+
 # Update oracle/.env
 update_env_var "oracle/.env" "PACKAGE_ID" "$PACKAGE_ID"
 echo "   oracle/.env -> PACKAGE_ID=$PACKAGE_ID"
@@ -160,6 +196,11 @@ if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
 else
     echo "  ⚠️  Treasury ID not found"
 fi
+if [ ! -z "$SEALED_TREASURY_ID" ] && [ "$SEALED_TREASURY_ID" != "null" ]; then
+    echo "  Sealed Treasury ID: $SEALED_TREASURY_ID"
+else
+    echo "  ⚠️  Sealed Treasury ID not found (sealed_lmsr module may not have init)"
+fi
 echo ""
 echo "🗂️  Environment files updated automatically:"
 echo ""
@@ -175,6 +216,10 @@ fi
 if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
     echo "    TREASURY_ID=$TREASURY_ID"
 fi
+echo "    SEALED_LMSR_PACKAGE_ID=$PACKAGE_ID"
+if [ ! -z "$SEALED_TREASURY_ID" ] && [ "$SEALED_TREASURY_ID" != "null" ]; then
+    echo "    SEALED_TREASURY_ID=$SEALED_TREASURY_ID"
+fi
 echo ""
 echo "  frontend/.env.local:"
 echo "    NEXT_PUBLIC_PACKAGE_ID=$PACKAGE_ID"
@@ -189,6 +234,15 @@ fi
 if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
     echo "    NEXT_PUBLIC_TREASURY_ID=$TREASURY_ID"
 fi
+echo "    NEXT_PUBLIC_SEALED_LMSR_PACKAGE_ID=$PACKAGE_ID"
+if [ ! -z "$SEALED_TREASURY_ID" ] && [ "$SEALED_TREASURY_ID" != "null" ]; then
+    echo "    NEXT_PUBLIC_SEALED_TREASURY_ID=$SEALED_TREASURY_ID"
+fi
+echo ""
+echo "  backend/.env:"
+echo "    PACKAGE_ID=$PACKAGE_ID"
+echo "    SEALED_LMSR_PACKAGE_ID=$PACKAGE_ID"
+echo "    SUI_RPC_URL=$SUI_RPC_URL"
 echo ""
 echo "  oracle/.env:"
 echo "    PACKAGE_ID=$PACKAGE_ID"
@@ -200,5 +254,8 @@ if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
 fi
 if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
     echo "  Treasury: https://suiscan.xyz/$SUI_NETWORK/object/$TREASURY_ID"
+fi
+if [ ! -z "$SEALED_TREASURY_ID" ] && [ "$SEALED_TREASURY_ID" != "null" ]; then
+    echo "  Sealed Treasury: https://suiscan.xyz/$SUI_NETWORK/object/$SEALED_TREASURY_ID"
 fi
 echo ""
