@@ -1398,3 +1398,256 @@ export async function handleYieldRedeemedEvents(
     `✅ [EVENT HANDLER] Finished processing ${events.length} YieldRedeemed event(s)`
   );
 }
+
+// ========== Sealed Market Event Handlers ==========
+
+interface SealedMarketCreatedEvent {
+  market_id: string;
+  statement: string;
+  liquidity_param: number;
+  max_loss: number;
+  key_server_count: number;
+  threshold: number;
+}
+
+interface SealedTradeExecutedEvent {
+  market_id: string;
+  new_yes_probability: number;
+  total_volume: number;
+  timestamp: number;
+}
+
+interface SealedMarketResolvedEvent {
+  market_id: string;
+  outcome: boolean;
+  final_yes_probability: number;
+}
+
+export async function handleSealedMarketCreatedEvents(
+  events: SuiEvent[],
+  client: SuiClient
+): Promise<void> {
+  console.log(
+    `📋 [EVENT HANDLER] Processing ${events.length} SealedMarketCreated event(s)...`
+  );
+
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i];
+    console.log(`\n[${i + 1}/${events.length}] Processing SealedMarketCreated event...`);
+    console.log(`   Event ID: ${event.id.eventSeq}`);
+    console.log(`   Transaction: ${event.id.txDigest}`);
+
+    try {
+      const parsedEvent = event.parsedJson as SealedMarketCreatedEvent;
+      console.log(`   Market ID: ${parsedEvent.market_id}`);
+      console.log(`   Statement: ${parsedEvent.statement.substring(0, 100)}...`);
+      console.log(`   Threshold: ${parsedEvent.threshold}/${parsedEvent.key_server_count}`);
+
+      // Check if market already exists
+      const existingMarket = await Market.findOne({
+        marketId: parsedEvent.market_id,
+      });
+
+      if (existingMarket) {
+        console.log(`   ⏭️  Sealed market already indexed: ${parsedEvent.market_id}`);
+        continue;
+      }
+
+      // Create sealed market record
+      const market = new Market({
+        marketId: parsedEvent.market_id,
+        statement: parsedEvent.statement,
+        creator: event.sender || "",
+        createdAt: parseInt(event.timestampMs || "0"),
+        closeTime: 0,
+        resolveTime: 0,
+        walrusCid: "",
+        liquidityParam: parsedEvent.liquidity_param,
+        maxLoss: parsedEvent.max_loss,
+        isResolved: false,
+        privacyMode: 'private',
+        sealEnabled: true,
+        sealThreshold: parsedEvent.threshold,
+      });
+
+      // Fetch full market object to get remaining details
+      try {
+        const marketObject = await client.getObject({
+          id: parsedEvent.market_id,
+          options: { showContent: true },
+        });
+
+        if (marketObject.data?.content && marketObject.data.content.dataType === "moveObject") {
+          const fields = marketObject.data.content.fields as any;
+
+          market.closeTime = parseInt(fields.close_time || "0");
+          market.resolveTime = parseInt(fields.resolve_time || "0");
+          market.walrusCid = fields.walrus_cid || "";
+
+          // Extract SEAL configuration
+          if (fields.key_servers) {
+            market.keyServers = fields.key_servers;
+          }
+          if (fields.public_keys) {
+            market.publicKeys = fields.public_keys;
+          }
+
+          // Fetch Walrus metadata for category and privacy settings
+          if (market.walrusCid) {
+            try {
+              const category = await getMarketCategory(market.walrusCid);
+              market.category = category;
+
+              const privacySettings = await getMarketPrivacySettings(market.walrusCid);
+              if (privacySettings) {
+                market.privacyMode = privacySettings.mode || 'private';
+                market.sealEnabled = privacySettings.sealEnabled || true;
+                market.nautilusEnabled = privacySettings.nautilusEnabled || false;
+                market.anonymizeTraders = privacySettings.anonymizeTraders || true;
+              }
+            } catch (error) {
+              console.log(`   ⚠️  Could not fetch Walrus metadata: ${error}`);
+            }
+          }
+        }
+      } catch (error) {
+        console.log(`   ⚠️  Could not fetch market object: ${error}`);
+      }
+
+      await market.save();
+      console.log(`   ✅ Sealed market created: ${parsedEvent.market_id}`);
+
+      // Broadcast via WebSocket
+      const ws = getWebSocketService();
+      ws.broadcastMarketUpdate(parsedEvent.market_id);
+
+    } catch (error) {
+      console.error(`   ❌ Error processing SealedMarketCreated event:`, error);
+    }
+  }
+
+  console.log(
+    `✅ [EVENT HANDLER] Finished processing ${events.length} SealedMarketCreated event(s)`
+  );
+}
+
+export async function handleSealedTradeExecutedEvents(
+  events: SuiEvent[],
+  client: SuiClient
+): Promise<void> {
+  console.log(
+    `📋 [EVENT HANDLER] Processing ${events.length} SealedTradeExecuted event(s)...`
+  );
+
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i];
+    console.log(`\n[${i + 1}/${events.length}] Processing SealedTradeExecuted event...`);
+
+    try {
+      const parsedEvent = event.parsedJson as SealedTradeExecutedEvent;
+      console.log(`   Market ID: ${parsedEvent.market_id}`);
+      console.log(`   New Probability: ${parsedEvent.new_yes_probability / 100}%`);
+      console.log(`   Volume: ${parsedEvent.total_volume / 1_000_000_000} SUI`);
+
+      // Find market
+      const market = await Market.findOne({ marketId: parsedEvent.market_id });
+
+      if (!market) {
+        console.log(`   ⚠️  Market not found: ${parsedEvent.market_id}`);
+        continue;
+      }
+
+      // Update market probability (ONLY aggregate data, no individual trade details)
+      market.currentProbability = parsedEvent.new_yes_probability / 100; // Convert from basis points
+      market.totalVolume = (market.totalVolume || 0) + parsedEvent.total_volume;
+
+      // Fetch latest q_yes and q_no from chain
+      try {
+        const marketObject = await client.getObject({
+          id: parsedEvent.market_id,
+          options: { showContent: true },
+        });
+
+        if (marketObject.data?.content && marketObject.data.content.dataType === "moveObject") {
+          const fields = marketObject.data.content.fields as any;
+          market.qYes = parseInt(fields.q_yes || "0");
+          market.qNo = parseInt(fields.q_no || "0");
+        }
+      } catch (error) {
+        console.log(`   ⚠️  Could not fetch market state: ${error}`);
+      }
+
+      await market.save();
+
+      // Save probability snapshot
+      const snapshot = new ProbabilitySnapshot({
+        marketId: parsedEvent.market_id,
+        probability: market.currentProbability,
+        timestamp: new Date(parsedEvent.timestamp),
+      });
+      await snapshot.save();
+
+      console.log(`   ✅ Sealed trade processed for market: ${parsedEvent.market_id}`);
+
+      // Broadcast via WebSocket (only probability change, no trader data)
+      const ws = getWebSocketService();
+      ws.broadcastMarketUpdate(parsedEvent.market_id);
+
+    } catch (error) {
+      console.error(`   ❌ Error processing SealedTradeExecuted event:`, error);
+    }
+  }
+
+  console.log(
+    `✅ [EVENT HANDLER] Finished processing ${events.length} SealedTradeExecuted event(s)`
+  );
+}
+
+export async function handleSealedMarketResolvedEvents(
+  events: SuiEvent[],
+  client: SuiClient
+): Promise<void> {
+  console.log(
+    `📋 [EVENT HANDLER] Processing ${events.length} SealedMarketResolved event(s)...`
+  );
+
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i];
+    console.log(`\n[${i + 1}/${events.length}] Processing SealedMarketResolved event...`);
+
+    try {
+      const parsedEvent = event.parsedJson as SealedMarketResolvedEvent;
+      console.log(`   Market ID: ${parsedEvent.market_id}`);
+      console.log(`   Outcome: ${parsedEvent.outcome ? 'YES' : 'NO'}`);
+
+      const market = await Market.findOne({ marketId: parsedEvent.market_id });
+
+      if (!market) {
+        console.log(`   ⚠️  Market not found: ${parsedEvent.market_id}`);
+        continue;
+      }
+
+      market.isResolved = true;
+      market.outcome = parsedEvent.outcome;
+      market.finalProbability = parsedEvent.final_yes_probability / 100;
+
+      await market.save();
+
+      console.log(`   ✅ Sealed market resolved: ${parsedEvent.market_id}`);
+
+      // Update market stats
+      await updateMarketStats(market);
+
+      // Broadcast via WebSocket
+      const ws = getWebSocketService();
+      ws.broadcastMarketUpdate(parsedEvent.market_id);
+
+    } catch (error) {
+      console.error(`   ❌ Error processing SealedMarketResolved event:`, error);
+    }
+  }
+
+  console.log(
+    `✅ [EVENT HANDLER] Finished processing ${events.length} SealedMarketResolved event(s)`
+  );
+}

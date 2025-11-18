@@ -23,6 +23,9 @@ import {
   handleYieldingMarketResolvedEvents,
   handleWinningsRedeemedEvents,
   handleYieldRedeemedEvents,
+  handleSealedMarketCreatedEvents,
+  handleSealedTradeExecutedEvents,
+  handleSealedMarketResolvedEvents,
 } from "./eventHandlers";
 
 interface EventTracker {
@@ -181,6 +184,28 @@ export class EventIndexer {
           MoveEventType: `${packageId}::yielding_market::YieldRedeemed`,
         },
         handler: handleYieldRedeemedEvents,
+      },
+      // Sealed LMSR market events
+      {
+        type: `${packageId}::sealed_lmsr::SealedMarketCreated`,
+        filter: {
+          MoveEventType: `${packageId}::sealed_lmsr::SealedMarketCreated`,
+        },
+        handler: handleSealedMarketCreatedEvents,
+      },
+      {
+        type: `${packageId}::sealed_lmsr::SealedTradeExecuted`,
+        filter: {
+          MoveEventType: `${packageId}::sealed_lmsr::SealedTradeExecuted`,
+        },
+        handler: handleSealedTradeExecutedEvents,
+      },
+      {
+        type: `${packageId}::sealed_lmsr::SealedMarketResolved`,
+        filter: {
+          MoveEventType: `${packageId}::sealed_lmsr::SealedMarketResolved`,
+        },
+        handler: handleSealedMarketResolvedEvents,
       },
     ];
     console.log(`   Tracking ${this.eventTrackers.length} event type(s)`);
