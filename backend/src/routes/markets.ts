@@ -2,6 +2,7 @@ import express from 'express';
 import Market from '../models/Market';
 import Trade from '../models/Trade';
 import ProbabilitySnapshot from '../models/ProbabilitySnapshot';
+import { EarlyResolution } from '../models/EarlyResolution';
 
 const router = express.Router();
 
@@ -262,6 +263,118 @@ router.get('/discover/hot', async (req, res) => {
   } catch (error) {
     console.error('Error fetching hot markets:', error);
     res.status(500).json({ error: 'Failed to fetch hot markets' });
+  }
+});
+
+// Request early resolution for a market
+router.post('/:marketId/early-resolution', async (req, res) => {
+  try {
+    const { marketId } = req.params;
+    const { requester, sealBlobId, depositTxDigest } = req.body;
+
+    if (!requester || !sealBlobId || !depositTxDigest) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    const market = await Market.findOne({ marketId });
+
+    if (!market) {
+      return res.status(404).json({ error: 'Market not found' });
+    }
+
+    if (market.isResolved) {
+      return res.status(400).json({ error: 'Market already resolved' });
+    }
+
+    // Check if there's already a voting/pending request for this market
+    const existingRequest = await EarlyResolution.findOne({
+      marketId,
+      status: { $in: ['pending', 'voting'] },
+    });
+
+    if (existingRequest) {
+      return res.status(400).json({ error: 'Early resolution already requested for this market' });
+    }
+
+    // Create early resolution request with voting
+    const votingDeadline = new Date();
+    votingDeadline.setHours(votingDeadline.getHours() + 24); // 24 hour voting period
+
+    const earlyResolution = new EarlyResolution({
+      marketId,
+      requester,
+      sealBlobId,
+      depositTxDigest,
+      depositAmount: 1000000000, // 1 SUI in MIST
+      status: 'voting',
+      votingDeadline,
+      requiredVotes: 3,
+      requiredConsensus: 66, // 66% approval needed
+      approveVotes: 0,
+      rejectVotes: 0,
+      abstainVotes: 0,
+    });
+
+    await earlyResolution.save();
+
+    res.json({
+      success: true,
+      earlyResolution: {
+        id: earlyResolution._id,
+        marketId: earlyResolution.marketId,
+        status: earlyResolution.status,
+        createdAt: earlyResolution.createdAt,
+      },
+    });
+  } catch (error) {
+    console.error('Error creating early resolution request:', error);
+    res.status(500).json({ error: 'Failed to create early resolution request' });
+  }
+});
+
+// Get early resolution requests for a market
+router.get('/:marketId/early-resolution', async (req, res) => {
+  try {
+    const { marketId } = req.params;
+
+    const requests = await EarlyResolution.find({ marketId }).sort({
+      createdAt: -1,
+    });
+
+    res.json({ requests });
+  } catch (error) {
+    console.error('Error fetching early resolution requests:', error);
+    res.status(500).json({ error: 'Failed to fetch early resolution requests' });
+  }
+});
+
+// Get all pending early resolution requests (for oracles)
+router.get('/early-resolution/pending', async (req, res) => {
+  try {
+    const requests = await EarlyResolution.find({ status: 'pending' })
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    // Get market details for each request
+    const marketIds = requests.map((r) => r.marketId);
+    const markets = await Market.find({ marketId: { $in: marketIds } });
+
+    const requestsWithMarkets = requests.map((req) => {
+      const market = markets.find((m) => m.marketId === req.marketId);
+      return {
+        ...req.toObject(),
+        market: market ? {
+          statement: market.statement,
+          category: market.category,
+          closeTime: market.closeTime,
+        } : null,
+      };
+    });
+
+    res.json({ requests: requestsWithMarkets });
+  } catch (error) {
+    console.error('Error fetching pending early resolution requests:', error);
+    res.status(500).json({ error: 'Failed to fetch pending early resolution requests' });
   }
 });
 

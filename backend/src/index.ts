@@ -22,6 +22,7 @@ import socialRouter from "./routes/social";
 import referralsRouter from "./routes/referrals";
 import resolutionsRouter from "./routes/resolutions";
 import marketplaceRouter from "./routes/marketplace";
+import earlyResolutionsRouter from "./routes/earlyResolutions";
 import { EventIndexer } from "./services/EventIndexer";
 import { initializeWebSocketService } from "./services/WebSocketService";
 
@@ -60,6 +61,7 @@ app.use("/api/social", socialRouter);
 app.use("/api/referrals", referralsRouter);
 app.use("/api/resolutions", resolutionsRouter);
 app.use("/api/marketplace", marketplaceRouter);
+app.use("/api/early-resolutions", earlyResolutionsRouter);
 
 // Health check
 app.get("/health", (req, res) => {

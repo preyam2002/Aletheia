@@ -1,6 +1,11 @@
 import express from 'express';
 import { Oracle } from '../models/Oracle';
 import { v4 as uuidv4 } from 'uuid';
+import {
+  getOracleReputationByAddress,
+  fetchOnChainOracleReputation,
+  calculateAccuracy,
+} from '../services/oracleRegistryService';
 
 const router = express.Router();
 
@@ -319,6 +324,105 @@ router.get('/:oracleId/stats', async (req, res) => {
   } catch (error) {
     console.error('Error fetching oracle stats:', error);
     res.status(500).json({ error: 'Failed to fetch oracle stats' });
+  }
+});
+
+// Sync oracle with on-chain reputation
+router.post('/:oracleId/sync-onchain', async (req, res) => {
+  try {
+    const { oracleId } = req.params;
+    const { registryId } = req.body;
+
+    if (!registryId) {
+      return res.status(400).json({ error: 'Missing registryId' });
+    }
+
+    const oracle = await Oracle.findOne({ oracleId });
+
+    if (!oracle) {
+      return res.status(404).json({ error: 'Oracle not found' });
+    }
+
+    // Fetch on-chain reputation
+    const onChainRep = await getOracleReputationByAddress(registryId, oracle.address);
+
+    if (!onChainRep) {
+      return res.status(404).json({ error: 'Oracle not found on-chain' });
+    }
+
+    // Update oracle with on-chain data
+    oracle.onChain = {
+      registeredOnChain: true,
+      lastSyncedAt: new Date(),
+      reputationScore: onChainRep.reputation_score,
+      calibrationScore: onChainRep.calibration_score,
+    };
+
+    // Optionally sync resolution counts
+    oracle.totalResolutions = onChainRep.total_resolutions;
+    oracle.correctResolutions = onChainRep.correct_resolutions;
+    oracle.averageResponseTime = onChainRep.average_response_time_ms / 1000; // Convert to seconds
+
+    await oracle.save();
+
+    res.json({
+      success: true,
+      oracle: {
+        oracleId: oracle.oracleId,
+        address: oracle.address,
+        onChain: oracle.onChain,
+        accuracy: calculateAccuracy(onChainRep),
+      },
+    });
+  } catch (error) {
+    console.error('Error syncing oracle with on-chain:', error);
+    res.status(500).json({ error: 'Failed to sync oracle with on-chain' });
+  }
+});
+
+// Get on-chain reputation for oracle
+router.get('/:oracleId/onchain-reputation', async (req, res) => {
+  try {
+    const { oracleId } = req.params;
+    const { registryId } = req.query;
+
+    if (!registryId || typeof registryId !== 'string') {
+      return res.status(400).json({ error: 'Missing registryId query parameter' });
+    }
+
+    const oracle = await Oracle.findOne({ oracleId });
+
+    if (!oracle) {
+      return res.status(404).json({ error: 'Oracle not found' });
+    }
+
+    let onChainRep;
+
+    // Try to fetch using stored oracleReputationId first
+    if (oracle.onChain?.oracleReputationId) {
+      onChainRep = await fetchOnChainOracleReputation(oracle.onChain.oracleReputationId);
+    }
+
+    // Fallback to address lookup
+    if (!onChainRep) {
+      onChainRep = await getOracleReputationByAddress(registryId, oracle.address);
+    }
+
+    if (!onChainRep) {
+      return res.status(404).json({ error: 'Oracle not found on-chain' });
+    }
+
+    res.json({
+      oracleId: oracle.oracleId,
+      address: oracle.address,
+      onChainReputation: {
+        ...onChainRep,
+        accuracy: calculateAccuracy(onChainRep),
+      },
+    });
+  } catch (error) {
+    console.error('Error fetching on-chain oracle reputation:', error);
+    res.status(500).json({ error: 'Failed to fetch on-chain oracle reputation' });
   }
 });
 

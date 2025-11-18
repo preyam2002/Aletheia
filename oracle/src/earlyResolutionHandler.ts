@@ -5,7 +5,9 @@ import { SealDecryptionService } from "./sealDecryption";
 import { AIOracleService } from "./aiOracle";
 import { ResolutionService } from "./resolution";
 import { AutoDistributionService } from "./autoDistribution";
+import { OracleReputationService } from "./oracleReputationService";
 import cursorDbClient from "./mongodb/cursorDbClient";
+import axios from "axios";
 
 interface EventExecutionResult {
   cursor: EventId | null | undefined;
@@ -19,11 +21,13 @@ export class EarlyResolutionHandler {
   private aiOracle: AIOracleService;
   private resolutionService: ResolutionService;
   private autoDistribution: AutoDistributionService;
+  private oracleReputationService: OracleReputationService | null;
   private packageId: string;
   private oracleCapId: string;
   private pollingIntervalMs: number;
   private isRunning: boolean = false;
   private pollTimeout: ReturnType<typeof setTimeout> | null = null;
+  private backendUrl: string;
 
   constructor(
     client: SuiClient,
@@ -31,24 +35,87 @@ export class EarlyResolutionHandler {
     packageId: string,
     oracleCapId: string,
     autoDistribution: AutoDistributionService,
-    pollingIntervalMs: number = 5000
+    pollingIntervalMs: number = 5000,
+    backendUrl: string = 'http://localhost:4001',
+    oracleReputationService: OracleReputationService | null = null
   ) {
     console.log("🔧 Initializing EarlyResolutionHandler...");
     console.log(`   Package ID: ${packageId}`);
     console.log(`   Oracle Cap ID: ${oracleCapId || "NOT SET"}`);
     console.log(`   Polling Interval: ${pollingIntervalMs}ms`);
+    console.log(`   Backend URL: ${backendUrl}`);
+    console.log(`   Reputation Service: ${oracleReputationService ? 'Enabled' : 'Disabled'}`);
 
     this.client = client;
     this.keypair = keypair;
     this.packageId = packageId;
     this.oracleCapId = oracleCapId;
     this.pollingIntervalMs = pollingIntervalMs;
+    this.backendUrl = backendUrl;
+    this.oracleReputationService = oracleReputationService;
     this.sealDecryption = new SealDecryptionService(keypair, client);
     this.aiOracle = new AIOracleService(client);
     this.resolutionService = new ResolutionService(client);
     this.autoDistribution = autoDistribution;
 
     console.log("✅ EarlyResolutionHandler initialized");
+  }
+
+  /**
+   * Notify backend about early resolution (approved or rejected)
+   * and trigger refund if approved
+   */
+  private async notifyBackendEarlyResolution(
+    marketId: string,
+    requester: string,
+    approved: boolean,
+    txDigest: string
+  ): Promise<void> {
+    try {
+      console.log('📤 [EARLY RESOLUTION] Notifying backend...');
+      console.log(`   Market ID: ${marketId}`);
+      console.log(`   Requester: ${requester}`);
+      console.log(`   Approved: ${approved}`);
+      console.log(`   TX Digest: ${txDigest}`);
+
+      // Get all early resolution requests for this market
+      const response = await axios.get(
+        `${this.backendUrl}/api/markets/${marketId}/early-resolution`,
+        { timeout: 5000 }
+      );
+
+      const requests = response.data.requests || [];
+      const pendingRequest = requests.find(
+        (r: any) => r.requester === requester && r.status === 'pending'
+      );
+
+      if (!pendingRequest) {
+        console.log('⚠️  [EARLY RESOLUTION] No pending request found in backend');
+        return;
+      }
+
+      // Update request status
+      // Note: You'll need to add this endpoint to the backend
+      await axios.patch(
+        `${this.backendUrl}/api/early-resolutions/${pendingRequest._id}`,
+        {
+          status: approved ? 'approved' : 'rejected',
+          refundTxDigest: approved ? txDigest : undefined,
+          reviewedBy: this.keypair.getPublicKey().toSuiAddress(),
+          resolvedAt: new Date(),
+        },
+        { timeout: 5000 }
+      );
+
+      console.log('✅ [EARLY RESOLUTION] Backend notified successfully');
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        console.error('❌ [EARLY RESOLUTION] Backend notification error:', error.response?.data || error.message);
+      } else {
+        console.error('❌ [EARLY RESOLUTION] Backend notification error:', error);
+      }
+      // Don't throw - backend notification is not critical
+    }
   }
 
   /**
@@ -283,6 +350,39 @@ export class EarlyResolutionHandler {
       console.log(`   Total processing time: ${totalTime}ms`);
       console.log(`   Transaction: ${result.digest.substring(0, 16)}...`);
       console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+
+      // Record early resolution on-chain in OracleRegistry (if configured)
+      if (this.oracleReputationService && process.env.ORACLE_REPUTATION_ID) {
+        try {
+          console.log("📝 [REPUTATION] Recording early resolution on-chain...");
+          await this.oracleReputationService.recordResolutionOnChain(
+            process.env.ORACLE_REPUTATION_ID,
+            eventData.market_id,
+            true, // Assuming correct for now - would need actual outcome verification
+            verdict.confidence,
+            totalTime
+          );
+          console.log("   ✅ Early resolution recorded on-chain");
+        } catch (reputationError) {
+          console.error("   ⚠️  Failed to record on-chain (non-critical):", reputationError);
+        }
+      }
+
+      // Update backend metrics
+      if (this.oracleReputationService && process.env.ORACLE_ID) {
+        try {
+          console.log("📊 [BACKEND] Updating oracle metrics for early resolution...");
+          await this.oracleReputationService.updateBackendMetrics(
+            process.env.ORACLE_ID,
+            true, // Assuming correct
+            totalTime,
+            0 // fees earned - would be calculated
+          );
+          console.log("   ✅ Backend metrics updated");
+        } catch (backendError) {
+          console.error("   ⚠️  Failed to update backend (non-critical):", backendError);
+        }
+      }
 
       // Trigger automatic distribution of winnings after early resolution
       console.log(

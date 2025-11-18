@@ -337,6 +337,14 @@ else
     if [ -z "$TREASURY_ID" ] || [ "$TREASURY_ID" = "null" ]; then
         TREASURY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)ProtocolTreasury")) | .objectId' | head -1)
     fi
+
+    # Extract OracleRegistry ID (created as shared object by init function)
+    ORACLE_REGISTRY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)OracleRegistry")) | .objectId' | head -1)
+
+    # If not found, try looking in created objects
+    if [ -z "$ORACLE_REGISTRY_ID" ] || [ "$ORACLE_REGISTRY_ID" = "null" ]; then
+        ORACLE_REGISTRY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)OracleRegistry")) | .objectId' | head -1)
+    fi
 fi
 
 cd ..
@@ -356,6 +364,11 @@ if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
     print_info "Treasury ID: $TREASURY_ID"
 else
     print_warning "Treasury ID not found in deployment - you may need to set it manually"
+fi
+if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
+    print_info "Oracle Registry ID: $ORACLE_REGISTRY_ID"
+else
+    print_warning "Oracle Registry ID not found in deployment - you may need to set it manually"
 fi
 echo ""
 
@@ -389,6 +402,10 @@ update_env_var backend/.env "PORT" "$BACKEND_PORT"
 update_env_var backend/.env "MONGODB_URI" "$BACKEND_MONGODB"
 update_env_var backend/.env "SUI_RPC_URL" "$SUI_RPC_URL"
 update_env_var backend/.env "PACKAGE_ID" "$PACKAGE_ID"
+if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
+    update_env_var backend/.env "ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
+    print_status "Updated backend/.env with ORACLE_REGISTRY_ID"
+fi
 print_status "Updated backend/.env with all required variables"
 
 # Update frontend/.env.local (Next.js uses .env.local)
@@ -415,6 +432,10 @@ fi
 if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
     update_env_var frontend/.env.local "NEXT_PUBLIC_TREASURY_ID" "$TREASURY_ID"
     print_status "Updated frontend/.env.local with NEXT_PUBLIC_TREASURY_ID"
+fi
+if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
+    update_env_var frontend/.env.local "NEXT_PUBLIC_ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
+    print_status "Updated frontend/.env.local with NEXT_PUBLIC_ORACLE_REGISTRY_ID"
 fi
 
 # Try to derive ORACLE_ADDRESS from ORACLE_PRIVATE_KEY if available
@@ -467,11 +488,18 @@ update_env_var oracle/.env "SUI_RPC_URL" "$SUI_RPC_URL"
 update_env_var oracle/.env "MONGODB_URI" "$ORACLE_MONGODB"
 update_env_var oracle/.env "WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
 update_env_var oracle/.env "WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
+update_env_var oracle/.env "BACKEND_URL" "http://localhost:${BACKEND_PORT}"
 
 # Update ORACLE_CAP_ID if we found it
 if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
     update_env_var oracle/.env "ORACLE_CAP_ID" "$ORACLE_CAP_ID"
     print_status "Updated oracle/.env with ORACLE_CAP_ID"
+fi
+
+# Update ORACLE_REGISTRY_ID if we found it
+if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
+    update_env_var oracle/.env "ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
+    print_status "Updated oracle/.env with ORACLE_REGISTRY_ID"
 fi
 
 print_status "Updated oracle/.env with all required variables"
