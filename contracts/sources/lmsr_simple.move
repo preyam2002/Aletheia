@@ -349,6 +349,166 @@ public fun buy_no(
     });
 }
 
+/// Sell YES shares back to the market
+public fun sell_yes(
+    market: &mut SimpleLMSRMarket,
+    treasury: &mut ProtocolTreasury,
+    quantity: u64,
+    ctx: &mut TxContext,
+) {
+    assert!(ctx.epoch_timestamp_ms() < market.close_time, EMarketClosed);
+    assert!(!market.is_resolved, EMarketAlreadyResolved);
+
+    let seller = ctx.sender();
+
+    // Check user has enough shares
+    assert!(table::contains(&market.yes_shares, seller), ENotWinner);
+    let user_shares = table::borrow(&market.yes_shares, seller);
+    assert!(*user_shares >= quantity, EInsufficientPayment);
+
+    // Validate minimum trade size
+    let min_trade = if (market.liquidity_param / 1000 > MIN_TRADE_QUANTITY) {
+        market.liquidity_param / 1000 // 0.1% of b
+    } else {
+        MIN_TRADE_QUANTITY
+    };
+    assert!(quantity >= min_trade, ETradeTooSmall);
+
+    // Calculate LMSR refund (selling is reverse of buying)
+    let current_cost = calculate_cost(market.liquidity_param, market.q_yes, market.q_no);
+    let new_cost = calculate_cost(market.liquidity_param, market.q_yes - quantity, market.q_no);
+    let refund_before_fee = if (current_cost > new_cost) { current_cost - new_cost } else { 1 };
+
+    // Calculate fee (on the refund amount)
+    let fee = calculate_fee(refund_before_fee);
+    let refund_after_fee = if (refund_before_fee > fee) { refund_before_fee - fee } else { 0 };
+
+    // Update user shares
+    let current_shares = table::borrow_mut(&mut market.yes_shares, seller);
+    *current_shares = *current_shares - quantity;
+
+    // Update market state
+    market.q_yes = market.q_yes - quantity;
+
+    // Transfer refund to seller
+    if (refund_after_fee > 0) {
+        let refund_balance = balance::split(&mut market.balance, refund_after_fee);
+        let refund_coin = coin::from_balance(refund_balance, ctx);
+        transfer::public_transfer(refund_coin, seller);
+    };
+
+    // Add fee to protocol treasury
+    if (fee > 0) {
+        let fee_balance = balance::split(&mut market.balance, fee);
+        balance::join(&mut treasury.balance, fee_balance);
+        treasury.total_fees_collected = treasury.total_fees_collected + fee;
+        market.total_fees_paid = market.total_fees_paid + fee;
+    };
+
+    // Calculate new probability
+    let prob = get_probability_yes(market);
+
+    // Emit events
+    event::emit(SharesPurchased {
+        market_id: object::uid_to_inner(&market.id),
+        buyer: seller,
+        side: true,
+        quantity: quantity,
+        cost: refund_after_fee, // Negative cost (refund)
+        fee,
+        new_probability: prob,
+    });
+
+    if (fee > 0) {
+        event::emit(FeeCollected {
+            market_id: object::uid_to_inner(&market.id),
+            trader: seller,
+            fee_amount: fee,
+            total_market_fees: market.total_fees_paid,
+        });
+    };
+}
+
+/// Sell NO shares back to the market
+public fun sell_no(
+    market: &mut SimpleLMSRMarket,
+    treasury: &mut ProtocolTreasury,
+    quantity: u64,
+    ctx: &mut TxContext,
+) {
+    assert!(ctx.epoch_timestamp_ms() < market.close_time, EMarketClosed);
+    assert!(!market.is_resolved, EMarketAlreadyResolved);
+
+    let seller = ctx.sender();
+
+    // Check user has enough shares
+    assert!(table::contains(&market.no_shares, seller), ENotWinner);
+    let user_shares = table::borrow(&market.no_shares, seller);
+    assert!(*user_shares >= quantity, EInsufficientPayment);
+
+    // Validate minimum trade size
+    let min_trade = if (market.liquidity_param / 1000 > MIN_TRADE_QUANTITY) {
+        market.liquidity_param / 1000 // 0.1% of b
+    } else {
+        MIN_TRADE_QUANTITY
+    };
+    assert!(quantity >= min_trade, ETradeTooSmall);
+
+    // Calculate LMSR refund (selling is reverse of buying)
+    let current_cost = calculate_cost(market.liquidity_param, market.q_yes, market.q_no);
+    let new_cost = calculate_cost(market.liquidity_param, market.q_yes, market.q_no - quantity);
+    let refund_before_fee = if (current_cost > new_cost) { current_cost - new_cost } else { 1 };
+
+    // Calculate fee (on the refund amount)
+    let fee = calculate_fee(refund_before_fee);
+    let refund_after_fee = if (refund_before_fee > fee) { refund_before_fee - fee } else { 0 };
+
+    // Update user shares
+    let current_shares = table::borrow_mut(&mut market.no_shares, seller);
+    *current_shares = *current_shares - quantity;
+
+    // Update market state
+    market.q_no = market.q_no - quantity;
+
+    // Transfer refund to seller
+    if (refund_after_fee > 0) {
+        let refund_balance = balance::split(&mut market.balance, refund_after_fee);
+        let refund_coin = coin::from_balance(refund_balance, ctx);
+        transfer::public_transfer(refund_coin, seller);
+    };
+
+    // Add fee to protocol treasury
+    if (fee > 0) {
+        let fee_balance = balance::split(&mut market.balance, fee);
+        balance::join(&mut treasury.balance, fee_balance);
+        treasury.total_fees_collected = treasury.total_fees_collected + fee;
+        market.total_fees_paid = market.total_fees_paid + fee;
+    };
+
+    // Calculate new probability
+    let prob = get_probability_yes(market);
+
+    // Emit events
+    event::emit(SharesPurchased {
+        market_id: object::uid_to_inner(&market.id),
+        buyer: seller,
+        side: false,
+        quantity: quantity,
+        cost: refund_after_fee, // Negative cost (refund)
+        fee,
+        new_probability: prob,
+    });
+
+    if (fee > 0) {
+        event::emit(FeeCollected {
+            market_id: object::uid_to_inner(&market.id),
+            trader: seller,
+            fee_amount: fee,
+            total_market_fees: market.total_fees_paid,
+        });
+    };
+}
+
 /// Get YES probability (in basis points: 0-10000)
 public fun get_probability_yes(market: &SimpleLMSRMarket): u64 {
     let b_fixed = math::to_fixed_from_mist(market.liquidity_param);

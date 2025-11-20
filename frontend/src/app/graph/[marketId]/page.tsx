@@ -29,6 +29,7 @@ import {
   BarChart3,
   Calendar,
   User,
+  Star,
 } from "lucide-react";
 import { useProbabilityHistory } from "@/hooks/useProbabilityHistory";
 import { CommentSection } from "@/components/CommentSection";
@@ -49,7 +50,8 @@ import {
 import { Transaction } from "@mysten/sui/transactions";
 import { PACKAGE_ID } from "@/lib/suiClient";
 import { useToast } from "@/hooks/useToast";
-import { calculateTotalCost, getTreasuryId } from "@/lib/fees";
+import { calculateTotalCost, getTreasuryId, formatSuiAmount } from "@/lib/fees";
+import { useFavoriteMarkets } from "@/hooks/useFavoriteMarkets";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
@@ -85,9 +87,20 @@ export default function GraphPage() {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
+  const { toggleFavorite, isFavorite } = useFavoriteMarkets();
   const [buyAmount, setBuyAmount] = useState("");
+  const [sellAmount, setSellAmount] = useState("");
   const [buyingSide, setBuyingSide] = useState<boolean>(true); // true = YES
+  const [sellingSide, setSellingSide] = useState<boolean>(true); // true = YES
   const [isBuying, setIsBuying] = useState(false);
+  const [isSelling, setIsSelling] = useState(false);
+
+  // User position state
+  const [userYesShares, setUserYesShares] = useState<number>(0);
+  const [userNoShares, setUserNoShares] = useState<number>(0);
+  const [isLoadingPosition, setIsLoadingPosition] = useState(false);
+
+  const isFavorited = marketId ? isFavorite(marketId) : false;
 
   const fetchMarket = async () => {
     setLoading(true);
@@ -131,12 +144,53 @@ export default function GraphPage() {
     }
   };
 
+  const fetchUserPosition = async () => {
+    if (!account || !marketId) {
+      setUserYesShares(0);
+      setUserNoShares(0);
+      return;
+    }
+
+    setIsLoadingPosition(true);
+    try {
+      const response = await fetch(
+        `${API_URL}/api/portfolio/${marketId}?address=${account.address}`
+      );
+
+      if (!response.ok) {
+        if (response.status === 404) {
+          // User has no positions
+          setUserYesShares(0);
+          setUserNoShares(0);
+          return;
+        }
+        throw new Error("Failed to fetch user position");
+      }
+
+      const data = await response.json();
+      const positions = data.positions || [];
+
+      const yesPosition = positions.find((pos: any) => pos.position === "YES");
+      const noPosition = positions.find((pos: any) => pos.position === "NO");
+
+      setUserYesShares(yesPosition?.shares || 0);
+      setUserNoShares(noPosition?.shares || 0);
+    } catch (error) {
+      console.error("Error fetching user position:", error);
+      setUserYesShares(0);
+      setUserNoShares(0);
+    } finally {
+      setIsLoadingPosition(false);
+    }
+  };
+
   useEffect(() => {
     if (marketId) {
       fetchMarket();
+      fetchUserPosition();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marketId]);
+  }, [marketId, account]);
 
   const chartData = data.map((snapshot) => ({
     time: new Date(snapshot.timestamp).toLocaleString("en-US", {
@@ -278,6 +332,9 @@ export default function GraphPage() {
           
           // Start polling after initial delay
           setTimeout(pollForUpdate, 2000);
+
+          // Refetch user position after successful purchase
+          setTimeout(() => fetchUserPosition(), 3000);
         },
         onError: (error) => {
           console.error("Error buying shares:", error);
@@ -288,6 +345,100 @@ export default function GraphPage() {
           setIsBuying(false);
         },
       }
+    );
+  };
+
+  const handleSell = () => {
+    if (!account || !sellAmount) {
+      showToast("Please connect wallet and enter amount", "error");
+      return;
+    }
+
+    const amount = parseFloat(sellAmount);
+    if (amount <= 0) {
+      showToast("Please enter a valid amount", "error");
+      return;
+    }
+
+    // Convert amount to MIST
+    const amountMist = Math.floor(amount * 1_000_000_000);
+
+    // Check if user has enough shares
+    const userShares = sellingSide ? userYesShares : userNoShares;
+    if (userShares < amountMist) {
+      showToast(
+        `Insufficient ${sellingSide ? "YES" : "NO"} shares. You have ${formatSuiAmount(userShares)} shares.`,
+        "error"
+      );
+      return;
+    }
+
+    const treasuryId = getTreasuryId();
+    if (!treasuryId) {
+      showToast("Treasury not configured. Please contact support.", "error");
+      return;
+    }
+
+    setIsSelling(true);
+
+    const tx = new Transaction();
+    tx.setGasBudget(20_000_000); // 0.02 SUI
+
+    if (sellingSide) {
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_simple::sell_yes`,
+        arguments: [
+          tx.object(marketId),
+          tx.object(treasuryId),
+          tx.pure.u64(amountMist),
+        ],
+      });
+    } else {
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_simple::sell_no`,
+        arguments: [
+          tx.object(marketId),
+          tx.object(treasuryId),
+          tx.pure.u64(amountMist),
+        ],
+      });
+    }
+
+    signAndExecute(
+      { transaction: tx },
+      {
+        onSuccess: () => {
+          showToast(
+            `${sellingSide ? "YES" : "NO"} shares sold!`,
+            "success"
+          );
+          setSellAmount("");
+
+          // Refresh market and position data
+          setTimeout(() => {
+            fetchMarket();
+            refetchProbabilityHistory();
+            fetchUserPosition();
+          }, 2000);
+        },
+        onError: (error) => {
+          console.error("Error selling shares:", error);
+          const errorMessage = extractTransactionError(error);
+          showToast(errorMessage, "error");
+        },
+        onSettled: () => {
+          setIsSelling(false);
+        },
+      }
+    );
+  };
+
+  const handleFavoriteToggle = () => {
+    if (!marketId) return;
+    toggleFavorite(marketId);
+    showToast(
+      isFavorited ? "Removed from favorites" : "Added to favorites",
+      "success"
     );
   };
 
@@ -367,15 +518,28 @@ export default function GraphPage() {
           transition={{ duration: 0.4 }}
           className="mb-6"
         >
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.back()}
-            className="mb-4"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Markets
-          </Button>
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.back()}
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Markets
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleFavoriteToggle}
+              className="ml-auto"
+            >
+              <Star
+                className={`w-5 h-5 ${
+                  isFavorited ? "fill-yellow-400 text-yellow-400" : ""
+                }`}
+              />
+            </Button>
+          </div>
           <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
             Market Analysis
           </h1>
@@ -481,6 +645,72 @@ export default function GraphPage() {
           </Card>
         </motion.div>
 
+        {/* User Position Card */}
+        {account && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.15 }}
+            className="mb-6"
+          >
+            <Card className="shadow-xl2xl transition-shadow duration-300">
+              <CardHeader>
+                <CardTitle className="text-lg font-bold">Your Position</CardTitle>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Your current shares in this market
+                </p>
+              </CardHeader>
+              <CardContent>
+                {isLoadingPosition ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Spinner size="md" />
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-lg border border-green-500/30 bg-green-500/5">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-muted-foreground">
+                          YES Shares
+                        </span>
+                        <Badge variant="default" className="bg-green-600">
+                          YES
+                        </Badge>
+                      </div>
+                      <div className="text-2xl font-bold text-green-500">
+                        {formatSuiAmount(userYesShares)} SUI
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {userYesShares === 0
+                          ? "No YES shares"
+                          : `${(userYesShares / 1_000_000_000).toFixed(4)} shares`}
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-lg border border-red-500/30 bg-red-500/5">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-muted-foreground">
+                          NO Shares
+                        </span>
+                        <Badge variant="destructive" className="bg-red-600">
+                          NO
+                        </Badge>
+                      </div>
+                      <div className="text-2xl font-bold text-red-500">
+                        {formatSuiAmount(userNoShares)} SUI
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {userNoShares === 0
+                          ? "No NO shares"
+                          : `${(userNoShares / 1_000_000_000).toFixed(4)} shares`}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
         {/* Share Market Card */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -570,6 +800,84 @@ export default function GraphPage() {
                       )}
                     </Button>
                   </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Sell Shares Section */}
+        {!isClosed && !isResolved && account && (userYesShares > 0 || userNoShares > 0) && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.3 }}
+          >
+            <Card className="mb-6 shadow-xl2xl transition-shadow duration-300">
+              <CardHeader>
+                <CardTitle className="text-xl md:text-2xl font-bold">
+                  Sell Your Shares
+                </CardTitle>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Sell your YES or NO shares back to the market
+                </p>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => setSellingSide(true)}
+                      variant={sellingSide ? "default" : "secondary"}
+                      disabled={userYesShares === 0}
+                      className={`flex-1 min-h-12 text-base ${
+                        sellingSide ? "bg-green-600 hover:bg-green-700" : ""
+                      }`}
+                    >
+                      YES ({formatSuiAmount(userYesShares)})
+                    </Button>
+                    <Button
+                      onClick={() => setSellingSide(false)}
+                      variant={!sellingSide ? "default" : "secondary"}
+                      disabled={userNoShares === 0}
+                      className={`flex-1 min-h-12 text-base ${
+                        !sellingSide ? "bg-red-600 hover:bg-red-700" : ""
+                      }`}
+                    >
+                      NO ({formatSuiAmount(userNoShares)})
+                    </Button>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Input
+                      type="number"
+                      value={sellAmount}
+                      onChange={(e) => setSellAmount(e.target.value)}
+                      placeholder="Amount in SUI"
+                      className="flex-1 min-h-12 text-base"
+                      step="0.1"
+                      min="0"
+                      max={(sellingSide ? userYesShares : userNoShares) / 1_000_000_000}
+                      disabled={isSelling}
+                    />
+                    <Button
+                      onClick={handleSell}
+                      disabled={!account || !sellAmount || isSelling}
+                      className="min-h-12 px-6 bg-orange-600 hover:bg-orange-700"
+                    >
+                      {isSelling ? (
+                        <span className="flex items-center gap-2">
+                          <Spinner size="sm" />
+                          Selling...
+                        </span>
+                      ) : (
+                        "Sell"
+                      )}
+                    </Button>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground">
+                    Available to sell: {formatSuiAmount(sellingSide ? userYesShares : userNoShares)} SUI
+                  </p>
                 </div>
               </CardContent>
             </Card>
