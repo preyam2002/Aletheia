@@ -60,7 +60,7 @@ async function getUserShares(marketId: string, address: string, side: boolean): 
       }
       return Number(shares);
     }
-  } catch (_error) {
+  } catch {
     // Silently fail
   }
   return 0;

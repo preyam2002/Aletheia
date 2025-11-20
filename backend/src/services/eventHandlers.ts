@@ -1605,7 +1605,7 @@ export async function handleSealedTradeExecutedEvents(
 
 export async function handleSealedMarketResolvedEvents(
   events: SuiEvent[],
-  client: SuiClient
+  _client: SuiClient
 ): Promise<void> {
   console.log(
     `📋 [EVENT HANDLER] Processing ${events.length} SealedMarketResolved event(s)...`

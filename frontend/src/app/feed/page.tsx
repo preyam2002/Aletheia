@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useCurrentAccount } from '@mysten/dapp-kit';
 import { useActivityNotifications } from '@/hooks/useActivityNotifications';
-import { Logo } from '@/components/Logo';
 import Link from 'next/link';
 
 interface ActivityItem {
@@ -211,8 +210,7 @@ export default function FeedPage() {
 
   if (!account) {
     return (
-      <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-4xl mx-auto">
+      <>
           <Card className="glassmorphic">
             <CardContent className="p-12 text-center">
               <Activity className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -222,34 +220,13 @@ export default function FeedPage() {
               </p>
             </CardContent>
           </Card>
-        </div>
-      </main>
+      </>
     );
   }
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-4">
-              <Logo size="md" animated={true} />
-              <div>
-                <div className="flex items-center gap-3">
-                  <Activity className="h-6 w-6 text-primary" />
-                  <h1 className="text-3xl md:text-4xl font-bold gradient-text-animated">Activity Feed</h1>
-                </div>
-                <p className="text-base md:text-lg text-muted-foreground mt-1">
-                  See what traders you follow are up to
-                </p>
-              </div>
-            </div>
-
+    <>
+          <div className="flex items-center justify-end mb-4">
             <Button
               variant="outline"
               size="sm"
@@ -261,7 +238,6 @@ export default function FeedPage() {
               <span className="hidden md:inline">Refresh</span>
             </Button>
           </div>
-        </motion.div>
 
         {/* Recommended Markets */}
         {recommendedMarkets.length > 0 && (
@@ -353,7 +329,6 @@ export default function FeedPage() {
             )}
           </div>
         )}
-      </div>
-    </main>
+    </>
   );
 }

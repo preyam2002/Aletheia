@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useCurrentAccount } from '@mysten/dapp-kit';
-import { WalletButton } from '@/components/WalletButton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadingState } from '@/components/ui/loading-state';
 import { ErrorState } from '@/components/ui/error-state';
@@ -85,38 +84,21 @@ export default function EarningsPage() {
 
   if (!account) {
     return (
-      <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex justify-between items-center mb-8">
-            <div>
-              <h1 className="text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
-                My Earnings
-              </h1>
-              <p className="text-xl text-muted-foreground">
-                Track your wins and losses
-              </p>
-            </div>
-            <WalletButton />
-          </div>
+      <>
           <Card className="">
             <CardContent className="text-center py-12">
               <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <p className="text-muted-foreground mb-4">
                 Please connect your wallet to view your earnings
               </p>
-              <WalletButton />
             </CardContent>
           </Card>
-        </div>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
-          <div>
+    <>
             <h1 className="text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
               My Earnings
             </h1>
@@ -348,8 +330,7 @@ export default function EarningsPage() {
             )}
           </>
         ) : null}
-      </div>
-    </div>
+    </>
   );
 }
 

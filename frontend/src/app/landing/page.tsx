@@ -224,7 +224,10 @@ export default function LandingPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5, duration: 0.8 }}
             >
-              <span className="border-4 border-foreground bg-foreground text-background px-2">
+              <span
+                className="border-4 border-foreground bg-foreground text-background px-2 greek-text"
+                lang="el"
+              >
                 ἀλήθεια
               </span>{" "}
               • TRUTH UNVEILED
@@ -236,11 +239,15 @@ export default function LandingPage() {
             className="border-4 border-foreground bg-background p-6 mb-6 max-w-3xl mx-auto animate-slide-in-left delay-400"
           >
             <p className="text-xl md:text-2xl brutalist-mono uppercase leading-relaxed">
-              FROM ANCIENT GREEK{" "}
-              <span className="bg-foreground text-background px-1">
+              FROM ANCIENT GREEK
+              {/* <span
+                className="bg-foreground text-background px-1 greek-text"
+                lang="el"
+              >
                 ἀλήθεια
               </span>{" "}
               (ALḖTHEIA):
+              <br /> */}
               <br />
               <span className="border-b-4 border-foreground inline-block mt-2">
                 &ldquo;UN-CONCEALMENT&rdquo;
@@ -1293,8 +1300,10 @@ export default function LandingPage() {
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.2 }}
           >
-            <span className="text-primary">ἀλήθεια</span> • Truth through
-            collective wisdom
+            <span className="text-primary greek-text" lang="el">
+              ἀλήθεια
+            </span>{" "}
+            • Truth through collective wisdom
           </motion.p>
           <motion.p
             className="text-sm text-muted-foreground/60"

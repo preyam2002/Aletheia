@@ -181,7 +181,7 @@ async function findOracleCapabilities(): Promise<string[]> {
           oracleCaps.push(process.env.ORACLE_CAP_ID);
         }
       }
-    } catch (_error) {
+    } catch {
       // Object doesn't exist or not accessible
     }
   }
@@ -334,7 +334,7 @@ async function getUserShares(
       }
       return Number(shares);
     }
-  } catch (_error) {
+  } catch {
     // Silently fail - user might not have shares
   }
   return 0;
@@ -570,7 +570,7 @@ async function processMarket(
           `   📊 Market has ${totalYes} YES and ${totalNo} NO shares from our addresses`
         );
         console.log(`   🎯 Resolving as: ${outcome ? "YES" : "NO"}`);
-      } catch (_error) {
+      } catch {
         console.log(
           `   ⚠️  Could not determine outcome from events, defaulting to YES`
         );

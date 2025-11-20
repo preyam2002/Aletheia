@@ -46,17 +46,7 @@ export default function SocialPage() {
   };
 
   return (
-    <div className="min-h-screen p-4 md:p-8 lg:ml-64">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-4xl font-bold gradient-text-animated mb-2">
-            Social Trading
-          </h1>
-          <p className="text-muted-foreground">
-            Follow top traders and see their activity
-          </p>
-        </div>
+    <>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: Top Traders */}
@@ -152,7 +142,6 @@ export default function SocialPage() {
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </>
   );
 }

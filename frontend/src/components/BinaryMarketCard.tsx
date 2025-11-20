@@ -478,10 +478,10 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       whileHover={{ scale: 1.02, y: -4 }}
-      className="cursor-pointer"
+      className="cursor-pointer h-full"
     >
       <Card
-        className="hover:border-primary/30 transition-all duration-300 overflow-hidden relative group"
+        className="hover:border-primary/30 transition-all duration-300 overflow-hidden relative group h-full flex flex-col"
         onClick={handleCardClick}
       >
         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
@@ -520,7 +520,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
             <span className="text-xs">{totalShares} total shares</span>
           </div>
         </CardHeader>
-        <CardContent className="relative z-10">
+        <CardContent className="relative z-10 flex-1 flex flex-col">
           {market.isResolved ? (
             <div className="space-y-4">
               <div className="text-center py-4 px-6 bg-gray-800/50 border border-gray-700/50 rounded-lg">

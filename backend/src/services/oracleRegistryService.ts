@@ -1,7 +1,6 @@
 import { SuiClient, getFullnodeUrl } from '@mysten/sui/client';
 
 const NETWORK = (process.env.SUI_NETWORK as 'testnet' | 'mainnet' | 'devnet') || 'testnet';
-const PACKAGE_ID = process.env.PACKAGE_ID || '';
 
 export const suiClient = new SuiClient({
   url: process.env.SUI_RPC_URL || getFullnodeUrl(NETWORK),
@@ -87,7 +86,7 @@ export async function getOracleReputationId(
       parentId: oraclesTable.fields.id.id,
     });
 
-    for (const field of dynamicFields.data) {
+    for (const _field of dynamicFields.data) {
       const fieldData = await suiClient.getDynamicFieldObject({
         parentId: oraclesTable.fields.id.id,
         name: {

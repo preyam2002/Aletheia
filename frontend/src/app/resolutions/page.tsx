@@ -189,18 +189,7 @@ export default function ResolutionsPage() {
   };
 
   return (
-    <div className="min-h-screen p-4 md:p-8 lg:ml-64">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-4xl font-bold gradient-text-animated mb-2">
-              Market Resolutions
-            </h1>
-            <p className="text-muted-foreground">
-              Community-driven governance for market outcomes
-            </p>
-          </div>
+    <>
           <Button
             onClick={loadResolutions}
             variant="outline"
@@ -413,7 +402,6 @@ export default function ResolutionsPage() {
             })}
           </div>
         )}
-      </div>
-    </div>
+    </>
   );
 }

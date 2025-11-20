@@ -160,18 +160,7 @@ export default function ReferralsPage() {
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-8 lg:ml-64">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-4xl font-bold gradient-text-animated mb-2">
-              Referral Program
-            </h1>
-            <p className="text-muted-foreground">
-              Earn rewards by inviting friends to trade
-            </p>
-          </div>
+    <>
           <Button
             onClick={() => {
               loadReferralCode();
@@ -362,7 +351,6 @@ export default function ReferralsPage() {
             )}
           </CardContent>
         </Card>
-      </div>
-    </div>
+    </>
   );
 }

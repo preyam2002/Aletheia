@@ -252,14 +252,14 @@ export default function LeaderboardPage() {
 
   if (loading) {
     return (
-      <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto flex items-center justify-center min-h-[50vh]">
-          <div className="text-center">
-            <Spinner size="lg" className="mx-auto mb-4" />
-            <p className="text-muted-foreground">Loading leaderboard...</p>
+      <>
+          <div className="flex items-center justify-center min-h-[50vh]">
+            <div className="text-center">
+              <Spinner size="lg" className="mx-auto mb-4" />
+              <p className="text-muted-foreground">Loading leaderboard...</p>
+            </div>
           </div>
-        </div>
-      </main>
+      </>
     );
   }
 
@@ -268,50 +268,31 @@ export default function LeaderboardPage() {
     : leaderboard;
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-6"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-3">
-              <Trophy className="h-8 w-8 text-yellow-500" />
-              <h1 className="text-4xl font-bold gradient-text-animated">
-                Leaderboard
-              </h1>
-            </div>
-            <div className="flex items-center gap-2">
-              <Select value={timePeriod} onValueChange={setTimePeriod}>
-                <SelectTrigger className="w-[140px]">
-                  <Calendar className="h-4 w-4 mr-2" />
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all-time">All Time</SelectItem>
-                  <SelectItem value="monthly">This Month</SelectItem>
-                  <SelectItem value="weekly">This Week</SelectItem>
-                  <SelectItem value="daily">Today</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleRefresh}
-                disabled={refreshing}
-                className="gap-2"
-              >
-                <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-                Refresh
-              </Button>
-            </div>
+    <>
+          <div className="flex items-center justify-end gap-2 mb-2">
+            <Select value={timePeriod} onValueChange={setTimePeriod}>
+              <SelectTrigger className="w-[140px]">
+                <Calendar className="h-4 w-4 mr-2" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all-time">All Time</SelectItem>
+                <SelectItem value="monthly">This Month</SelectItem>
+                <SelectItem value="weekly">This Week</SelectItem>
+                <SelectItem value="daily">Today</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="gap-2"
+            >
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
           </div>
-          <p className="text-lg text-muted-foreground">
-            Top traders on Aletheia prediction markets
-          </p>
-        </motion.div>
 
         {/* User Search */}
         <Card className="mb-6">
@@ -718,7 +699,6 @@ export default function LeaderboardPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
-    </main>
+    </>
   );
 }

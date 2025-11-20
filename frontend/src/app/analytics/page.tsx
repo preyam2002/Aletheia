@@ -129,8 +129,7 @@ export default function AnalyticsPage() {
 
   if (!account) {
     return (
-      <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto">
+      <>
           <Card className="">
             <CardContent className="text-center py-12">
               <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
@@ -139,8 +138,7 @@ export default function AnalyticsPage() {
               </p>
             </CardContent>
           </Card>
-        </div>
-      </main>
+      </>
     );
   }
 
@@ -237,8 +235,7 @@ export default function AnalyticsPage() {
   };
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <>
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -677,7 +674,6 @@ export default function AnalyticsPage() {
             </CardContent>
           </Card>
         </motion.div>
-      </div>
-    </main>
+    </>
   );
 }

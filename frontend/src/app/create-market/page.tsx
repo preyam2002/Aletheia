@@ -16,24 +16,7 @@ export default function CreateMarketPage() {
   const [activeTab, setActiveTab] = useState("binary");
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <Target className="h-8 w-8 text-primary" />
-            <h1 className="text-4xl font-bold gradient-text-animated">
-              Create New Market
-            </h1>
-          </div>
-          <p className="text-lg text-muted-foreground">
-            Choose a market type and set up your prediction market
-          </p>
-        </motion.div>
+    <>
 
         {/* Info Alert */}
         <Alert className="mb-6">
@@ -223,7 +206,6 @@ export default function CreateMarketPage() {
             </CardContent>
           </Card>
         </div>
-      </div>
-    </main>
+    </>
   );
 }

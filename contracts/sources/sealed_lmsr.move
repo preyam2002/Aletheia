@@ -435,9 +435,8 @@ fun verify_derived_keys(
         let key_bytes = derived_keys.borrow((i as u64));
 
         // Convert to G1 point
-        let g1_result = bls12381::g1_from_bytes(key_bytes);
-        assert!(g1_result.is_some(), EInvalidDerivedKeys);
-        let g1_point = option::destroy_some(g1_result);
+        // g1_from_bytes returns Element<G1> directly and aborts if invalid
+        let g1_point = bls12381::g1_from_bytes(key_bytes);
 
         // In production, verify the key matches the expected public key
         // using BLS signature verification
@@ -466,7 +465,7 @@ fun parse_u64_le(bytes: &vector<u8>, offset: u64): u64 {
     let mut i: u64 = 0;
     while (i < 8) {
         let byte = *bytes.borrow(offset + i);
-        result = result | ((byte as u64) << (i * 8));
+        result = result | ((byte as u64) << ((i * 8) as u8));
         i = i + 1;
     };
     result

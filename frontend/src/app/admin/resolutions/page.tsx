@@ -203,8 +203,7 @@ export default function OracleResolutionPage() {
 
   if (!account) {
     return (
-      <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto">
+      <>
           <AdminNav />
 
           <Alert>
@@ -213,14 +212,12 @@ export default function OracleResolutionPage() {
               Please connect your wallet to view and submit oracle resolutions
             </AlertDescription>
           </Alert>
-        </div>
-      </main>
+      </>
     );
   }
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-7xl mx-auto">
+    <>
         {/* Admin Navigation */}
         <AdminNav />
 
@@ -497,7 +494,7 @@ export default function OracleResolutionPage() {
                 <Alert>
                   <Info className="h-4 w-4" />
                   <AlertDescription className="text-xs">
-                    Your vote will be recorded on-chain and cannot be changed. Make sure you've
+                    Your vote will be recorded on-chain and cannot be changed. Make sure you&apos;ve
                     thoroughly reviewed the market before submitting.
                   </AlertDescription>
                 </Alert>
@@ -531,7 +528,7 @@ export default function OracleResolutionPage() {
               <CheckCircle className="h-12 w-12 text-green-500 mx-auto mb-4 opacity-50" />
               <p className="text-lg font-semibold mb-2">No Pending Resolutions</p>
               <p className="text-muted-foreground text-sm">
-                You're all caught up! Check back later for new resolution requests.
+                You&apos;re all caught up! Check back later for new resolution requests.
               </p>
             </CardContent>
           </Card>
@@ -598,7 +595,6 @@ export default function OracleResolutionPage() {
             })}
           </div>
         )}
-      </div>
-    </main>
+    </>
   );
 }

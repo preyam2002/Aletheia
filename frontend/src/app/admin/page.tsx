@@ -178,38 +178,19 @@ export default function AdminManagementPage() {
 
   if (!account) {
     return (
-      <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-4xl mx-auto">
+      <>
           <Alert>
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>
               Please connect your wallet to access the admin panel.
             </AlertDescription>
           </Alert>
-        </div>
-      </main>
+      </>
     );
   }
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <Shield className="h-8 w-8 text-primary" />
-            <h1 className="text-4xl font-bold gradient-text-animated">
-              Admin Management
-            </h1>
-          </div>
-          <p className="text-lg text-muted-foreground">
-            Manage platform administrators and permissions
-          </p>
-        </motion.div>
+    <>
 
         {/* Admin Status */}
         <Card className="mb-6">
@@ -381,7 +362,6 @@ export default function AdminManagementPage() {
             other admins from the system.
           </AlertDescription>
         </Alert>
-      </div>
-    </main>
+    </>
   );
 }

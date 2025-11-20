@@ -7,24 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 
 export default function AISSuggestionsPage() {
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <Sparkles className="h-8 w-8 text-purple-500" />
-            <h1 className="text-4xl font-bold gradient-text-animated">
-              AI Market Suggestions
-            </h1>
-          </div>
-          <p className="text-lg text-muted-foreground">
-            Discover AI-powered market ideas based on trending topics and personalized recommendations
-          </p>
-        </motion.div>
+    <>
 
         {/* Info Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -103,7 +86,6 @@ export default function AISSuggestionsPage() {
         >
           <AIMarketSuggestions />
         </motion.div>
-      </div>
-    </main>
+    </>
   );
 }

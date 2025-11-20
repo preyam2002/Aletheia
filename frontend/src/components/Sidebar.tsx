@@ -6,8 +6,6 @@ import {
   Home,
   TrendingUp,
   BarChart3,
-  Menu,
-  X,
   Wallet,
   CreditCard,
   Database,
@@ -28,9 +26,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useActivityNotifications } from "@/hooks/useActivityNotifications";
 import { EyeOfHorusIcon } from "@/components/Logo";
@@ -65,119 +62,44 @@ const navigation = [
 
 export function Sidebar() {
   const pathname = usePathname();
-  const [isOpen, setIsOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isFullSize, setIsFullSize] = useState(false);
   const { unreadCount } = useActivityNotifications();
 
-  // Detect mobile screen size
+  // Detect screen size - full sidebar on screens >= 1280px (xl breakpoint)
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 1024);
+    const checkScreenSize = () => {
+      setIsFullSize(window.innerWidth >= 1280);
     };
 
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
+    checkScreenSize();
+    window.addEventListener("resize", checkScreenSize);
+    return () => window.removeEventListener("resize", checkScreenSize);
   }, []);
-
-  // Close sidebar when route changes on mobile
-  useEffect(() => {
-    if (isMobile) {
-      setIsOpen(false);
-    }
-  }, [pathname, isMobile]);
-
-  // Lock body scroll when mobile menu is open
-  useEffect(() => {
-    if (isMobile && isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
-    return () => {
-      document.body.style.overflow = "unset";
-    };
-  }, [isMobile, isOpen]);
 
   return (
     <>
-      {/* Hamburger Menu Button - Mobile Only */}
-      {isMobile && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.15 }}
-        >
-          <Button
-            variant="ghost"
-            size="icon"
-            className="fixed top-4 left-4 z-50 lg:hidden border-4 border-foreground"
-            onClick={() => setIsOpen(!isOpen)}
-          >
-            <AnimatePresence mode="wait">
-              {isOpen ? (
-                <motion.div
-                  key="close"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.1 }}
-                >
-                  <X className="h-6 w-6" />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="menu"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.1 }}
-                >
-                  <Menu className="h-6 w-6" />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </Button>
-        </motion.div>
-      )}
-
-      {/* Overlay - Mobile Only */}
-      <AnimatePresence>
-        {isMobile && isOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="fixed inset-0 bg-background/90 z-40 lg:hidden"
-            onClick={() => setIsOpen(false)}
-          />
-        )}
-      </AnimatePresence>
-
       {/* Sidebar */}
       <motion.aside
         initial={false}
         animate={{
-          x: isMobile && !isOpen ? -256 : 0,
+          width: isFullSize ? 256 : 80,
         }}
         transition={{
           duration: 0.2,
           ease: "easeInOut",
         }}
         className={cn(
-          "fixed left-0 top-0 h-full w-64 bg-background border-r-8 border-foreground z-40",
-          "lg:translate-x-0"
+          "fixed left-0 top-0 h-full bg-background border-r-8 border-foreground z-40"
         )}
       >
         <div className="flex flex-col h-full">
           {/* Logo Header */}
           <div className="p-4 border-b-8 border-foreground">
-            <div className="flex gap-3 items-center">
-              <div className="h-16 w-16 flex-shrink-0 flex items-center justify-center overflow-visible">
-                <EyeOfHorusIcon className="h-16 w-16 block" />
+            <div className="flex gap-3 items-center justify-center xl:justify-start">
+              <div className="h-12 w-12 xl:h-16 xl:w-16 flex-shrink-0 flex items-center justify-center overflow-visible">
+                <EyeOfHorusIcon className="h-12 w-12 xl:h-16 xl:w-16 block" />
               </div>
-              <div className="flex flex-col justify-center">
+              <div className="flex-col justify-center hidden xl:flex">
                 <h2 className="brutalist-title text-2xl leading-none m-0 p-0">
                   ALETHEIA
                 </h2>
@@ -196,19 +118,22 @@ export function Sidebar() {
                 <Link
                   key={item.name}
                   href={item.href}
+                  title={!isFullSize ? item.name : undefined}
                   className={cn(
-                    "flex items-center gap-3 px-6 py-4 border-b-4 border-foreground transition-all duration-150 brutalist-mono text-xs font-bold uppercase",
+                    "flex items-center gap-3 border-b-4 border-foreground transition-all duration-150 brutalist-mono text-xs font-bold uppercase",
+                    "px-0 justify-center xl:px-6 xl:justify-start",
+                    "py-4",
                     isActive
                       ? "bg-foreground text-background"
                       : "bg-background text-foreground hover:bg-foreground hover:text-background"
                   )}
                 >
-                  <item.icon className="h-4 w-4" />
-                  <span>{item.name}</span>
+                  <item.icon className="h-5 w-5 xl:h-4 xl:w-4 flex-shrink-0" />
+                  <span className="hidden xl:inline">{item.name}</span>
                   {item.badge && (
                     <Badge
                       variant="secondary"
-                      className="ml-auto h-5 px-2 text-xs"
+                      className="h-5 px-2 text-xs ml-auto hidden xl:flex"
                     >
                       {item.badge}
                     </Badge>
@@ -216,13 +141,13 @@ export function Sidebar() {
                   {item.href === "/feed" && unreadCount > 0 && (
                     <Badge
                       variant="destructive"
-                      className="ml-auto h-5 min-w-[20px] px-1 text-xs"
+                      className="h-5 min-w-[20px] px-1 text-xs ml-auto hidden xl:flex"
                     >
                       {unreadCount > 99 ? "99+" : unreadCount}
                     </Badge>
                   )}
                   {isActive && !item.badge && (
-                    <span className="ml-auto">→</span>
+                    <span className="ml-auto hidden xl:inline">→</span>
                   )}
                 </Link>
               );
@@ -230,7 +155,7 @@ export function Sidebar() {
           </nav>
 
           {/* Footer Info */}
-          <div className="p-6 border-t-8 border-foreground space-y-4">
+          <div className="p-4 xl:p-6 border-t-8 border-foreground space-y-4">
             {/* Theme Toggle */}
             <div className="flex justify-center">
               <ThemeToggle />

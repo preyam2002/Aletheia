@@ -444,8 +444,7 @@ export default function GraphPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto">
+      <>
           <Button
             variant="ghost"
             size="sm"
@@ -456,15 +455,13 @@ export default function GraphPage() {
             Back
           </Button>
           <LoadingState message="Loading market data..." size="lg" />
-        </div>
-      </div>
+      </>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto">
+      <>
           <Button
             variant="ghost"
             size="sm"
@@ -487,8 +484,7 @@ export default function GraphPage() {
 
   if (!market) {
     return (
-      <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto">
+      <>
           <Button
             variant="ghost"
             size="sm"
@@ -498,13 +494,12 @@ export default function GraphPage() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back
           </Button>
-          <ErrorState
-            title="Market Not Found"
-            message="The requested market could not be found."
-            type="error"
-          />
-        </div>
-      </div>
+            <ErrorState
+              title="Market Not Found"
+              message="The requested market could not be found."
+              type="error"
+            />
+      </>
     );
   }
 

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Wallet, ChevronDown, LogOut, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useBalance } from '@/hooks/useBalance';
 
 export function WalletButton() {
   const accounts = useAccounts();
@@ -20,9 +21,16 @@ export function WalletButton() {
   const { mutate: connect } = useConnectWallet();
   const { mutate: disconnect } = useDisconnectWallet();
   const { mutate: switchAccount } = useSwitchAccount();
+  const { balance, balanceLoading } = useBalance();
 
   const [showWalletModal, setShowWalletModal] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
+
+  // Format address: first 4 and last 4 characters
+  const formatAddress = (address: string) => {
+    if (address.length <= 8) return address;
+    return `${address.slice(0, 4)}...${address.slice(-4)}`;
+  };
 
   // If no account connected, show connect button
   if (!currentAccount) {
@@ -99,9 +107,14 @@ export function WalletButton() {
         className="gap-2"
       >
         <Wallet className="h-4 w-4" />
-        <span className="brutalist-mono text-xs">
-          {currentAccount.address.slice(0, 6)}...{currentAccount.address.slice(-4)}
-        </span>
+        <div className="flex flex-col items-start">
+          <span className="brutalist-mono text-xs font-bold">
+            {balanceLoading ? '...' : `${balance} SUI`}
+          </span>
+          <span className="brutalist-mono text-[10px] opacity-60 leading-none">
+            {formatAddress(currentAccount.address)}
+          </span>
+        </div>
         <ChevronDown className="h-3 w-3" />
       </Button>
 
@@ -122,8 +135,11 @@ export function WalletButton() {
                 <p className="brutalist-mono text-xs uppercase opacity-60 mb-2">
                   CONNECTED ACCOUNT
                 </p>
-                <p className="brutalist-mono text-xs font-bold break-all">
+                <p className="brutalist-mono text-xs font-bold break-all mb-2">
                   {currentAccount.address}
+                </p>
+                <p className="brutalist-mono text-xs opacity-60">
+                  Balance: {balanceLoading ? '...' : `${balance} SUI`}
                 </p>
               </div>
 

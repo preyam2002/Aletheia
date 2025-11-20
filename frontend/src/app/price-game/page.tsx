@@ -305,24 +305,7 @@ export default function PriceGamePage() {
     : 0;
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <Zap className="h-8 w-8 text-primary" />
-            <h1 className="text-4xl font-bold gradient-text-animated">
-              Price Prediction Game
-            </h1>
-          </div>
-          <p className="text-lg text-muted-foreground">
-            Predict if crypto prices will go UP or DOWN in 30 seconds! Powered by blockchain.
-          </p>
-
+    <>
           {/* Admin Info */}
           {isAdmin && (
             <Alert className="mt-4 border-primary/30 bg-primary/5">
@@ -335,7 +318,6 @@ export default function PriceGamePage() {
               </AlertDescription>
             </Alert>
           )}
-        </motion.div>
 
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Left Column - Stats */}
@@ -595,7 +577,6 @@ export default function PriceGamePage() {
             </Card>
           </div>
         </div>
-      </div>
-    </main>
+    </>
   );
 }

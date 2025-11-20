@@ -14,7 +14,8 @@ export function EyeOfHorusIcon({ className }: { className?: string }) {
   const { theme } = useTheme();
 
   // Use black logo on dark backgrounds, white logo on light backgrounds
-  const logoSrc = theme === "dark" ? "/logo-white.png" : "/logo-black.png";
+  const logoSrc =
+    theme === "dark" ? "/logo-white-v2.png" : "/logo-black-v2.png";
 
   return (
     <Image

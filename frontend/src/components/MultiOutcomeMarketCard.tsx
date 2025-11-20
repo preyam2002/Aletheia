@@ -62,14 +62,15 @@ export function MultiOutcomeMarketCard({
   };
 
   return (
-    <Link href={`/market/${market.marketId}`}>
+    <Link href={`/market/${market.marketId}`} className="h-full">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        whileHover={{ scale: 1.02 }}
+        whileHover={{ scale: 1.02, y: -4 }}
         transition={{ duration: 0.2 }}
+        className="h-full"
       >
-        <Card className="hover:border-primary/50 transition-all cursor-pointer">
+        <Card className="hover:border-primary/50 transition-all cursor-pointer h-full flex flex-col">
           <CardHeader className="pb-3">
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1">
@@ -96,7 +97,7 @@ export function MultiOutcomeMarketCard({
             </div>
           </CardHeader>
 
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-3 flex-1 flex flex-col">
             {/* Outcomes List */}
             <div className="space-y-2">
               {market.outcomes.map((outcome, index) => {

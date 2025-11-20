@@ -1,7 +1,6 @@
 'use client';
 
 import { useCurrentAccount } from '@mysten/dapp-kit';
-import { WalletButton } from '@/components/WalletButton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadingState } from '@/components/ui/loading-state';
 import { ErrorState } from '@/components/ui/error-state';
@@ -39,47 +38,21 @@ export default function PortfolioPage() {
 
   if (!account) {
     return (
-      <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex justify-between items-center mb-8">
-            <div>
-              <h1 className="text-4xl md:text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
-                My Portfolio
-              </h1>
-              <p className="text-lg md:text-xl text-muted-foreground">
-                Track your positions and performance
-              </p>
-            </div>
-            <WalletButton />
-          </div>
-          <Card className="">
-            <CardContent className="text-center py-12">
-              <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <p className="text-muted-foreground mb-4">
-                Please connect your wallet to view your portfolio
-              </p>
-              <WalletButton />
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+      <>
+        <Card className="">
+          <CardContent className="text-center py-12">
+            <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+            <p className="text-muted-foreground mb-4">
+              Please connect your wallet to view your portfolio
+            </p>
+          </CardContent>
+        </Card>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-          <div>
-            <h1 className="text-4xl md:text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
-              My Portfolio
-            </h1>
-            <p className="text-lg md:text-xl text-muted-foreground">
-              Track your positions and performance
-            </p>
-          </div>
-          <WalletButton />
-        </div>
+    <>
 
         {loading ? (
           <LoadingState message="Loading your portfolio..." size="lg" />
@@ -307,7 +280,6 @@ export default function PortfolioPage() {
             )}
           </>
         )}
-      </div>
-    </div>
+    </>
   );
 }

@@ -301,7 +301,6 @@ router.get('/:marketId/chart', async (req, res) => {
     // Return only probability changes over time
     // Aggregate trade data into time buckets without revealing individual trades
     const trades = market.trades || [];
-    const chartData = [];
 
     // Group trades by time interval
     const intervalMs = parseInterval(interval as string);

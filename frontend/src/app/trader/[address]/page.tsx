@@ -90,8 +90,7 @@ export default function TraderProfilePage() {
   const displayName = profile.username || `${address.slice(0, 6)}...${address.slice(-4)}`;
 
   return (
-    <div className="min-h-screen p-4 md:p-8 lg:ml-64">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <>
         {/* Back Button */}
         <Button variant="ghost" onClick={() => router.back()} className="mb-4">
           <ArrowLeft className="h-4 w-4 mr-2" />
@@ -206,7 +205,6 @@ export default function TraderProfilePage() {
         >
           <ActivityFeed address={address} limit={30} />
         </motion.div>
-      </div>
-    </div>
+    </>
   );
 }

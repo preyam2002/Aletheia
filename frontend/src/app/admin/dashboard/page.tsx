@@ -1035,7 +1035,7 @@ export default function AdminDashboard() {
                   No Oracle Activity
                 </h3>
                 <p className="text-gray-400">
-                  You haven't performed any oracle resolutions yet.
+                  You haven&apos;t performed any oracle resolutions yet.
                 </p>
               </div>
             )}

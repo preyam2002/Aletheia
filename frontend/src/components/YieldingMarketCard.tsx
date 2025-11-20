@@ -43,14 +43,15 @@ export function YieldingMarketCard({ market }: YieldingMarketCardProps) {
   const exampleYield = calculatePotentialYield(exampleBet);
 
   return (
-    <Link href={`/market/${market.marketId}`}>
+    <Link href={`/market/${market.marketId}`} className="h-full">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        whileHover={{ scale: 1.02 }}
+        whileHover={{ scale: 1.02, y: -4 }}
         transition={{ duration: 0.2 }}
+        className="h-full"
       >
-        <Card className="hover:border-primary/50 transition-all cursor-pointer relative overflow-hidden">
+        <Card className="hover:border-primary/50 transition-all cursor-pointer relative overflow-hidden h-full flex flex-col">
           {/* Yield Indicator Badge */}
           <div className="absolute top-3 right-3">
             <Badge className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white flex items-center gap-1">
@@ -81,7 +82,7 @@ export function YieldingMarketCard({ market }: YieldingMarketCardProps) {
             </div>
           </CardHeader>
 
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 flex-1 flex flex-col">
             {/* Probability Bar */}
             <div className="space-y-2">
               <div className="flex justify-between items-center text-sm">

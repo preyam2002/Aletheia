@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { TraderCard } from '@/components/TraderCard';
 import { useCurrentAccount } from '@mysten/dapp-kit';
 import { useDebounce } from '@/hooks/useDebounce';
-import { Logo } from '@/components/Logo';
 
 interface Trader {
   address: string;
@@ -145,27 +144,7 @@ export default function TradersPage() {
   };
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
-          <div className="flex items-center gap-4 mb-2">
-            <Logo size="md" animated={true} />
-            <div>
-              <div className="flex items-center gap-3">
-                <Users className="h-6 w-6 md:h-8 md:w-8 text-primary" />
-                <h1 className="text-3xl md:text-4xl font-bold gradient-text-animated">Traders</h1>
-              </div>
-              <p className="text-base md:text-lg text-muted-foreground mt-1">
-                Discover and follow the best prediction market traders
-              </p>
-            </div>
-          </div>
-        </motion.div>
+    <>
 
         {/* Search Bar */}
         <Card className="glassmorphic mb-6">
@@ -288,7 +267,7 @@ export default function TradersPage() {
               <TabsContent value="following" className="space-y-4">
                 {!account ? (
                   <div className="text-center py-8 text-muted-foreground">
-                    Connect your wallet to see who you're following
+                    Connect your wallet to see who you&apos;re following
                   </div>
                 ) : following.length > 0 ? (
                   <div className="grid gap-4 md:grid-cols-2">
@@ -334,11 +313,10 @@ export default function TradersPage() {
                     No traders found for &quot;{searchQuery}&quot;
                   </div>
                 )}
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </div>
-    </main>
+          </TabsContent>
+        </Tabs>
+      </CardContent>
+    </Card>
+    </>
   );
 }

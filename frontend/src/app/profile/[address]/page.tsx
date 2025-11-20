@@ -171,19 +171,18 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-6xl mx-auto text-center py-12">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-          <p className="text-muted-foreground mt-4">Loading profile...</p>
-        </div>
-      </main>
+      <>
+          <div className="text-center py-12">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            <p className="text-muted-foreground mt-4">Loading profile...</p>
+          </div>
+      </>
     );
   }
 
   if (!profile) {
     return (
-      <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-6xl mx-auto">
+      <>
           <Card className="glassmorphic">
             <CardContent className="p-12 text-center">
               <User className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -196,8 +195,7 @@ export default function ProfilePage() {
               </Link>
             </CardContent>
           </Card>
-        </div>
-      </main>
+      </>
     );
   }
 
@@ -205,8 +203,7 @@ export default function ProfilePage() {
   const isOwnProfile = account?.address === address;
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-6xl mx-auto">
+    <>
         {/* Back Button and Logo */}
         <div className="flex items-center justify-between mb-4">
           <Link href="/traders">
@@ -418,7 +415,6 @@ export default function ProfilePage() {
             </Tabs>
           </CardContent>
         </Card>
-      </div>
-    </main>
+    </>
   );
 }

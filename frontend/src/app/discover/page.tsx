@@ -281,14 +281,14 @@ export default function DiscoverPage() {
 
   if (loading) {
     return (
-      <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto flex items-center justify-center min-h-[50vh]">
-          <div className="text-center">
-            <Spinner size="lg" className="mx-auto mb-4" />
-            <p className="text-muted-foreground">Loading discovery data...</p>
+      <>
+          <div className="flex items-center justify-center min-h-[50vh]">
+            <div className="text-center">
+              <Spinner size="lg" className="mx-auto mb-4" />
+              <p className="text-muted-foreground">Loading discovery data...</p>
+            </div>
           </div>
-        </div>
-      </main>
+      </>
     );
   }
 
@@ -296,21 +296,8 @@ export default function DiscoverPage() {
   const filteredHot = filterMarkets(hotMarkets);
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-6"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-3">
-              <Search className="h-8 w-8 text-primary" />
-              <h1 className="text-4xl font-bold gradient-text-animated">
-                Discover Markets
-              </h1>
-            </div>
+    <>
+          <div className="flex items-center justify-end mb-2">
             <Button
               variant="outline"
               size="sm"
@@ -322,10 +309,6 @@ export default function DiscoverPage() {
               Refresh
             </Button>
           </div>
-          <p className="text-lg text-muted-foreground">
-            Find trending markets, explore categories, and discover opportunities
-          </p>
-        </motion.div>
 
         {/* Quick Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
@@ -860,7 +843,6 @@ export default function DiscoverPage() {
             </div>
           </TabsContent>
         </Tabs>
-      </div>
-    </main>
+    </>
   );
 }

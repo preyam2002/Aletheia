@@ -13,7 +13,11 @@ import { Spinner } from "@/components/ui/spinner";
 
 type FilterType = "all" | "active" | "resolved";
 
-export function MarketList() {
+interface MarketListProps {
+  leftAction?: React.ReactNode;
+}
+
+export function MarketList({ leftAction }: MarketListProps) {
   const { markets, loading, error, refetch } = useMarkets();
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<FilterType>("all");
@@ -84,8 +88,11 @@ export function MarketList() {
 
   return (
     <div>
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 pb-6 border-b-8 border-foreground">
-        <h2 className="brutalist-title text-3xl">PREDICTION MARKETS</h2>
+      <h2 className="brutalist-title text-3xl mb-6 pb-4 border-b-8 border-foreground">
+        PREDICTION MARKETS
+      </h2>
+      <div className="flex flex-col md:flex-row justify-center items-center mb-6 gap-4 pb-6 border-b-8 border-foreground">
+        {leftAction && <div>{leftAction}</div>}
         <Button
           onClick={async () => {
             setIsRefreshing(true);
@@ -142,7 +149,7 @@ export function MarketList() {
         </Tabs>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 auto-rows-fr">
         {filteredMarkets.map((market) => {
           // Render appropriate card based on market type
           const marketType = (market as any).marketType || "binary";

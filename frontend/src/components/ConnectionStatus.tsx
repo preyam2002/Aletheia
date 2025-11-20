@@ -20,7 +20,6 @@ export function ConnectionStatus() {
       {connected ? (
         <>
           <Wifi className="h-3 w-3" />
-          <span>Live</span>
         </>
       ) : (
         <>

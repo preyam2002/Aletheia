@@ -1,6 +1,5 @@
 'use client';
 
-import { WalletButton } from '@/components/WalletButton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ExternalLink, CreditCard, Wallet, ArrowRight } from 'lucide-react';
@@ -35,19 +34,7 @@ const exchanges = [
 
 export default function BuySuiPage() {
   return (
-    <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-          <div>
-            <h1 className="text-4xl md:text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
-              How to Buy SUI
-            </h1>
-            <p className="text-lg md:text-xl text-muted-foreground">
-              Get started with Aletheia in 3 easy steps
-            </p>
-          </div>
-          <WalletButton />
-        </div>
+    <>
 
         {/* Quick Steps */}
         <div className="grid gap-6 mb-8">
@@ -211,7 +198,6 @@ export default function BuySuiPage() {
             </Button>
           </Link>
         </div>
-      </div>
-    </div>
+    </>
   );
 }

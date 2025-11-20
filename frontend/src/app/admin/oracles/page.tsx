@@ -199,8 +199,7 @@ export default function OracleManagementPage() {
   };
 
   return (
-    <main className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-7xl mx-auto">
+    <>
         {/* Admin Navigation */}
         <AdminNav />
 
@@ -568,7 +567,6 @@ export default function OracleManagementPage() {
             ))}
           </div>
         )}
-      </div>
-    </main>
+    </>
   );
 }
