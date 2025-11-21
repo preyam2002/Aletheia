@@ -5,6 +5,8 @@
 module aletheia::sealed_lmsr;
 
 use aletheia::math;
+use aletheia::protocol_treasury::{Self, ProtocolTreasury};
+use aletheia::oracle::OracleCapability;
 use std::string::String;
 use sui::balance::{Self, Balance};
 use sui::bls12381::{Self, G1};
@@ -31,9 +33,6 @@ const EDecryptionFailed: u64 = 13;
 const EInvalidTradeData: u64 = 14;
 const EInvalidThreshold: u64 = 15;
 
-// Fee configuration (in basis points: 30 = 0.3%)
-const TRADING_FEE_BPS: u64 = 30;
-
 // Market parameter limits (in MIST)
 const MIN_LIQUIDITY_PARAM: u64 = 1_000_000;
 const MAX_LIQUIDITY_PARAM: u64 = 10_000_000_000_000;
@@ -50,18 +49,7 @@ public struct EncryptedObject has store, copy, drop {
     nonce: vector<u8>,
 }
 
-/// Protocol treasury for collecting trading fees
-public struct SealedProtocolTreasury has key {
-    id: UID,
-    balance: Balance<SUI>,
-    total_fees_collected: u64,
-    admin: address,
-}
-
-/// Admin capability for managing protocol fees
-public struct SealedAdminCap has key, store {
-    id: UID,
-}
+// Uses shared ProtocolTreasury and OracleCapability modules
 
 /// Sealed LMSR Market - all trades are encrypted
 public struct SealedLMSRMarket has key {
@@ -118,12 +106,7 @@ public struct SealedTradeExecuted has copy, drop {
     // NO individual price
 }
 
-public struct SealedFeeCollected has copy, drop {
-    market_id: ID,
-    fee_amount: u64,
-    total_market_fees: u64,
-    // NO trader address
-}
+// FeeCollected events are now in protocol_treasury module
 
 public struct SealedMarketResolved has copy, drop {
     market_id: ID,
@@ -131,20 +114,9 @@ public struct SealedMarketResolved has copy, drop {
     final_yes_probability: u64,
 }
 
-/// Initialize protocol treasury
-fun init(ctx: &mut TxContext) {
-    let treasury = SealedProtocolTreasury {
-        id: object::new(ctx),
-        balance: balance::zero(),
-        total_fees_collected: 0,
-        admin: ctx.sender(),
-    };
-    transfer::share_object(treasury);
-
-    let admin_cap = SealedAdminCap {
-        id: object::new(ctx),
-    };
-    transfer::transfer(admin_cap, ctx.sender());
+/// Initialize module - nothing needed, treasury and oracle are managed separately
+fun init(_ctx: &mut TxContext) {
+    // Treasury and oracle capabilities are created by their respective modules
 }
 
 /// Create a sealed LMSR market with SEAL encryption
@@ -215,7 +187,7 @@ public fun create_sealed_market(
 /// side: 1 = YES, 0 = NO
 public fun execute_sealed_trade(
     market: &mut SealedLMSRMarket,
-    treasury: &mut SealedProtocolTreasury,
+    treasury: &mut ProtocolTreasury,
     encrypted_trade: vector<u8>, // BCS-encoded EncryptedObject
     derived_keys: vector<vector<u8>>, // From SEAL key servers
     payment: Coin<SUI>,
@@ -266,7 +238,7 @@ public fun execute_sealed_trade(
     let price = if (new_cost > current_cost) { new_cost - current_cost } else { 1 };
 
     // Calculate fee
-    let fee = calculate_fee(price);
+    let fee = protocol_treasury::calculate_fee(price);
     let total_cost = price + fee;
 
     // Check payment
@@ -277,8 +249,15 @@ public fun execute_sealed_trade(
     let mut payment_balance = coin::into_balance(payment);
     let fee_balance = balance::split(&mut payment_balance, fee);
     balance::join(&mut market.balance, payment_balance);
-    balance::join(&mut treasury.balance, fee_balance);
-    treasury.total_fees_collected = treasury.total_fees_collected + fee;
+
+    // Collect fee to treasury
+    let trader = ctx.sender();
+    protocol_treasury::collect_fee_from_balance(
+        treasury,
+        object::uid_to_inner(&market.id),
+        trader,
+        fee_balance,
+    );
     market.total_fees_paid = market.total_fees_paid + fee;
 
     // Update market state
@@ -312,16 +291,12 @@ public fun execute_sealed_trade(
         timestamp: ctx.epoch_timestamp_ms(),
     });
 
-    event::emit(SealedFeeCollected {
-        market_id: object::uid_to_inner(&market.id),
-        fee_amount: fee,
-        total_market_fees: market.total_fees_paid,
-    });
+    // FeeCollected event is emitted by protocol_treasury module
 }
 
 /// Resolve sealed market
 public fun resolve_sealed_market(
-    _cap: &SealedAdminCap,
+    _oracle_cap: &OracleCapability,
     market: &mut SealedLMSRMarket,
     outcome: bool,
     ctx: &mut TxContext,
@@ -472,13 +447,6 @@ fun parse_u64_le(bytes: &vector<u8>, offset: u64): u64 {
 }
 
 // ========== LMSR Math Functions ==========
-
-fun calculate_fee(price: u64): u64 {
-    let price_u128 = (price as u128);
-    let fee_bps_u128 = (TRADING_FEE_BPS as u128);
-    let fee_u128 = (price_u128 * fee_bps_u128) / 10000;
-    (fee_u128 as u64)
-}
 
 fun calculate_cost(b_mist: u64, q_yes_mist: u64, q_no_mist: u64): u64 {
     let b_fixed = math::to_fixed_from_mist(b_mist);

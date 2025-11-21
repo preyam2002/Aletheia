@@ -4,6 +4,8 @@
 module aletheia::lmsr_market;
 
 use aletheia::math;
+use aletheia::protocol_treasury::{Self, ProtocolTreasury};
+use aletheia::oracle::{Self, OracleCapability};
 use std::string::String;
 use sui::balance::{Self, Balance};
 use sui::coin::{Self, Coin};
@@ -27,31 +29,10 @@ const EInvalidOutcome: u64 = 11;
 const EInvalidOutcomeCount: u64 = 12;
 const ENotYetResolvable: u64 = 13;
 
-// Fee configuration (in basis points: 30 = 0.3%)
-const TRADING_FEE_BPS: u64 = 30;
-
 // Market parameter limits (in MIST)
 const MIN_LIQUIDITY_PARAM: u64 = 1_000_000; // 0.001 SUI minimum
 const MAX_LIQUIDITY_PARAM: u64 = 10_000_000_000_000; // 10,000 SUI maximum
 const MIN_TRADE_QUANTITY: u64 = 1_000_000; // 0.001 SUI minimum trade size
-
-/// Protocol treasury for collecting trading fees
-public struct ProtocolTreasury has key {
-    id: UID,
-    balance: Balance<SUI>,
-    total_fees_collected: u64,
-    admin: address,
-}
-
-/// Admin capability for managing protocol fees
-public struct AdminCap has key, store {
-    id: UID,
-}
-
-/// Oracle capability for market resolution
-public struct OracleCapability has key, store {
-    id: UID,
-}
 
 /// Unified LMSR Market supporting N outcomes
 /// For binary markets: outcomes = ["YES", "NO"] (N=2)
@@ -114,18 +95,6 @@ public struct SharesSold has copy, drop {
     new_probability: u64,
 }
 
-public struct FeeCollected has copy, drop {
-    market_id: ID,
-    trader: address,
-    fee_amount: u64,
-    total_market_fees: u64,
-}
-
-public struct FeesWithdrawn has copy, drop {
-    admin: address,
-    amount: u64,
-    remaining_balance: u64,
-}
 
 public struct MarketResolved has copy, drop {
     market_id: ID,
@@ -140,34 +109,9 @@ public struct ResolutionRequested has copy, drop {
     walrus_cid: String,
 }
 
-/// Initialize module and create capabilities
-fun init(ctx: &mut TxContext) {
-    let sender = ctx.sender();
-
-    // Create and share protocol treasury
-    let treasury = ProtocolTreasury {
-        id: object::new(ctx),
-        balance: balance::zero(),
-        total_fees_collected: 0,
-        admin: sender,
-    };
-    transfer::share_object(treasury);
-
-    // Transfer oracle capability to deployer
-    transfer::public_transfer(
-        OracleCapability {
-            id: object::new(ctx),
-        },
-        sender,
-    );
-
-    // Transfer admin capability to deployer
-    transfer::public_transfer(
-        AdminCap {
-            id: object::new(ctx),
-        },
-        sender,
-    );
+/// Initialize module - nothing needed, treasury and oracle are managed separately
+fun init(_ctx: &mut TxContext) {
+    // Treasury and oracle capabilities are created by their respective modules
 }
 
 /// Create a market with N outcomes
@@ -266,13 +210,6 @@ public fun create_binary_market(
     );
 }
 
-/// Calculate trading fee from a price
-fun calculate_fee(price: u64): u64 {
-    let price_u128 = (price as u128);
-    let fee_bps_u128 = (TRADING_FEE_BPS as u128);
-    let fee_u128 = (price_u128 * fee_bps_u128) / 10000;
-    (fee_u128 as u64)
-}
 
 /// Calculate initial cost: C(0,0,...,0) = b * ln(N)
 fun calculate_initial_cost(b_mist: u64, n: u64): u64 {
@@ -358,7 +295,7 @@ public fun buy_shares(
     let price = calculate_cost_for_shares(market, outcome_index, quantity);
 
     // Calculate fee
-    let fee = calculate_fee(price);
+    let fee = protocol_treasury::calculate_fee(price);
     let total_cost = price + fee;
 
     // Check payment
@@ -369,8 +306,14 @@ public fun buy_shares(
     let mut payment_balance = coin::into_balance(payment);
     let fee_balance = balance::split(&mut payment_balance, fee);
     balance::join(&mut market.balance, payment_balance);
-    balance::join(&mut treasury.balance, fee_balance);
-    treasury.total_fees_collected = treasury.total_fees_collected + fee;
+
+    // Collect fee to treasury
+    protocol_treasury::collect_fee_from_balance(
+        treasury,
+        object::uid_to_inner(&market.id),
+        buyer,
+        fee_balance,
+    );
     market.total_fees_paid = market.total_fees_paid + fee;
 
     // Update outcome shares
@@ -405,13 +348,7 @@ public fun buy_shares(
         fee,
         new_probability: probability,
     });
-
-    event::emit(FeeCollected {
-        market_id: object::uid_to_inner(&market.id),
-        trader: buyer,
-        fee_amount: fee,
-        total_market_fees: market.total_fees_paid,
-    });
+    // FeeCollected event is emitted by protocol_treasury module
 }
 
 /// Convenience functions for binary markets
@@ -478,7 +415,7 @@ public fun sell_shares(
     let refund_before_fee = if (current_cost > new_cost) { current_cost - new_cost } else { 1 };
 
     // Calculate fee
-    let fee = calculate_fee(refund_before_fee);
+    let fee = protocol_treasury::calculate_fee(refund_before_fee);
     let refund_after_fee = if (refund_before_fee > fee) { refund_before_fee - fee } else { 0 };
 
     // Update user shares
@@ -504,8 +441,12 @@ public fun sell_shares(
     // Add fee to treasury
     if (fee > 0) {
         let fee_balance = balance::split(&mut market.balance, fee);
-        balance::join(&mut treasury.balance, fee_balance);
-        treasury.total_fees_collected = treasury.total_fees_collected + fee;
+        protocol_treasury::collect_fee_from_balance(
+            treasury,
+            object::uid_to_inner(&market.id),
+            seller,
+            fee_balance,
+        );
         market.total_fees_paid = market.total_fees_paid + fee;
     };
 
@@ -521,15 +462,7 @@ public fun sell_shares(
         fee,
         new_probability: probability,
     });
-
-    if (fee > 0) {
-        event::emit(FeeCollected {
-            market_id: object::uid_to_inner(&market.id),
-            trader: seller,
-            fee_amount: fee,
-            total_market_fees: market.total_fees_paid,
-        });
-    };
+    // FeeCollected event is emitted by protocol_treasury module
 }
 
 /// Convenience functions for binary markets
@@ -692,53 +625,7 @@ public fun reclaim_liquidity(market: &mut LMSRMarket, ctx: &mut TxContext) {
     };
 }
 
-/// Withdraw protocol fees (admin only)
-#[allow(lint(self_transfer))]
-public fun withdraw_fees(
-    treasury: &mut ProtocolTreasury,
-    _admin_cap: &AdminCap,
-    amount: u64,
-    ctx: &mut TxContext,
-) {
-    let available = balance::value(&treasury.balance);
-    assert!(amount <= available, EInsufficientFees);
-
-    let withdrawal = balance::split(&mut treasury.balance, amount);
-    let withdrawal_coin = coin::from_balance(withdrawal, ctx);
-
-    let recipient = ctx.sender();
-    transfer::public_transfer(withdrawal_coin, recipient);
-
-    event::emit(FeesWithdrawn {
-        admin: recipient,
-        amount,
-        remaining_balance: balance::value(&treasury.balance),
-    });
-}
-
-/// Withdraw all protocol fees (admin only)
-#[allow(lint(self_transfer))]
-public fun withdraw_all_fees(
-    treasury: &mut ProtocolTreasury,
-    admin_cap: &AdminCap,
-    ctx: &mut TxContext,
-) {
-    let amount = balance::value(&treasury.balance);
-    if (amount > 0) {
-        withdraw_fees(treasury, admin_cap, amount, ctx);
-    };
-}
-
-/// Update treasury admin (current admin only)
-public fun update_treasury_admin(
-    treasury: &mut ProtocolTreasury,
-    _admin_cap: &AdminCap,
-    new_admin: address,
-    ctx: &TxContext,
-) {
-    assert!(treasury.admin == ctx.sender(), ENotAdmin);
-    treasury.admin = new_admin;
-}
+// Treasury management functions are now in protocol_treasury module
 
 /// View functions
 public fun get_probability(market: &LMSRMarket, outcome_index: u64): u64 {
@@ -788,17 +675,7 @@ public fun get_resolve_time(market: &LMSRMarket): u64 {
     market.resolve_time
 }
 
-public fun get_treasury_balance(treasury: &ProtocolTreasury): u64 {
-    balance::value(&treasury.balance)
-}
-
-public fun get_total_fees_collected(treasury: &ProtocolTreasury): u64 {
-    treasury.total_fees_collected
-}
-
-public fun get_treasury_admin(treasury: &ProtocolTreasury): address {
-    treasury.admin
-}
+// Treasury view functions are now in protocol_treasury module
 
 public fun get_market_fees_paid(market: &LMSRMarket): u64 {
     market.total_fees_paid
@@ -806,31 +683,8 @@ public fun get_market_fees_paid(market: &LMSRMarket): u64 {
 
 // Test helpers
 #[test_only]
-public fun create_oracle_capability_for_testing(ctx: &mut TxContext): OracleCapability {
-    OracleCapability {
-        id: object::new(ctx),
-    }
-}
-
-#[test_only]
-public fun destroy_oracle_capability_for_testing(cap: OracleCapability) {
-    let OracleCapability { id } = cap;
-    object::delete(id);
-}
-
-#[test_only]
-public fun share_treasury_for_testing(treasury: ProtocolTreasury) {
-    transfer::share_object(treasury);
-}
-
-#[test_only]
 public fun market_balance_for_testing(market: &LMSRMarket): u64 {
     balance::value(&market.balance)
-}
-
-#[test_only]
-public fun treasury_balance_for_testing(treasury: &ProtocolTreasury): u64 {
-    balance::value(&treasury.balance)
 }
 
 #[test_only]
@@ -841,14 +695,4 @@ public fun market_liquidity_for_testing(market: &LMSRMarket): u64 {
 #[test_only]
 public fun market_outcome_shares_for_testing(market: &LMSRMarket, outcome_index: u64): u64 {
     *vec_map::get(&market.outcome_shares, &outcome_index)
-}
-
-#[test_only]
-public fun create_treasury_for_testing(ctx: &mut TxContext): ProtocolTreasury {
-    ProtocolTreasury {
-        id: object::new(ctx),
-        balance: balance::zero(),
-        total_fees_collected: 0,
-        admin: ctx.sender(),
-    }
 }

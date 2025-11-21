@@ -1,7 +1,8 @@
 /// Early Resolution Module using SEAL for encrypted evidence
 module aletheia::early_resolution;
 
-use aletheia::lmsr_market::{Self, LMSRMarket, OracleCapability};
+use aletheia::lmsr_market::{Self, LMSRMarket};
+use aletheia::oracle::OracleCapability;
 use std::string::String;
 use sui::event;
 
