@@ -72,7 +72,7 @@ async fn main() -> anyhow::Result<()> {
 
     // Initialize clients
     let sui_client = sui_client::EnclaveClient::new(&sui_rpc, &package_id).await?;
-    let seal_client = seal::SealClient::new();
+    let seal_client = seal::SealClient::new(&sui_rpc, &package_id);
 
     // Create shared state
     let state = Arc::new(AppState {
