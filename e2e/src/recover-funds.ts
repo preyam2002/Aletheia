@@ -131,7 +131,7 @@ async function requestResolution(marketId: string): Promise<void> {
 
   const tx = new Transaction();
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::request_resolution`,
+    target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
     arguments: [tx.object(marketId)],
   });
 
@@ -165,7 +165,7 @@ async function resolveMarket(marketId: string, outcome: boolean): Promise<void> 
 
   const tx = new Transaction();
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::resolve_market`,
+    target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
       tx.object(marketId),
       tx.pure.bool(outcome),
@@ -198,7 +198,7 @@ async function tryRedeem(marketId: string): Promise<boolean> {
   try {
     const tx = new Transaction();
     tx.moveCall({
-      target: `${PACKAGE_ID}::lmsr_simple::redeem`,
+      target: `${PACKAGE_ID}::lmsr_market::redeem`,
       arguments: [tx.object(marketId)],
     });
 

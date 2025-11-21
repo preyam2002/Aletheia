@@ -49,7 +49,7 @@ export class AutoDistributionService {
     try {
       console.log(`🔍 Finding participants for market ${marketId}...`);
 
-      const eventType = `${this.packageId}::lmsr_simple::SharesPurchased`;
+      const eventType = `${this.packageId}::lmsr_market::SharesPurchased`;
       let cursor: any = null;
       let hasNextPage = true;
 
@@ -142,14 +142,14 @@ export class AutoDistributionService {
       if (outcome) {
         // YES won - check YES shares
         const result = tx.moveCall({
-          target: `${this.packageId}::lmsr_simple::get_user_yes_shares`,
+          target: `${this.packageId}::lmsr_market::get_user_yes_shares`,
           arguments: [tx.object(marketId), tx.pure.address(user)],
         });
         tx.transferObjects([result], user);
       } else {
         // NO won - check NO shares
         const result = tx.moveCall({
-          target: `${this.packageId}::lmsr_simple::get_user_no_shares`,
+          target: `${this.packageId}::lmsr_market::get_user_no_shares`,
           arguments: [tx.object(marketId), tx.pure.address(user)],
         });
         tx.transferObjects([result], user);
@@ -178,7 +178,7 @@ export class AutoDistributionService {
       // Note: The redeem function uses ctx.sender(), so we need to call it as the oracle
       // and it will transfer SUI to the user
       tx.moveCall({
-        target: `${this.packageId}::lmsr_simple::redeem_for_user`,
+        target: `${this.packageId}::lmsr_market::redeem_for_user`,
         arguments: [tx.object(marketId), tx.pure.address(user)],
       });
 
@@ -373,7 +373,7 @@ export class AutoDistributionService {
       const tx = new Transaction();
 
       tx.moveCall({
-        target: `${this.packageId}::lmsr_simple::reclaim_liquidity`,
+        target: `${this.packageId}::lmsr_market::reclaim_liquidity`,
         arguments: [tx.object(marketId)],
       });
 

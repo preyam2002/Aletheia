@@ -40,10 +40,13 @@ export class ResolutionService {
     confidence: number
   ): Promise<string> {
     const startTime = Date.now();
+    // Convert boolean outcome to winning_outcome index (0 = YES/true, 1 = NO/false)
+    const winningOutcome = outcome ? 0 : 1;
+
     console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
     console.log("📝 [RESOLUTION] Submitting resolution...");
     console.log(`   Market ID: ${marketId}`);
-    console.log(`   Outcome: ${outcome ? "YES" : "NO"}`);
+    console.log(`   Outcome: ${outcome ? "YES" : "NO"} (index: ${winningOutcome})`);
     console.log(`   Confidence: ${(confidence * 100).toFixed(2)}%`);
 
     const packageId = process.env.PACKAGE_ID;
@@ -59,17 +62,17 @@ export class ResolutionService {
     }
 
     console.log("📝 [RESOLUTION] Building transaction...");
-    console.log(`   Target: ${packageId}::lmsr_simple::resolve_market`);
+    console.log(`   Target: ${packageId}::lmsr_market::resolve_market`);
     console.log(`   Oracle Cap ID: ${oracleCapId}`);
     
     const tx = new Transaction();
 
-    // Use LMSR market resolution
+    // Use LMSR market resolution with winning_outcome index
     tx.moveCall({
-      target: `${packageId}::lmsr_simple::resolve_market`,
+      target: `${packageId}::lmsr_market::resolve_market`,
       arguments: [
         tx.object(marketId),
-        tx.pure.bool(outcome),
+        tx.pure.u64(winningOutcome),
         tx.object(oracleCapId),
       ],
     });

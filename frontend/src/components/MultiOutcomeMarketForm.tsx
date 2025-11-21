@@ -94,7 +94,7 @@ export function MultiOutcomeMarketForm() {
       // Note: This requires the AdminCap - in production, check if user has admin cap
       // For now, this will fail if user doesn't have AdminCap
       tx.moveCall({
-        target: `${MULTI_OUTCOME_PACKAGE_ID}::multi_outcome_lmsr::create_market`,
+        target: `${MULTI_OUTCOME_PACKAGE_ID}::lmsr_market::create_market`,
         arguments: [
           tx.pure.string(statement),
           tx.pure.vector('string', filledOutcomes),

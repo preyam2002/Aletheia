@@ -592,7 +592,7 @@ export class EarlyResolutionHandler {
     try {
       // Poll for both early resolution and regular resolution events
       const earlyEventType = `${this.packageId}::early_resolution::EarlyResolutionRequested`;
-      const regularEventType = `${this.packageId}::lmsr_simple::ResolutionRequested`;
+      const regularEventType = `${this.packageId}::lmsr_market::ResolutionRequested`;
 
       const earlyCursor = await cursorDbClient.getLatestCursor(earlyEventType);
       const earlyResult = await this.executeEventJob(
@@ -656,7 +656,7 @@ export class EarlyResolutionHandler {
     console.log(
       `   Event types:` +
         `\n     - ${this.packageId}::early_resolution::EarlyResolutionRequested` +
-        `\n     - ${this.packageId}::lmsr_simple::ResolutionRequested`
+        `\n     - ${this.packageId}::lmsr_market::ResolutionRequested`
     );
     console.log(`   Polling interval: ${this.pollingIntervalMs}ms`);
     console.log(`   Oracle Cap ID: ${this.oracleCapId}`);

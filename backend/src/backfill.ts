@@ -44,7 +44,7 @@ async function backfillEvents() {
     console.log("\n📡 Querying MarketCreated events...");
     const marketEvents = await client.queryEvents({
       query: {
-        MoveEventType: `${PACKAGE_ID}::lmsr_simple::MarketCreated`,
+        MoveEventType: `${PACKAGE_ID}::lmsr_market::MarketCreated`,
       },
       limit: 50,
     });
@@ -55,8 +55,10 @@ async function backfillEvents() {
       const parsedEvent = event.parsedJson as {
         market_id: string;
         statement: string;
+        outcomes: string[];
+        outcome_count: number;
         liquidity_param: number;
-        max_loss: number;
+        initial_funding: number;
       };
 
       console.log(`\n📝 Processing market: ${parsedEvent.market_id}`);
@@ -99,7 +101,9 @@ async function backfillEvents() {
         resolveTime,
         walrusCid,
         liquidityParam: parsedEvent.liquidity_param,
-        maxLoss: parsedEvent.max_loss,
+        initialFunding: parsedEvent.initial_funding,
+        outcomes: parsedEvent.outcomes,
+        outcomeCount: parsedEvent.outcome_count,
         isResolved: false,
       });
 
@@ -121,7 +125,7 @@ async function backfillEvents() {
     console.log("\n📡 Querying SharesPurchased events...");
     const tradeEvents = await client.queryEvents({
       query: {
-        MoveEventType: `${PACKAGE_ID}::lmsr_simple::SharesPurchased`,
+        MoveEventType: `${PACKAGE_ID}::lmsr_market::SharesPurchased`,
       },
       limit: 100,
     });
@@ -132,16 +136,14 @@ async function backfillEvents() {
       const parsedEvent = event.parsedJson as {
         market_id: string;
         buyer: string;
-        side: boolean;
+        outcome_index: number;
         quantity: number;
         cost: number;
         new_probability: number;
       };
 
       console.log(
-        `\n💰 Processing trade: ${parsedEvent.side ? "YES" : "NO"} x${
-          parsedEvent.quantity
-        }`
+        `\n💰 Processing trade: Outcome ${parsedEvent.outcome_index} x${parsedEvent.quantity}`
       );
 
       // Check if trade already exists
@@ -158,12 +160,14 @@ async function backfillEvents() {
       await new Trade({
         marketId: parsedEvent.market_id,
         trader: parsedEvent.buyer,
-        side: parsedEvent.side,
+        outcomeIndex: parsedEvent.outcome_index,
+        side: parsedEvent.outcome_index === 0, // For backward compatibility
         quantity: parsedEvent.quantity,
         cost: parsedEvent.cost,
         timestamp: parseInt(event.timestampMs || "0"),
         txDigest: event.id.txDigest,
         probabilityAfter: parsedEvent.new_probability,
+        isSell: false,
       }).save();
 
       // Fetch current market state for qYes and qNo

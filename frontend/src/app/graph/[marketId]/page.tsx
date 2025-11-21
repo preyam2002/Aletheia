@@ -248,7 +248,7 @@ export default function GraphPage() {
 
     if (buyingSide) {
       tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_simple::buy_yes`,
+        target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
         arguments: [
           tx.object(marketId),
           tx.object(treasuryId),
@@ -258,7 +258,7 @@ export default function GraphPage() {
       });
     } else {
       tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_simple::buy_no`,
+        target: `${PACKAGE_ID}::lmsr_market::buy_no`,
         arguments: [
           tx.object(marketId),
           tx.object(treasuryId),
@@ -386,7 +386,7 @@ export default function GraphPage() {
 
     if (sellingSide) {
       tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_simple::sell_yes`,
+        target: `${PACKAGE_ID}::lmsr_market::sell_yes`,
         arguments: [
           tx.object(marketId),
           tx.object(treasuryId),
@@ -395,7 +395,7 @@ export default function GraphPage() {
       });
     } else {
       tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_simple::sell_no`,
+        target: `${PACKAGE_ID}::lmsr_market::sell_no`,
         arguments: [
           tx.object(marketId),
           tx.object(treasuryId),

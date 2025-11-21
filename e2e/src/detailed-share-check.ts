@@ -34,7 +34,7 @@ async function getSharePurchases(): Promise<SharePurchase[]> {
   while (hasMore) {
     const result = await suiClient.queryEvents({
       query: {
-        MoveEventType: `${PACKAGE_ID}::lmsr_simple::SharesPurchased`,
+        MoveEventType: `${PACKAGE_ID}::lmsr_market::SharesPurchased`,
       },
       cursor: cursor ?? undefined,
       limit: 50,

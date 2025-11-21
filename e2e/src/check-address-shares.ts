@@ -36,7 +36,7 @@ async function getUserShares(marketId: string, address: string, side: boolean): 
     const functionName = side ? "get_user_yes_shares" : "get_user_no_shares";
     const tx = new Transaction();
     tx.moveCall({
-      target: `${PACKAGE_ID}::lmsr_simple::${functionName}`,
+      target: `${PACKAGE_ID}::lmsr_market::${functionName}`,
       arguments: [tx.object(marketId), tx.pure.address(address)],
     });
 
@@ -95,7 +95,7 @@ async function main() {
   while (hasMore) {
     const result = await suiClient.queryEvents({
       query: {
-        MoveEventType: `${PACKAGE_ID}::lmsr_simple::MarketCreated`,
+        MoveEventType: `${PACKAGE_ID}::lmsr_market::MarketCreated`,
       },
       cursor: cursor ?? undefined,
       limit: 50,
