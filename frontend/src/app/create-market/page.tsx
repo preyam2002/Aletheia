@@ -1,159 +1,66 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
-import { AlertCircle, Target, TrendingUp, Binary, Sparkles } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AlertCircle, Binary, Target, Shield } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { BinaryMarketForm } from "@/components/BinaryMarketForm";
-import { MultiOutcomeMarketForm } from "@/components/MultiOutcomeMarketForm";
-import { PricePredictionMarketForm } from "@/components/PricePredictionMarketForm";
-import { YieldingMarketForm } from "@/components/YieldingMarketForm";
+import { UnifiedMarketForm } from "@/components/UnifiedMarketForm";
+import { useAdmin } from "@/contexts/AdminContext";
+import { Spinner } from "@/components/ui/spinner";
 
 export default function CreateMarketPage() {
-  const [activeTab, setActiveTab] = useState("binary");
+  const { isAdmin } = useAdmin();
+  const router = useRouter();
+
+  // Redirect non-admins to home page
+  useEffect(() => {
+    if (isAdmin === false) {
+      router.push("/");
+    }
+  }, [isAdmin, router]);
+
+  // Show loading state while checking admin status
+  if (isAdmin === undefined || isAdmin === false) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5" />
+              Access Restricted
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col items-center gap-4">
+              <Spinner size="lg" />
+              <p className="text-sm text-muted-foreground text-center">
+                Checking permissions...
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <>
-
         {/* Info Alert */}
         <Alert className="mb-6">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            <strong>Market Types:</strong> Binary markets are for YES/NO questions. Multi-outcome markets
-            support 2-10 possible outcomes. Price prediction markets forecast cryptocurrency prices.
-            Yielding markets earn 5% APR on all bets. Multi-outcome, price prediction, and yielding markets
-            may require admin permissions.
+            <strong>Admin Only:</strong> Market creation is restricted to administrators. Start with a binary YES/NO market
+            or add custom outcomes for multi-outcome markets (2-10 options). Sealed markets provide privacy for traders.
           </AlertDescription>
         </Alert>
 
-        {/* Market Type Tabs */}
-        <Card className="">
-          <CardContent className="p-6">
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-              <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 h-auto p-1 bg-muted/50">
-                <TabsTrigger
-                  value="binary"
-                  className="flex flex-col items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                >
-                  <Binary className="h-5 w-5" />
-                  <div className="text-center">
-                    <div className="font-semibold">Binary Market</div>
-                    <div className="text-xs opacity-80">YES/NO questions</div>
-                  </div>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="multi-outcome"
-                  className="flex flex-col items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                >
-                  <Target className="h-5 w-5" />
-                  <div className="text-center">
-                    <div className="font-semibold flex items-center gap-1 justify-center">
-                      Multi-Outcome
-                      <Badge variant="secondary" className="text-[10px] px-1 py-0">Admin</Badge>
-                    </div>
-                    <div className="text-xs opacity-80">2-10 outcomes</div>
-                  </div>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="price-prediction"
-                  className="flex flex-col items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                >
-                  <TrendingUp className="h-5 w-5" />
-                  <div className="text-center">
-                    <div className="font-semibold flex items-center gap-1 justify-center">
-                      Price Prediction
-                      <Badge variant="secondary" className="text-[10px] px-1 py-0">Admin</Badge>
-                    </div>
-                    <div className="text-xs opacity-80">Crypto prices</div>
-                  </div>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="yielding"
-                  className="flex flex-col items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                >
-                  <Sparkles className="h-5 w-5" />
-                  <div className="text-center">
-                    <div className="font-semibold flex items-center gap-1 justify-center">
-                      Yielding Market
-                      <Badge className="text-[10px] px-1 py-0 bg-gradient-to-r from-yellow-500 to-orange-500">5% APR</Badge>
-                    </div>
-                    <div className="text-xs opacity-80">Earn yield on bets</div>
-                  </div>
-                </TabsTrigger>
-              </TabsList>
-
-              {/* Binary Market (LMSR) */}
-              <TabsContent value="binary" className="space-y-4">
-                <div className="mb-4">
-                  <h3 className="text-lg font-semibold mb-2">Binary Prediction Market</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Create a market with two outcomes: YES or NO. Perfect for predictions
-                    with a clear binary outcome like &quot;Will Bitcoin reach $100k by end of 2025?&quot;
-                  </p>
-                </div>
-                <BinaryMarketForm />
-              </TabsContent>
-
-              {/* Multi-Outcome Market */}
-              <TabsContent value="multi-outcome" className="space-y-4">
-                <div className="mb-4">
-                  <h3 className="text-lg font-semibold mb-2 flex items-center gap-2">
-                    Multi-Outcome Market
-                    <Badge variant="outline">Requires Admin</Badge>
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Create a market with 2-10 possible outcomes. Ideal for questions like
-                    &quot;Which team will win the championship?&quot; or &quot;What will be the winner of the election?&quot;
-                  </p>
-                </div>
-                <MultiOutcomeMarketForm />
-              </TabsContent>
-
-              {/* Price Prediction Market */}
-              <TabsContent value="price-prediction" className="space-y-4">
-                <div className="mb-4">
-                  <h3 className="text-lg font-semibold mb-2 flex items-center gap-2">
-                    Price Prediction Market
-                    <Badge variant="outline">Requires Admin</Badge>
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Create a market predicting cryptocurrency prices (BTC, ETH, SUI, SOL)
-                    at specific timeframes (1H, 12H, 24H, 1W, 1M). Automatically generates
-                    price ranges based on the current price.
-                  </p>
-                </div>
-                <PricePredictionMarketForm />
-              </TabsContent>
-
-              {/* Yielding Market */}
-              <TabsContent value="yielding" className="space-y-4">
-                <div className="mb-4">
-                  <h3 className="text-lg font-semibold mb-2 flex items-center gap-2">
-                    Yielding Market
-                    <Badge className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white">
-                      5% APR
-                    </Badge>
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Create a long-term prediction market where all bets automatically earn 5% APR.
-                    Winners receive market winnings plus yield, while losers get yield as a consolation prize.
-                    Perfect for predictions spanning weeks or months. Minimum 7 days duration required.
-                  </p>
-                </div>
-                <YieldingMarketForm />
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
+        {/* Unified Market Form */}
+        <UnifiedMarketForm />
 
         {/* Additional Info */}
-        <div className="mt-6 grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="mt-6 grid md:grid-cols-3 gap-4">
           <Card className="">
             <CardContent className="p-4">
               <h4 className="font-semibold mb-2 flex items-center gap-2">
@@ -193,7 +100,8 @@ export default function CreateMarketPage() {
             </CardContent>
           </Card>
 
-          <Card className="bg-gradient-to-br from-yellow-500/5 to-orange-500/5 border-yellow-500/20">
+          {/* Yielding Markets - Coming Soon */}
+          {/* <Card className="bg-gradient-to-br from-yellow-500/5 to-orange-500/5 border-yellow-500/20">
             <CardContent className="p-4">
               <h4 className="font-semibold mb-2 flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-yellow-500" />
@@ -204,7 +112,7 @@ export default function CreateMarketPage() {
                 earning 5% APR. Even losers get consolation yield!
               </p>
             </CardContent>
-          </Card>
+          </Card> */}
         </div>
     </>
   );

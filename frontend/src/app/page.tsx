@@ -1,7 +1,6 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { CreateMarketForm } from "@/components/CreateMarketForm";
 import { MarketList } from "@/components/MarketList";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +15,7 @@ import {
 import { Sparkles, Users, Activity } from "lucide-react";
 import { useCurrentAccount } from "@mysten/dapp-kit";
 import { Badge } from "@/components/ui/badge";
+import { useAdmin } from "@/contexts/AdminContext";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
@@ -27,7 +27,7 @@ interface RecommendedMarket {
 
 export default function Home() {
   const account = useCurrentAccount();
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const { isAdmin } = useAdmin();
   const [recommendedMarkets, setRecommendedMarkets] = useState<RecommendedMarket[]>([]);
 
   useEffect(() => {
@@ -52,17 +52,6 @@ export default function Home() {
 
   return (
     <>
-        {showCreateForm && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            className="mb-12"
-          >
-            <CreateMarketForm />
-          </motion.div>
-        )}
-
         {/* Recommended Markets Section */}
         {recommendedMarkets.length > 0 && (
           <motion.div
@@ -138,12 +127,13 @@ export default function Home() {
         >
           <MarketList
             leftAction={
-              <Button
-                onClick={() => setShowCreateForm(!showCreateForm)}
-                size="lg"
-              >
-                {showCreateForm ? "HIDE FORM" : "CREATE NEW MARKET"}
-              </Button>
+              isAdmin ? (
+                <Link href="/create-market">
+                  <Button size="lg">
+                    CREATE NEW MARKET
+                  </Button>
+                </Link>
+              ) : undefined
             }
           />
         </motion.div>
