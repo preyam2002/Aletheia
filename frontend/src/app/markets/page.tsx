@@ -58,7 +58,7 @@ export default function MarketsPage() {
       tx.setGasBudget(20_000_000); // 0.02 SUI
 
       tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_simple::create_market`,
+        target: `${PACKAGE_ID}::lmsr_market::create_market`,
         arguments: [
           tx.pure.string(testStatement),
           tx.pure.u64(closeTime),

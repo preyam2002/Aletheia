@@ -39,7 +39,7 @@ export class EventListener extends EventEmitter {
     this.isRunning = true;
     console.log("🎧 [EVENT LISTENER] Event listener started");
     console.log(`   Package ID: ${this.packageId}`);
-    console.log(`   Event type: ${this.packageId}::lmsr_simple::ResolutionRequested`);
+    console.log(`   Event type: ${this.packageId}::lmsr_market::ResolutionRequested`);
 
     // Subscribe to Sui events (don't await - let it run in background)
     this.subscribeToEvents().catch((error) => {
@@ -97,14 +97,14 @@ export class EventListener extends EventEmitter {
     try {
       console.log("🔌 [EVENT LISTENER] Attempting to subscribe to LMSR events...");
       console.log(
-        `   Event type: ${this.packageId}::lmsr_simple::ResolutionRequested`
+        `   Event type: ${this.packageId}::lmsr_market::ResolutionRequested`
       );
 
       // Subscribe to ResolutionRequested events from LMSR contract
       console.log("   📡 Creating subscription...");
       const subscriptionPromise = this.client.subscribeEvent({
         filter: {
-          MoveEventType: `${this.packageId}::lmsr_simple::ResolutionRequested`,
+          MoveEventType: `${this.packageId}::lmsr_market::ResolutionRequested`,
         },
         onMessage: (event) => {
           console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -125,7 +125,7 @@ export class EventListener extends EventEmitter {
       console.log(`   ✅ Subscription established in ${waitTime}ms`);
       console.log("📡 [EVENT LISTENER] Successfully subscribed to LMSR contract events");
       console.log(
-        `   Listening for: ${this.packageId}::lmsr_simple::ResolutionRequested`
+        `   Listening for: ${this.packageId}::lmsr_market::ResolutionRequested`
       );
       console.log("   Subscription is active and waiting for events...");
       console.log(`   Total subscription time: ${totalTime}ms`);

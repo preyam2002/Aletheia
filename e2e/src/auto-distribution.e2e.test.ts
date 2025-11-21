@@ -108,7 +108,7 @@ async function testCreateMarket(): Promise<string> {
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::create_market`,
+    target: `${PACKAGE_ID}::lmsr_market::create_market`,
     arguments: [
       tx.pure.string(statement),
       tx.pure.u64(closeTime),
@@ -159,7 +159,7 @@ async function testBuyShares(
   const tx1 = new Transaction();
   const [payment1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(10_000_000)]); // 0.01 SUI
   tx1.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::buy_yes`,
+    target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [tx1.object(marketId), tx1.object(TREASURY_ID), tx1.pure.u64(1_000_000), payment1], // Minimum trade quantity
   });
 
@@ -174,7 +174,7 @@ async function testBuyShares(
   const tx2 = new Transaction();
   const [payment2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(10_000_000)]); // 0.01 SUI
   tx2.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::buy_no`,
+    target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [tx2.object(marketId), tx2.object(TREASURY_ID), tx2.pure.u64(1_000_000), payment2], // Minimum trade quantity
   });
 
@@ -197,7 +197,7 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
   // Request resolution
   const tx1 = new Transaction();
   tx1.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::request_resolution`,
+    target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
     arguments: [tx1.object(marketId)],
   });
 
@@ -216,7 +216,7 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
   const outcome = true;
   const tx2 = new Transaction();
   tx2.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::resolve_market`,
+    target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
       tx2.object(marketId),
       tx2.pure.bool(outcome),
@@ -249,7 +249,7 @@ async function testAutoDistribution(
 
   const tx = new Transaction();
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::redeem_for_user`,
+    target: `${PACKAGE_ID}::lmsr_market::redeem_for_user`,
     arguments: [tx.object(marketId), tx.pure.address(participant)],
   });
 
@@ -282,7 +282,7 @@ async function testLPReclaim(
 
   const tx = new Transaction();
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::reclaim_liquidity`,
+    target: `${PACKAGE_ID}::lmsr_market::reclaim_liquidity`,
     arguments: [tx.object(marketId)],
   });
 

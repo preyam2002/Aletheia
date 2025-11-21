@@ -87,7 +87,7 @@ export function MultiOutcomeTradingPanel({
       tx.setGasBudget(20_000_000); // 0.02 SUI
 
       tx.moveCall({
-        target: `${PACKAGE_ID}::multi_outcome_lmsr::buy_shares`,
+        target: `${PACKAGE_ID}::lmsr_market::buy_shares`,
         arguments: [
           tx.object(market.marketId),
           tx.pure.u64(selectedOutcome),

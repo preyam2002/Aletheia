@@ -229,7 +229,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
 
     if (buyingSide) {
       tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_simple::buy_yes`,
+        target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
         arguments: [
           tx.object(market.id),
           tx.object(treasuryId),
@@ -239,7 +239,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       });
     } else {
       tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_simple::buy_no`,
+        target: `${PACKAGE_ID}::lmsr_market::buy_no`,
         arguments: [
           tx.object(market.id),
           tx.object(treasuryId),
@@ -332,7 +332,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
 
     const tx = new Transaction();
     tx.moveCall({
-      target: `${PACKAGE_ID}::lmsr_simple::request_resolution`,
+      target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
       arguments: [tx.object(market.id)],
     });
 
@@ -378,7 +378,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
 
     const tx = new Transaction();
     tx.moveCall({
-      target: `${PACKAGE_ID}::lmsr_simple::redeem`,
+      target: `${PACKAGE_ID}::lmsr_market::redeem`,
       arguments: [tx.object(market.id)],
     });
 

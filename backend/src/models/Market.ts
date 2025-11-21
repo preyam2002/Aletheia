@@ -11,7 +11,6 @@ export interface IMarket extends Document {
   liquidityParam: number;
   maxLoss: number;
   isResolved: boolean;
-  outcome?: boolean;
   finalProbability?: number;
   hasEarlyResolutionRequest?: boolean;
   earlyResolutionRequestedAt?: number;
@@ -57,7 +56,6 @@ const MarketSchema: Schema = new Schema({
   liquidityParam: { type: Number, required: true },
   maxLoss: { type: Number, required: true },
   isResolved: { type: Boolean, default: false },
-  outcome: { type: Boolean },
   finalProbability: { type: Number },
   hasEarlyResolutionRequest: { type: Boolean, default: false },
   earlyResolutionRequestedAt: { type: Number },

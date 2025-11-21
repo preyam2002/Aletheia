@@ -151,7 +151,7 @@ export function CreateMarketForm() {
 
       // Create LMSR market
       tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_simple::create_market`,
+        target: `${PACKAGE_ID}::lmsr_market::create_market`,
         arguments: [
           tx.pure.string(formData.statement),
           tx.pure.u64(closeTime),

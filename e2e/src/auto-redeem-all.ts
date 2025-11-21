@@ -129,7 +129,7 @@ async function findOracleCapabilities(): Promise<string[]> {
   console.log("🔍 Finding Oracle Capabilities...");
 
   const oracleCaps: string[] = [];
-  const oracleType = `${PACKAGE_ID}::lmsr_simple::OracleCapability`;
+  const oracleType = `${PACKAGE_ID}::lmsr_market::OracleCapability`;
 
   // Check all addresses for Oracle Capabilities
   for (const addrInfo of addresses) {
@@ -219,7 +219,7 @@ async function findAllMarkets(): Promise<MarketInfo[]> {
   while (hasMore) {
     const result = await suiClient.queryEvents({
       query: {
-        MoveEventType: `${PACKAGE_ID}::lmsr_simple::MarketCreated`,
+        MoveEventType: `${PACKAGE_ID}::lmsr_market::MarketCreated`,
       },
       cursor: cursor ?? undefined,
       limit: 50,
@@ -305,7 +305,7 @@ async function getUserShares(
 
     const tx = new Transaction();
     tx.moveCall({
-      target: `${PACKAGE_ID}::lmsr_simple::${functionName}`,
+      target: `${PACKAGE_ID}::lmsr_market::${functionName}`,
       arguments: [tx.object(marketId), tx.pure.address(address)],
     });
 
@@ -350,7 +350,7 @@ async function requestResolution(
   const tx = new Transaction();
   // Don't set gas budget - let SDK auto-determine
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::request_resolution`,
+    target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
     arguments: [tx.object(marketId)],
   });
 
@@ -374,7 +374,7 @@ async function resolveMarket(
   const tx = new Transaction();
   // Don't set gas budget - let SDK auto-determine
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::resolve_market`,
+    target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
       tx.object(marketId),
       tx.pure.bool(outcome),
@@ -431,7 +431,7 @@ async function redeemShares(
   try {
     const tx = new Transaction();
     tx.moveCall({
-      target: `${PACKAGE_ID}::lmsr_simple::redeem`,
+      target: `${PACKAGE_ID}::lmsr_market::redeem`,
       arguments: [tx.object(marketId)],
     });
 
@@ -537,7 +537,7 @@ async function processMarket(
         // Query SharesPurchased events and filter by market_id
         const events = await suiClient.queryEvents({
           query: {
-            MoveEventType: `${PACKAGE_ID}::lmsr_simple::SharesPurchased`,
+            MoveEventType: `${PACKAGE_ID}::lmsr_market::SharesPurchased`,
           },
           limit: 200, // Get enough events to find this market
         });

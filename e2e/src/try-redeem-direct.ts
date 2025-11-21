@@ -53,7 +53,7 @@ async function tryRedeem(marketId: string) {
     const tx = new Transaction();
     tx.setGasBudget(100_000_000);
     tx.moveCall({
-      target: `${PACKAGE_ID}::lmsr_simple::redeem`,
+      target: `${PACKAGE_ID}::lmsr_market::redeem`,
       arguments: [tx.object(marketId)],
     });
 

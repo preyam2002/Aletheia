@@ -37,7 +37,7 @@ async function findAllShareHolders(): Promise<Map<string, Set<string>>> {
   while (hasMore) {
     const result = await suiClient.queryEvents({
       query: {
-        MoveEventType: `${PACKAGE_ID}::lmsr_simple::SharesPurchased`,
+        MoveEventType: `${PACKAGE_ID}::lmsr_market::SharesPurchased`,
       },
       cursor: cursor ?? undefined,
       limit: 50,

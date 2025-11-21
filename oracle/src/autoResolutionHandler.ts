@@ -37,7 +37,7 @@ export class AutoResolutionHandler {
     
     try {
       // Query MarketCreated events to find all markets
-      const eventType = `${this.packageId}::lmsr_simple::MarketCreated`;
+      const eventType = `${this.packageId}::lmsr_market::MarketCreated`;
       console.log(`   Event type: ${eventType}`);
       
       const queryStart = Date.now();
@@ -168,7 +168,7 @@ export class AutoResolutionHandler {
    */
   private async hasResolutionBeenRequested(marketId: string): Promise<boolean> {
     try {
-      const eventType = `${this.packageId}::lmsr_simple::ResolutionRequested`;
+      const eventType = `${this.packageId}::lmsr_market::ResolutionRequested`;
       const { data: events } = await this.client.queryEvents({
         query: {
           MoveEventType: eventType,
@@ -249,7 +249,7 @@ export class AutoResolutionHandler {
         const tx = new Transaction();
 
         tx.moveCall({
-          target: `${this.packageId}::lmsr_simple::request_resolution`,
+          target: `${this.packageId}::lmsr_market::request_resolution`,
           arguments: [tx.object(marketId)],
         });
 

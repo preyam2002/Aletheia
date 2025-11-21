@@ -214,7 +214,7 @@ async function testCreateMarket(): Promise<string> {
 
   // Create LMSR market
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::create_market`,
+    target: `${PACKAGE_ID}::lmsr_market::create_market`,
     arguments: [
       tx.pure.string(statement),
       tx.pure.u64(closeTime),
@@ -303,7 +303,7 @@ async function testBuyYes(marketId: string): Promise<void> {
     );
   }
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::buy_yes`,
+    target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
@@ -362,7 +362,7 @@ async function testBuyNo(marketId: string): Promise<void> {
     );
   }
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::buy_no`,
+    target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
@@ -481,7 +481,7 @@ async function testRequestResolution(marketId: string): Promise<void> {
 
       // Request resolution (anyone can request after resolve time)
       tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_simple::request_resolution`,
+        target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
         arguments: [tx.object(marketId)],
       });
 
@@ -552,7 +552,7 @@ async function testResolveMarket(marketId: string): Promise<void> {
   const outcome = true; // Market resolves to YES
 
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::resolve_market`,
+    target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
       tx.object(marketId),
       tx.pure.bool(outcome),
@@ -589,7 +589,7 @@ async function testRedeemWinnings(marketId: string): Promise<void> {
 
   // Redeem YES shares (since market resolved to YES)
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::redeem`,
+    target: `${PACKAGE_ID}::lmsr_market::redeem`,
     arguments: [tx.object(marketId)],
   });
 
@@ -647,7 +647,7 @@ async function testEarlyResolution(): Promise<void> {
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::create_market`,
+    target: `${PACKAGE_ID}::lmsr_market::create_market`,
     arguments: [
       tx.pure.string(statement),
       tx.pure.u64(closeTime),
@@ -790,7 +790,7 @@ async function testEarlyResolution(): Promise<void> {
       target: `${PACKAGE_ID}::early_resolution::resolve_early`,
       arguments: [
         resolveTx.object(earlyMarketId),
-        resolveTx.pure.bool(outcome),
+        resolveTx.pure.u64(outcome ? 0 : 1),
         resolveTx.pure.string(evidenceSummary),
         resolveTx.object(ORACLE_CAP_ID),
       ],

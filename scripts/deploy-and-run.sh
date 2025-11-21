@@ -323,7 +323,7 @@ else
     # Extract ORACLE_CAP_ID from deployment (after PACKAGE_ID is extracted)
     # ORACLE_CAP_ID should be the object ID (e.g., 0x9f4b69dd18c3e57f86690da7d9ac0eeadf5bb5420ffdb1c871928e2c0cddbfee)
     # OracleCapability is created in init() and transferred to the deployer
-    ORACLE_TYPE="${PACKAGE_ID}::lmsr_simple::OracleCapability"
+    ORACLE_TYPE="${PACKAGE_ID}::oracle::OracleCapability"
     
     # First, try exact type match in created objects
     ORACLE_CAP_ID=$(echo "$DEPLOY_OUTPUT" | jq -r --arg oracleType "$ORACLE_TYPE" '.objectChanges[]? | select(.type == "created") | select(.objectType == $oracleType) | .objectId' | head -1)

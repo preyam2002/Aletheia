@@ -53,7 +53,7 @@ export function useUserPositions(markets: any[]): UseUserPositionsReturn {
           const txYes = new Transaction();
           txYes.setSender(account.address);
           txYes.moveCall({
-            target: `${PACKAGE_ID}::lmsr_simple::get_user_yes_shares`,
+            target: `${PACKAGE_ID}::lmsr_market::get_user_yes_shares`,
             arguments: [
               txYes.object(market.id),
               txYes.pure.address(account.address),
@@ -69,7 +69,7 @@ export function useUserPositions(markets: any[]): UseUserPositionsReturn {
           const txNo = new Transaction();
           txNo.setSender(account.address);
           txNo.moveCall({
-            target: `${PACKAGE_ID}::lmsr_simple::get_user_no_shares`,
+            target: `${PACKAGE_ID}::lmsr_market::get_user_no_shares`,
             arguments: [
               txNo.object(market.id),
               txNo.pure.address(account.address),

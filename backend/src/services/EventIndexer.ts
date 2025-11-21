@@ -8,6 +8,7 @@ import { CursorClient } from "./cursorClient";
 import {
   handleMarketCreatedEvents,
   handleSharesPurchasedEvents,
+  handleSharesSoldEvents,
   handleMarketResolvedEvents,
   handleEarlyResolutionRequestedEvents,
   handleEarlyResolutionCompletedEvents,
@@ -15,14 +16,6 @@ import {
   handleCommentUpvotedEvents,
   handleCommentPurchasedEvents,
   handleCommentDeletedEvents,
-  handleMultiOutcomeMarketCreatedEvents,
-  handleMultiOutcomeSharesPurchasedEvents,
-  handleMultiOutcomeMarketResolvedEvents,
-  handleYieldingMarketCreatedEvents,
-  handleYieldingSharesPurchasedEvents,
-  handleYieldingMarketResolvedEvents,
-  handleWinningsRedeemedEvents,
-  handleYieldRedeemedEvents,
   handleSealedMarketCreatedEvents,
   handleSealedTradeExecutedEvents,
   handleSealedMarketResolvedEvents,
@@ -75,24 +68,32 @@ export class EventIndexer {
 
     // Define events to track
     this.eventTrackers = [
+      // Unified LMSR Market events (supports both binary and multi-outcome)
       {
-        type: `${packageId}::lmsr_simple::MarketCreated`,
+        type: `${packageId}::lmsr_market::MarketCreated`,
         filter: {
-          MoveEventType: `${packageId}::lmsr_simple::MarketCreated`,
+          MoveEventType: `${packageId}::lmsr_market::MarketCreated`,
         },
         handler: handleMarketCreatedEvents,
       },
       {
-        type: `${packageId}::lmsr_simple::SharesPurchased`,
+        type: `${packageId}::lmsr_market::SharesPurchased`,
         filter: {
-          MoveEventType: `${packageId}::lmsr_simple::SharesPurchased`,
+          MoveEventType: `${packageId}::lmsr_market::SharesPurchased`,
         },
         handler: handleSharesPurchasedEvents,
       },
       {
-        type: `${packageId}::lmsr_simple::MarketResolved`,
+        type: `${packageId}::lmsr_market::SharesSold`,
         filter: {
-          MoveEventType: `${packageId}::lmsr_simple::MarketResolved`,
+          MoveEventType: `${packageId}::lmsr_market::SharesSold`,
+        },
+        handler: handleSharesSoldEvents,
+      },
+      {
+        type: `${packageId}::lmsr_market::MarketResolved`,
+        filter: {
+          MoveEventType: `${packageId}::lmsr_market::MarketResolved`,
         },
         handler: handleMarketResolvedEvents,
       },
@@ -138,65 +139,7 @@ export class EventIndexer {
         },
         handler: handleCommentDeletedEvents,
       },
-      // Multi-outcome market events
-      {
-        type: `${packageId}::multi_outcome_lmsr::MarketCreated`,
-        filter: {
-          MoveEventType: `${packageId}::multi_outcome_lmsr::MarketCreated`,
-        },
-        handler: handleMultiOutcomeMarketCreatedEvents,
-      },
-      {
-        type: `${packageId}::multi_outcome_lmsr::SharesPurchased`,
-        filter: {
-          MoveEventType: `${packageId}::multi_outcome_lmsr::SharesPurchased`,
-        },
-        handler: handleMultiOutcomeSharesPurchasedEvents,
-      },
-      {
-        type: `${packageId}::multi_outcome_lmsr::MarketResolved`,
-        filter: {
-          MoveEventType: `${packageId}::multi_outcome_lmsr::MarketResolved`,
-        },
-        handler: handleMultiOutcomeMarketResolvedEvents,
-      },
-      // Yielding market events
-      {
-        type: `${packageId}::yielding_market::MarketCreated`,
-        filter: {
-          MoveEventType: `${packageId}::yielding_market::MarketCreated`,
-        },
-        handler: handleYieldingMarketCreatedEvents,
-      },
-      {
-        type: `${packageId}::yielding_market::SharesPurchased`,
-        filter: {
-          MoveEventType: `${packageId}::yielding_market::SharesPurchased`,
-        },
-        handler: handleYieldingSharesPurchasedEvents,
-      },
-      {
-        type: `${packageId}::yielding_market::MarketResolved`,
-        filter: {
-          MoveEventType: `${packageId}::yielding_market::MarketResolved`,
-        },
-        handler: handleYieldingMarketResolvedEvents,
-      },
-      {
-        type: `${packageId}::yielding_market::WinningsRedeemed`,
-        filter: {
-          MoveEventType: `${packageId}::yielding_market::WinningsRedeemed`,
-        },
-        handler: handleWinningsRedeemedEvents,
-      },
-      {
-        type: `${packageId}::yielding_market::YieldRedeemed`,
-        filter: {
-          MoveEventType: `${packageId}::yielding_market::YieldRedeemed`,
-        },
-        handler: handleYieldRedeemedEvents,
-      },
-      // Sealed LMSR market events
+      // Sealed LMSR market events (privacy-preserving markets)
       {
         type: `${packageId}::sealed_lmsr::SealedMarketCreated`,
         filter: {

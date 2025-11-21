@@ -216,7 +216,7 @@ export class MarketResolvedHandler {
 
     try {
       // Poll for MarketResolved events
-      const eventType = `${this.packageId}::lmsr_simple::MarketResolved`;
+      const eventType = `${this.packageId}::lmsr_market::MarketResolved`;
 
       const cursor = await cursorDbClient.getLatestCursor(eventType);
       const result = await this.executeEventJob(eventType, cursor);
@@ -260,7 +260,7 @@ export class MarketResolvedHandler {
       "👂 [START] Starting market resolved handler (polling mode)..."
     );
     console.log(
-      `   Event type: ${this.packageId}::lmsr_simple::MarketResolved`
+      `   Event type: ${this.packageId}::lmsr_market::MarketResolved`
     );
     console.log(`   Polling interval: ${this.pollingIntervalMs}ms`);
     console.log(`   Package ID: ${this.packageId}`);

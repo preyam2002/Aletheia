@@ -247,7 +247,7 @@ async function createMarket(): Promise<{ marketId: string; gasUsed: number }> {
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::create_market`,
+    target: `${PACKAGE_ID}::lmsr_market::create_market`,
     arguments: [
       tx.pure.string(statement),
       tx.pure.u64(closeTime),
@@ -316,7 +316,7 @@ async function user1BuysYes(marketId: string): Promise<number> {
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::buy_yes`,
+    target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
@@ -373,7 +373,7 @@ async function user2BuysNo(marketId: string): Promise<number> {
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::buy_no`,
+    target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
@@ -467,13 +467,13 @@ async function resolveMarket(marketId: string): Promise<number> {
     try {
       // Try to resolve using normal resolve_market (checks resolve_time)
       const resolveTx = new Transaction();
-      const outcome = true; // YES wins
+      const outcome = true; // YES wins (index 0)
 
       resolveTx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_simple::resolve_market`,
+        target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
         arguments: [
           resolveTx.object(marketId),
-          resolveTx.pure.bool(outcome),
+          resolveTx.pure.u64(outcome ? 0 : 1),
           resolveTx.object(ORACLE_CAP_ID),
         ],
       });
@@ -539,7 +539,7 @@ async function user1Redeems(marketId: string): Promise<number> {
 
   const tx = new Transaction();
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::redeem`,
+    target: `${PACKAGE_ID}::lmsr_market::redeem`,
     arguments: [tx.object(marketId)],
   });
 
@@ -586,7 +586,7 @@ async function user2Redeems(marketId: string): Promise<number> {
   try {
     const tx = new Transaction();
     tx.moveCall({
-      target: `${PACKAGE_ID}::lmsr_simple::redeem`,
+      target: `${PACKAGE_ID}::lmsr_market::redeem`,
       arguments: [tx.object(marketId)],
     });
 
@@ -653,7 +653,7 @@ async function reclaimLiquidity(marketId: string): Promise<number> {
 
   const tx = new Transaction();
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_simple::reclaim_liquidity`,
+    target: `${PACKAGE_ID}::lmsr_market::reclaim_liquidity`,
     arguments: [tx.object(marketId)],
   });
 
