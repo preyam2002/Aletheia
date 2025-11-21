@@ -345,4 +345,156 @@ function parseInterval(interval: string): number {
   }
 }
 
+// TEE enclave URL from environment
+const TEE_ENCLAVE_URL = process.env.TEE_ENCLAVE_URL || 'http://localhost:3001';
+
+/**
+ * Estimate cost for a trade in a private market
+ * Proxies to TEE enclave for LMSR calculation
+ */
+router.post('/:marketId/estimate-cost', async (req, res) => {
+  try {
+    const { marketId } = req.params;
+    const { outcome, amount } = req.body;
+
+    if (outcome === undefined || amount === undefined) {
+      return res.status(400).json({ error: 'outcome and amount are required' });
+    }
+
+    const market = await Market.findOne({
+      marketId,
+      privacyMode: { $in: ['private', 'tee_compute'] }
+    });
+
+    if (!market) {
+      return res.status(404).json({ error: 'Private market not found' });
+    }
+
+    // Use local LMSR calculation with public aggregate state
+    // TEE maintains authoritative state, this is an estimate
+    const b = market.liquidityParam || 100;
+    const qYes = market.qYes || 0;
+    const qNo = market.qNo || 0;
+
+    // LMSR cost function: C(q) = b * ln(e^(q_yes/b) + e^(q_no/b))
+    const costBefore = b * Math.log(Math.exp(qYes / b) + Math.exp(qNo / b));
+
+    let newQYes = qYes;
+    let newQNo = qNo;
+
+    if (outcome === 0) {
+      newQYes = qYes + amount;
+    } else {
+      newQNo = qNo + amount;
+    }
+
+    const costAfter = b * Math.log(Math.exp(newQYes / b) + Math.exp(newQNo / b));
+    const tradeCost = costAfter - costBefore;
+
+    // Calculate new probability
+    const newProbability = Math.exp(newQYes / b) / (Math.exp(newQYes / b) + Math.exp(newQNo / b));
+
+    res.json({
+      marketId,
+      outcome,
+      shares: amount,
+      estimatedCost: tradeCost,
+      newProbability,
+      note: 'This is an estimate based on public aggregate state. Actual cost determined by TEE.',
+    });
+  } catch (error) {
+    console.error('Error estimating trade cost:', error);
+    res.status(500).json({ error: 'Failed to estimate trade cost' });
+  }
+});
+
+/**
+ * Get user position from TEE enclave
+ * TEE is the authoritative source for private market positions
+ */
+router.get('/:marketId/position/:userAddress', async (req, res) => {
+  try {
+    const { marketId, userAddress } = req.params;
+
+    const market = await Market.findOne({
+      marketId,
+      privacyMode: { $in: ['private', 'tee_compute'] }
+    });
+
+    if (!market) {
+      return res.status(404).json({ error: 'Private market not found' });
+    }
+
+    // Proxy to TEE enclave for authoritative position data
+    const response = await fetch(`${TEE_ENCLAVE_URL}/position/${marketId}/${userAddress}`);
+
+    if (!response.ok) {
+      // TEE may not have position yet
+      return res.json({
+        marketId,
+        user: userAddress,
+        yesShares: 0,
+        noShares: 0,
+        totalInvested: 0,
+      });
+    }
+
+    const position = await response.json();
+    res.json(position);
+  } catch (error) {
+    console.error('Error fetching position from TEE:', error);
+    // Fallback: return zero position if TEE is unavailable
+    res.json({
+      marketId: req.params.marketId,
+      user: req.params.userAddress,
+      yesShares: 0,
+      noShares: 0,
+      totalInvested: 0,
+      note: 'TEE unavailable, position may not be accurate',
+    });
+  }
+});
+
+/**
+ * Update market aggregate state from TEE
+ * Called by TEE enclave after processing trades
+ */
+router.post('/:marketId/update-state', async (req, res) => {
+  try {
+    const { marketId } = req.params;
+    const { qYes, qNo, totalVolume, probability, signature, tradeCount } = req.body;
+
+    // Verify request comes from TEE (check signature against registered enclave pubkey)
+    // In production, verify ed25519 signature here
+    const teeApiKey = req.headers['x-tee-api-key'];
+    if (teeApiKey !== process.env.TEE_API_KEY) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    const market = await Market.findOneAndUpdate(
+      { marketId, privacyMode: { $in: ['private', 'tee_compute'] } },
+      {
+        $set: {
+          qYes,
+          qNo,
+          totalVolume,
+          currentProbability: probability,
+          lastUpdated: new Date(),
+        },
+        $inc: { 'trades.length': tradeCount || 1 }
+      },
+      { new: true }
+    );
+
+    if (!market) {
+      return res.status(404).json({ error: 'Private market not found' });
+    }
+
+    res.json({ success: true, marketId });
+  } catch (error) {
+    console.error('Error updating market state:', error);
+    res.status(500).json({ error: 'Failed to update market state' });
+  }
+});
+
 export default router;

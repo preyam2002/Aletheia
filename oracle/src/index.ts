@@ -9,6 +9,7 @@ import { AutoResolutionHandler } from "./autoResolutionHandler";
 import { AutoDistributionService } from "./autoDistribution";
 import { MarketResolvedHandler } from "./marketResolvedHandler";
 import { OracleReputationService } from "./oracleReputationService";
+import { PrivateMarketHandler } from "./privateMarketHandler";
 import mongoDB from "./mongodb/index";
 
 dotenv.config();
@@ -119,6 +120,17 @@ async function main() {
     autoDistribution,
     PACKAGE_ID,
     MARKET_RESOLVED_POLLING_INTERVAL_MS
+  );
+
+  // Initialize private market handler (for TEE-based private markets)
+  const PRIVATE_MARKET_POLLING_INTERVAL_MS = parseInt(
+    process.env.PRIVATE_MARKET_POLLING_INTERVAL_MS || "5000" // Default 5 seconds
+  );
+  const privateMarketHandler = new PrivateMarketHandler(
+    suiClient,
+    keypair,
+    PACKAGE_ID,
+    PRIVATE_MARKET_POLLING_INTERVAL_MS
   );
 
   eventListener.on("resolutionRequested", async (event) => {
@@ -233,6 +245,11 @@ async function main() {
     console.error("❌ Failed to start market resolved handler:", error);
   });
 
+  console.log("⏳ Starting private market handler...");
+  privateMarketHandler.start().catch((error) => {
+    console.error("❌ Failed to start private market handler:", error);
+  });
+
   // Give subscriptions a moment to establish
   await new Promise((resolve) => setTimeout(resolve, 2000));
 
@@ -253,6 +270,7 @@ async function main() {
     await earlyResolutionHandler.stop();
     await autoResolutionHandler.stop();
     await marketResolvedHandler.stop();
+    await privateMarketHandler.stop();
     await mongoDB.disconnect();
     process.exit(0);
   };

@@ -294,13 +294,13 @@ export async function estimateTradeCost(
   marketId: string,
   outcomeIndex: number,
   shares: number
-): Promise<{ cost: number; fee: number; total: number }> {
+): Promise<{ cost: number; fee: number; total: number; estimatedCost: number; newProbability: number }> {
   const response = await fetch(
-    `${BACKEND_URL}/api/private-markets/${marketId}/estimate-cost`,
+    `${BACKEND_URL}/api/sealed-markets/${marketId}/estimate-cost`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ outcomeIndex, shares }),
+      body: JSON.stringify({ outcome: outcomeIndex, amount: shares }),
     }
   );
 
@@ -308,5 +308,43 @@ export async function estimateTradeCost(
     throw new Error('Failed to estimate cost');
   }
 
-  return response.json();
+  const data = await response.json();
+  return {
+    cost: data.estimatedCost,
+    fee: data.estimatedCost * 0.01, // 1% fee estimate
+    total: data.estimatedCost * 1.01,
+    estimatedCost: data.estimatedCost,
+    newProbability: data.newProbability,
+  };
+}
+
+/**
+ * Get position via backend (which proxies to TEE)
+ */
+export async function getPositionFromBackend(
+  marketId: string,
+  userAddress: string
+): Promise<UserPosition> {
+  const response = await fetch(
+    `${BACKEND_URL}/api/sealed-markets/${marketId}/position/${userAddress}`
+  );
+
+  if (!response.ok) {
+    return {
+      marketId,
+      user: userAddress,
+      shares: [0, 0],
+      totalCost: 0,
+      found: false,
+    };
+  }
+
+  const data = await response.json();
+  return {
+    marketId: data.marketId,
+    user: data.user || userAddress,
+    shares: [data.yesShares || 0, data.noShares || 0],
+    totalCost: data.totalInvested || 0,
+    found: (data.yesShares > 0 || data.noShares > 0),
+  };
 }
