@@ -9,6 +9,7 @@ import { Transaction } from "@mysten/sui/transactions";
 import { PACKAGE_ID } from "@/lib/suiClient";
 import { uploadToWalrus } from "@/lib/walrus";
 import { useToast } from "@/hooks/useToast";
+import { useAdmin } from "@/contexts/AdminContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,7 +21,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { Plus, X, AlertCircle, Lock } from "lucide-react";
+import { Plus, X, AlertCircle, Lock, Shield } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { MediaUploadWithMetadata } from "./MediaUploadWithMetadata";
 import { type MediaMetadata, formatMetadataForDisplay } from "@/lib/mediaMetadata";
@@ -31,6 +32,7 @@ export function UnifiedMarketForm() {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
+  const { isAdmin } = useAdmin();
 
   const [marketType, setMarketType] = useState<"text" | "media">("text");
   const [isSealed, setIsSealed] = useState(false);
@@ -386,11 +388,32 @@ export function UnifiedMarketForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Admin Only Warning */}
+          {!isAdmin && (
+            <Alert variant="destructive">
+              <Shield className="h-4 w-4" />
+              <AlertDescription>
+                <strong>Admin Access Required:</strong> Only administrators can create markets.
+                Please contact an administrator if you need access.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* Admin Success Indicator */}
+          {isAdmin && (
+            <Alert className="border-green-500 bg-green-50 dark:bg-green-950">
+              <Shield className="h-4 w-4 text-green-600" />
+              <AlertDescription className="text-green-800 dark:text-green-200">
+                <strong>Admin Access:</strong> You have permission to create markets.
+              </AlertDescription>
+            </Alert>
+          )}
+
           {/* Market Type Selection (Text vs Media) */}
           <Tabs value={marketType} onValueChange={(v) => setMarketType(v as "text" | "media")}>
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="text">Text Claim</TabsTrigger>
-              <TabsTrigger value="media">Media Verification</TabsTrigger>
+              <TabsTrigger value="text" disabled={!isAdmin}>Text Claim</TabsTrigger>
+              <TabsTrigger value="media" disabled={!isAdmin}>Media Verification</TabsTrigger>
             </TabsList>
 
             <TabsContent value="text" className="space-y-4 mt-4">
@@ -405,7 +428,7 @@ export function UnifiedMarketForm() {
                   }
                   placeholder="e.g., Bitcoin will reach $100k by end of 2025"
                   required
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !isAdmin}
                 />
               </div>
 
@@ -419,7 +442,7 @@ export function UnifiedMarketForm() {
                   }
                   placeholder="Provide evidence or context for this claim..."
                   required
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !isAdmin}
                   rows={4}
                 />
               </div>
@@ -437,7 +460,7 @@ export function UnifiedMarketForm() {
                   }
                   placeholder="e.g., This image is AI-generated"
                   required
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !isAdmin}
                 />
                 <p className="text-xs text-muted-foreground">
                   What claim are you making about the authenticity of this media?
@@ -467,7 +490,7 @@ export function UnifiedMarketForm() {
                 variant="outline"
                 size="sm"
                 onClick={addOutcome}
-                disabled={outcomes.length >= 10 || isSubmitting}
+                disabled={outcomes.length >= 10 || isSubmitting || !isAdmin}
               >
                 <Plus className="h-4 w-4 mr-1" />
                 Add Outcome
@@ -484,14 +507,14 @@ export function UnifiedMarketForm() {
                   value={outcome}
                   onChange={(e) => updateOutcome(index, e.target.value)}
                   placeholder={`Outcome ${index + 1}`}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !isAdmin}
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   onClick={() => removeOutcome(index)}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !isAdmin}
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -520,7 +543,7 @@ export function UnifiedMarketForm() {
                 }
                 placeholder="1000"
                 required
-                disabled={isSubmitting}
+                disabled={isSubmitting || !isAdmin}
                 min="100"
                 step="100"
               />
@@ -540,7 +563,7 @@ export function UnifiedMarketForm() {
                 }
                 placeholder="700"
                 required
-                disabled={isSubmitting}
+                disabled={isSubmitting || !isAdmin}
                 min="0.001"
                 step="0.001"
               />
@@ -561,7 +584,7 @@ export function UnifiedMarketForm() {
                 }
                 placeholder="Select close date"
                 required
-                disabled={isSubmitting}
+                disabled={isSubmitting || !isAdmin}
               />
             </div>
 
@@ -577,7 +600,7 @@ export function UnifiedMarketForm() {
                 }
                 placeholder="Select resolve date"
                 required
-                disabled={isSubmitting}
+                disabled={isSubmitting || !isAdmin}
               />
             </div>
           </div>
@@ -589,7 +612,7 @@ export function UnifiedMarketForm() {
                 id="sealed"
                 checked={isSealed}
                 onCheckedChange={(checked) => setIsSealed(checked as boolean)}
-                disabled={isSubmitting}
+                disabled={isSubmitting || !isAdmin}
               />
               <div className="flex-1">
                 <label
@@ -605,17 +628,6 @@ export function UnifiedMarketForm() {
                 </p>
               </div>
             </div>
-          )}
-
-          {/* Multi-outcome admin notice */}
-          {isMultiOutcome && (
-            <Alert variant="default">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription className="text-xs">
-                <strong>Admin Only:</strong> Multi-outcome markets require admin permissions.
-                You must have an Admin Capability to create this market.
-              </AlertDescription>
-            </Alert>
           )}
 
           {isSubmitting && (
@@ -642,7 +654,7 @@ export function UnifiedMarketForm() {
 
           <Button
             type="submit"
-            disabled={!account || isSubmitting || (outcomes.length > 0 && filledOutcomes.length < 2)}
+            disabled={!account || !isAdmin || isSubmitting || (outcomes.length > 0 && filledOutcomes.length < 2)}
             className="w-full"
             size="lg"
           >
@@ -651,10 +663,15 @@ export function UnifiedMarketForm() {
                 <Spinner size="sm" />
                 {currentStep || "Processing..."}
               </span>
-            ) : account ? (
-              `Create ${isMultiOutcome ? 'Multi-Outcome' : 'Binary'} Market`
-            ) : (
+            ) : !account ? (
               "Connect Wallet to Create"
+            ) : !isAdmin ? (
+              <span className="flex items-center gap-2">
+                <Shield className="h-4 w-4" />
+                Admin Access Required
+              </span>
+            ) : (
+              `Create ${isMultiOutcome ? 'Multi-Outcome' : 'Binary'} Market`
             )}
           </Button>
         </form>
