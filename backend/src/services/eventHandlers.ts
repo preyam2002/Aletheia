@@ -4,7 +4,7 @@ import Trade from "../models/Trade";
 import ProbabilitySnapshot from "../models/ProbabilitySnapshot";
 import Comment from "../models/Comment";
 import { getWebSocketService } from "./WebSocketService";
-import { getMarketCategory, getMarketPrivacySettings } from "../lib/walrus";
+import { getMarketCategory } from "../lib/walrus";
 import { updateMarketStats, updateUserStatsOnTrade } from "./analyticsService";
 
 interface MarketCreatedEvent {
@@ -50,7 +50,7 @@ interface SuiObjectContent {
     walrus_cid: string;
     outcomes?: { fields: string[] } | string[];
     outcome_count?: string;
-    outcome_shares?: any; // VecMap<u64, u64>
+    outcome_shares?: Record<string, string> | unknown; // VecMap<u64, u64>
   };
 }
 
@@ -80,7 +80,7 @@ export async function handleMarketCreatedEvents(
           parsedEvent.statement.length > 100 ? "..." : ""
         }`
       );
-      console.log(`   Outcomes: ${parsedEvent.outcomes.join(', ')}`);
+      console.log(`   Outcomes: ${parsedEvent.outcomes.join(", ")}`);
       console.log(`   Outcome Count: ${parsedEvent.outcome_count}`);
       console.log(`   Liquidity Param: ${parsedEvent.liquidity_param}`);
       console.log(`   Initial Funding: ${parsedEvent.initial_funding}`);
@@ -129,9 +129,11 @@ export async function handleMarketCreatedEvents(
             options: { showContent: true },
           });
           const fetchTime = Date.now() - fetchStart;
-          
+
           if (attempt > 1) {
-            console.log(`   ✅ Market object fetched on attempt ${attempt} in ${fetchTime}ms`);
+            console.log(
+              `   ✅ Market object fetched on attempt ${attempt} in ${fetchTime}ms`
+            );
           } else {
             console.log(`   ✅ Market object fetched in ${fetchTime}ms`);
           }
@@ -141,7 +143,11 @@ export async function handleMarketCreatedEvents(
               .content as unknown as SuiObjectContent;
             const fields = content.fields;
 
-            if (fields.close_time && fields.resolve_time && fields.walrus_cid !== undefined) {
+            if (
+              fields.close_time &&
+              fields.resolve_time &&
+              fields.walrus_cid !== undefined
+            ) {
               market.closeTime = parseInt(fields.close_time);
               market.resolveTime = parseInt(fields.resolve_time);
               market.walrusCid = fields.walrus_cid;
@@ -166,18 +172,11 @@ export async function handleMarketCreatedEvents(
                     market.category = category;
                   }
 
-                  // Fetch privacy settings
-                  const privacySettings = await getMarketPrivacySettings(fields.walrus_cid);
-                  if (privacySettings.privacyMode) {
-                    market.privacyMode = privacySettings.privacyMode;
-                    market.sealEnabled = privacySettings.sealEnabled;
-                    market.nautilusEnabled = privacySettings.nautilusEnabled;
-                    market.anonymizeTraders = privacySettings.anonymizeTraders;
-                  }
-
                   const metadataTime = Date.now() - metadataStart;
                   console.log(
-                    `   ✅ Metadata fetched in ${metadataTime}ms - Category: ${category || 'other'}, Privacy: ${privacySettings.privacyMode || 'public'}`
+                    `   ✅ Metadata fetched in ${metadataTime}ms - Category: ${
+                      category || "other"
+                    }`
                   );
                 } catch (error) {
                   console.error("   ⚠️  Error fetching metadata from Walrus:");
@@ -188,22 +187,30 @@ export async function handleMarketCreatedEvents(
               }
               break; // Success, exit retry loop
             } else {
-              console.error(`   ❌ Market object missing required fields (attempt ${attempt}/${maxRetries}):`);
+              console.error(
+                `   ❌ Market object missing required fields (attempt ${attempt}/${maxRetries}):`
+              );
               console.error(`      close_time: ${fields.close_time}`);
               console.error(`      resolve_time: ${fields.resolve_time}`);
               console.error(`      walrus_cid: ${fields.walrus_cid}`);
               if (attempt < maxRetries) {
                 console.log(`   🔄 Retrying in ${retryDelay}ms...`);
-                await new Promise(resolve => setTimeout(resolve, retryDelay));
+                await new Promise((resolve) => setTimeout(resolve, retryDelay));
               }
             }
           } else {
-            console.error(`   ❌ Market object data structure unexpected (attempt ${attempt}/${maxRetries})`);
+            console.error(
+              `   ❌ Market object data structure unexpected (attempt ${attempt}/${maxRetries})`
+            );
             console.error(`      Has data: ${!!marketObject.data}`);
-            console.error(`      Data type: ${marketObject.data ? typeof marketObject.data : 'undefined'}`);
+            console.error(
+              `      Data type: ${
+                marketObject.data ? typeof marketObject.data : "undefined"
+              }`
+            );
             if (attempt < maxRetries) {
               console.log(`   🔄 Retrying in ${retryDelay}ms...`);
-              await new Promise(resolve => setTimeout(resolve, retryDelay));
+              await new Promise((resolve) => setTimeout(resolve, retryDelay));
             }
           }
         } catch (error) {
@@ -220,7 +227,7 @@ export async function handleMarketCreatedEvents(
           }
           if (attempt < maxRetries) {
             console.log(`   🔄 Retrying in ${retryDelay}ms...`);
-            await new Promise(resolve => setTimeout(resolve, retryDelay));
+            await new Promise((resolve) => setTimeout(resolve, retryDelay));
           }
         }
       }
@@ -232,7 +239,30 @@ export async function handleMarketCreatedEvents(
         );
       }
 
-      if (!market.closeTime || !market.resolveTime || market.walrusCid === undefined) {
+      // Set marketType based on outcome_count
+      // Binary markets have 2 outcomes, multi-outcome have 3+
+      if (parsedEvent.outcome_count > 2) {
+        market.marketType = "multi-outcome";
+        console.log(
+          `   📊 Market type set to: multi-outcome (${parsedEvent.outcome_count} outcomes)`
+        );
+      } else {
+        market.marketType = "binary";
+        console.log(
+          `   📊 Market type set to: binary (${parsedEvent.outcome_count} outcomes)`
+        );
+      }
+
+      // Validate required fields
+      // Note: resolveTime can be 0 (epoch start) which is a valid timestamp
+      // walrusCid can be an empty string or test identifier for e2e tests
+      if (
+        market.closeTime === undefined ||
+        market.closeTime === null ||
+        market.resolveTime === undefined ||
+        market.resolveTime === null ||
+        market.walrusCid === undefined
+      ) {
         throw new Error(
           `Required fields missing for market ${parsedEvent.market_id}: closeTime=${market.closeTime}, resolveTime=${market.resolveTime}, walrusCid=${market.walrusCid}`
         );
@@ -246,7 +276,9 @@ export async function handleMarketCreatedEvents(
         console.log(`   ✅ Market saved in ${saveTime}ms`);
       } catch (saveError) {
         const saveTime = Date.now() - saveStart;
-        console.error(`   ❌ Error saving market to database (took ${saveTime}ms):`);
+        console.error(
+          `   ❌ Error saving market to database (took ${saveTime}ms):`
+        );
         if (saveError instanceof Error) {
           console.error(`      Error message: ${saveError.message}`);
           console.error(`      Error stack: ${saveError.stack}`);
@@ -304,7 +336,7 @@ export async function handleMarketCreatedEvents(
 
 export async function handleSharesPurchasedEvents(
   events: SuiEvent[],
-  client: SuiClient
+  _client: SuiClient
 ): Promise<void> {
   for (const event of events) {
     try {
@@ -349,61 +381,45 @@ export async function handleSharesPurchasedEvents(
         parsedEvent.cost
       );
 
-      // Fetch current market state
-      try {
-        const marketObject = await client.getObject({
-          id: parsedEvent.market_id,
-          options: { showContent: true },
+      // Create probability snapshot
+      // Note: qYes and qNo are set to 0 as outcome_shares VecMap extraction requires parsing
+      const qYes = 0;
+      const qNo = 0;
+      await new ProbabilitySnapshot({
+        marketId: parsedEvent.market_id,
+        timestamp: parseInt(event.timestampMs || "0"),
+        probabilityYes: parsedEvent.new_probability,
+        qYes,
+        qNo,
+      }).save();
+
+      // Broadcast trade and probability update via WebSocket
+      const wsService = getWebSocketService();
+      if (wsService) {
+        // Get market info for activity feed
+        const market = await Market.findOne({
+          marketId: parsedEvent.market_id,
         });
+        const statement = market?.statement || "Unknown market";
+        const outcomes = market?.outcomes || ["YES", "NO"];
+        const outcomeName =
+          outcomes[parsedEvent.outcome_index] ||
+          `Outcome ${parsedEvent.outcome_index}`;
 
-        if (marketObject.data && "content" in marketObject.data) {
-          const content = marketObject.data
-            .content as unknown as SuiObjectContent;
-          const fields = content.fields;
+        wsService.broadcastTrade(
+          parsedEvent.market_id,
+          parsedEvent.buyer,
+          outcomeName.toLowerCase(),
+          parsedEvent.cost,
+          parsedEvent.new_probability,
+          statement
+        );
 
-          // For binary markets, store qYes and qNo for backward compatibility
-          const qYes = 0; // TODO: Extract from outcome_shares VecMap for outcome index 0
-          const qNo = 0;  // TODO: Extract from outcome_shares VecMap for outcome index 1
-
-          // Create probability snapshot
-          await new ProbabilitySnapshot({
-            marketId: parsedEvent.market_id,
-            timestamp: parseInt(event.timestampMs || "0"),
-            probabilityYes: parsedEvent.new_probability,
-            qYes,
-            qNo,
-          }).save();
-
-          // Broadcast trade and probability update via WebSocket
-          const wsService = getWebSocketService();
-          if (wsService) {
-            // Get market info for activity feed
-            const market = await Market.findOne({ marketId: parsedEvent.market_id });
-            const statement = market?.statement || "Unknown market";
-            const outcomes = market?.outcomes || ["YES", "NO"];
-            const outcomeName = outcomes[parsedEvent.outcome_index] || `Outcome ${parsedEvent.outcome_index}`;
-
-            wsService.broadcastTrade(
-              parsedEvent.market_id,
-              parsedEvent.buyer,
-              outcomeName.toLowerCase(),
-              parsedEvent.cost,
-              parsedEvent.new_probability,
-              statement
-            );
-
-            wsService.broadcastProbabilityUpdate(
-              parsedEvent.market_id,
-              parsedEvent.new_probability,
-              qYes,
-              qNo
-            );
-          }
-        }
-      } catch (error) {
-        console.error(
-          `Error fetching market object for trade ${parsedEvent.market_id}:`,
-          error
+        wsService.broadcastProbabilityUpdate(
+          parsedEvent.market_id,
+          parsedEvent.new_probability,
+          qYes,
+          qNo
         );
       }
 
@@ -421,7 +437,7 @@ export async function handleSharesPurchasedEvents(
 
 export async function handleSharesSoldEvents(
   events: SuiEvent[],
-  client: SuiClient
+  _client: SuiClient
 ): Promise<void> {
   for (const event of events) {
     try {
@@ -674,7 +690,9 @@ export async function handleCommentPostedEvents(
       });
 
       if (existingComment) {
-        console.log(`   ⏭️  Comment already indexed: ${parsedEvent.comment_id}`);
+        console.log(
+          `   ⏭️  Comment already indexed: ${parsedEvent.comment_id}`
+        );
         continue;
       }
 
@@ -822,17 +840,23 @@ export async function handleSealedMarketCreatedEvents(
 
   for (let i = 0; i < events.length; i++) {
     const event = events[i];
-    console.log(`\n[${i + 1}/${events.length}] Processing SealedMarketCreated event...`);
+    console.log(
+      `\n[${i + 1}/${events.length}] Processing SealedMarketCreated event...`
+    );
     console.log(`   Event ID: ${event.id.eventSeq}`);
     console.log(`   Transaction: ${event.id.txDigest}`);
 
     try {
       const parsedEvent = event.parsedJson as SealedMarketCreatedEvent;
       console.log(`   Market ID: ${parsedEvent.market_id}`);
-      console.log(`   Statement: ${parsedEvent.statement.substring(0, 100)}...`);
-      console.log(`   Outcomes: ${parsedEvent.outcomes.join(', ')}`);
+      console.log(
+        `   Statement: ${parsedEvent.statement.substring(0, 100)}...`
+      );
+      console.log(`   Outcomes: ${parsedEvent.outcomes.join(", ")}`);
       console.log(`   Outcome Count: ${parsedEvent.outcome_count}`);
-      console.log(`   Threshold: ${parsedEvent.threshold}/${parsedEvent.key_server_count}`);
+      console.log(
+        `   Threshold: ${parsedEvent.threshold}/${parsedEvent.key_server_count}`
+      );
 
       // Check if market already exists
       const existingMarket = await Market.findOne({
@@ -840,9 +864,15 @@ export async function handleSealedMarketCreatedEvents(
       });
 
       if (existingMarket) {
-        console.log(`   ⏭️  Sealed market already indexed: ${parsedEvent.market_id}`);
+        console.log(
+          `   ⏭️  Sealed market already indexed: ${parsedEvent.market_id}`
+        );
         continue;
       }
+
+      // Set marketType based on outcome_count
+      const marketType =
+        parsedEvent.outcome_count > 2 ? "multi-outcome" : "binary";
 
       // Create sealed market record
       const market = new Market({
@@ -854,11 +884,11 @@ export async function handleSealedMarketCreatedEvents(
         resolveTime: 0,
         walrusCid: "",
         liquidityParam: parsedEvent.liquidity_param,
-        maxLoss: parsedEvent.max_loss,
         outcomes: parsedEvent.outcomes,
         outcomeCount: parsedEvent.outcome_count,
+        marketType: marketType,
         isResolved: false,
-        privacyMode: 'private',
+        privacyMode: "private",
         sealEnabled: true,
         sealThreshold: parsedEvent.threshold,
       });
@@ -870,34 +900,32 @@ export async function handleSealedMarketCreatedEvents(
           options: { showContent: true },
         });
 
-        if (marketObject.data?.content && marketObject.data.content.dataType === "moveObject") {
-          const fields = marketObject.data.content.fields as any;
+        if (
+          marketObject.data?.content &&
+          marketObject.data.content.dataType === "moveObject"
+        ) {
+          const fields = marketObject.data.content.fields as Record<
+            string,
+            unknown
+          >;
 
-          market.closeTime = parseInt(fields.close_time || "0");
-          market.resolveTime = parseInt(fields.resolve_time || "0");
-          market.walrusCid = fields.walrus_cid || "";
+          market.closeTime = parseInt(String(fields.close_time ?? "0"));
+          market.resolveTime = parseInt(String(fields.resolve_time ?? "0"));
+          market.walrusCid = String(fields.walrus_cid || "");
 
           // Extract SEAL configuration
           if (fields.key_servers) {
-            market.keyServers = fields.key_servers;
+            market.keyServers = fields.key_servers as string[];
           }
           if (fields.public_keys) {
-            market.publicKeys = fields.public_keys;
+            market.publicKeys = fields.public_keys as string[];
           }
 
-          // Fetch Walrus metadata for category and privacy settings
+          // Fetch Walrus metadata for category
           if (market.walrusCid) {
             try {
               const category = await getMarketCategory(market.walrusCid);
               market.category = category;
-
-              const privacySettings = await getMarketPrivacySettings(market.walrusCid);
-              if (privacySettings) {
-                market.privacyMode = privacySettings.privacyMode || 'private';
-                market.sealEnabled = privacySettings.sealEnabled || true;
-                market.nautilusEnabled = privacySettings.nautilusEnabled || false;
-                market.anonymizeTraders = privacySettings.anonymizeTraders || true;
-              }
             } catch (error) {
               console.log(`   ⚠️  Could not fetch Walrus metadata: ${error}`);
             }
@@ -915,7 +943,6 @@ export async function handleSealedMarketCreatedEvents(
       if (ws) {
         ws.broadcastMarketUpdate(parsedEvent.market_id);
       }
-
     } catch (error) {
       console.error(`   ❌ Error processing SealedMarketCreated event:`, error);
     }
@@ -928,7 +955,7 @@ export async function handleSealedMarketCreatedEvents(
 
 export async function handleSealedTradeExecutedEvents(
   events: SuiEvent[],
-  client: SuiClient
+  _client: SuiClient
 ): Promise<void> {
   console.log(
     `📋 [EVENT HANDLER] Processing ${events.length} SealedTradeExecuted event(s)...`
@@ -936,7 +963,9 @@ export async function handleSealedTradeExecutedEvents(
 
   for (let i = 0; i < events.length; i++) {
     const event = events[i];
-    console.log(`\n[${i + 1}/${events.length}] Processing SealedTradeExecuted event...`);
+    console.log(
+      `\n[${i + 1}/${events.length}] Processing SealedTradeExecuted event...`
+    );
 
     try {
       const parsedEvent = event.parsedJson as SealedTradeExecutedEvent;
@@ -957,41 +986,30 @@ export async function handleSealedTradeExecutedEvents(
       // Update market probability (ONLY aggregate data, no individual trade details)
       market.currentProbability = yesProbability / 100; // Convert from basis points
       market.totalVolume = (market.totalVolume || 0) + parsedEvent.total_volume;
-
-      // Fetch latest q_yes and q_no from chain
-      try {
-        const marketObject = await client.getObject({
-          id: parsedEvent.market_id,
-          options: { showContent: true },
-        });
-
-        if (marketObject.data?.content && marketObject.data.content.dataType === "moveObject") {
-          const fields = marketObject.data.content.fields as any;
-          market.qYes = parseInt(fields.q_yes || "0");
-          market.qNo = parseInt(fields.q_no || "0");
-        }
-      } catch (error) {
-        console.log(`   ⚠️  Could not fetch market state: ${error}`);
-      }
+      // Note: Sealed markets use outcome_shares VecMap, not q_yes/q_no fields
+      market.qYes = 0;
+      market.qNo = 0;
 
       await market.save();
 
       // Save probability snapshot
-      const snapshot = new ProbabilitySnapshot({
+      await new ProbabilitySnapshot({
         marketId: parsedEvent.market_id,
-        probability: market.currentProbability,
-        timestamp: new Date(parsedEvent.timestamp),
-      });
-      await snapshot.save();
+        timestamp: parsedEvent.timestamp,
+        probabilityYes: yesProbability,
+        qYes: 0,
+        qNo: 0,
+      }).save();
 
-      console.log(`   ✅ Sealed trade processed for market: ${parsedEvent.market_id}`);
+      console.log(
+        `   ✅ Sealed trade processed for market: ${parsedEvent.market_id}`
+      );
 
       // Broadcast via WebSocket (only probability change, no trader data)
       const ws = getWebSocketService();
       if (ws) {
         ws.broadcastMarketUpdate(parsedEvent.market_id);
       }
-
     } catch (error) {
       console.error(`   ❌ Error processing SealedTradeExecuted event:`, error);
     }
@@ -1012,12 +1030,16 @@ export async function handleSealedMarketResolvedEvents(
 
   for (let i = 0; i < events.length; i++) {
     const event = events[i];
-    console.log(`\n[${i + 1}/${events.length}] Processing SealedMarketResolved event...`);
+    console.log(
+      `\n[${i + 1}/${events.length}] Processing SealedMarketResolved event...`
+    );
 
     try {
       const parsedEvent = event.parsedJson as SealedMarketResolvedEvent;
       console.log(`   Market ID: ${parsedEvent.market_id}`);
-      console.log(`   Winning Outcome: ${parsedEvent.winning_outcome} (${parsedEvent.winning_outcome_name})`);
+      console.log(
+        `   Winning Outcome: ${parsedEvent.winning_outcome} (${parsedEvent.winning_outcome_name})`
+      );
 
       const market = await Market.findOne({ marketId: parsedEvent.market_id });
 
@@ -1028,7 +1050,9 @@ export async function handleSealedMarketResolvedEvents(
 
       market.isResolved = true;
       market.winningOutcomeIndex = parsedEvent.winning_outcome;
-      market.finalProbability = (parsedEvent.final_probabilities[parsedEvent.winning_outcome] || 0) / 100;
+      market.finalProbability =
+        (parsedEvent.final_probabilities[parsedEvent.winning_outcome] || 0) /
+        100;
 
       await market.save();
 
@@ -1042,13 +1066,406 @@ export async function handleSealedMarketResolvedEvents(
       if (ws) {
         ws.broadcastMarketUpdate(parsedEvent.market_id);
       }
-
     } catch (error) {
-      console.error(`   ❌ Error processing SealedMarketResolved event:`, error);
+      console.error(
+        `   ❌ Error processing SealedMarketResolved event:`,
+        error
+      );
     }
   }
 
   console.log(
     `✅ [EVENT HANDLER] Finished processing ${events.length} SealedMarketResolved event(s)`
   );
+}
+
+// ========== Protocol Treasury Event Handlers ==========
+
+interface FeeCollectedEvent {
+  market_id: string;
+  trader: string;
+  fee_amount: number;
+  total_fees: number;
+}
+
+interface FeesWithdrawnEvent {
+  admin: string;
+  amount: number;
+  remaining_balance: number;
+}
+
+export async function handleFeeCollectedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `💰 [EVENT HANDLER] Processing ${events.length} FeeCollected event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as FeeCollectedEvent;
+      console.log(`   Market ID: ${parsedEvent.market_id}`);
+      console.log(`   Trader: ${parsedEvent.trader}`);
+      console.log(
+        `   Fee Amount: ${parsedEvent.fee_amount / 1_000_000_000} SUI`
+      );
+      console.log(
+        `   Total Fees: ${parsedEvent.total_fees / 1_000_000_000} SUI`
+      );
+
+      // Update market stats with fee information
+      // Note: This could be used for analytics and revenue tracking
+      // For now, we'll just log it. Can be extended to update MarketStats model
+
+      console.log(
+        `   ✅ Fee collected: ${
+          parsedEvent.fee_amount / 1_000_000_000
+        } SUI from trader ${parsedEvent.trader}`
+      );
+    } catch (error) {
+      console.error("Error handling FeeCollected event:", error);
+    }
+  }
+}
+
+export async function handleFeesWithdrawnEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `💸 [EVENT HANDLER] Processing ${events.length} FeesWithdrawn event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as FeesWithdrawnEvent;
+      console.log(`   Admin: ${parsedEvent.admin}`);
+      console.log(
+        `   Amount Withdrawn: ${parsedEvent.amount / 1_000_000_000} SUI`
+      );
+      console.log(
+        `   Remaining Balance: ${
+          parsedEvent.remaining_balance / 1_000_000_000
+        } SUI`
+      );
+
+      // Log admin fee withdrawal for audit purposes
+      console.log(
+        `   ✅ Fees withdrawn: ${
+          parsedEvent.amount / 1_000_000_000
+        } SUI by admin ${parsedEvent.admin}`
+      );
+    } catch (error) {
+      console.error("Error handling FeesWithdrawn event:", error);
+    }
+  }
+}
+
+// ========== Oracle Event Handlers ==========
+
+interface OracleCreatedEvent {
+  oracle_id: string;
+  oracle_address: string;
+  timestamp: number;
+}
+
+interface OracleRegisteredEvent {
+  oracle_address: string;
+  reputation_id: string;
+  timestamp: number;
+}
+
+interface ResolutionRecordedEvent {
+  oracle_address: string;
+  market_id: string;
+  was_correct: boolean;
+  confidence: number;
+  response_time_ms: number;
+  new_reputation_score: number;
+}
+
+export async function handleOracleCreatedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `🔮 [EVENT HANDLER] Processing ${events.length} OracleCreated event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as OracleCreatedEvent;
+      console.log(`   Oracle ID: ${parsedEvent.oracle_id}`);
+      console.log(`   Oracle Address: ${parsedEvent.oracle_address}`);
+
+      // Check if oracle already exists
+      const { Oracle } = await import("../models/Oracle");
+      const existingOracle = await Oracle.findOne({
+        address: parsedEvent.oracle_address,
+      });
+
+      if (existingOracle) {
+        console.log(
+          `   ⏭️  Oracle already indexed: ${parsedEvent.oracle_address}`
+        );
+        continue;
+      }
+
+      // Create oracle record
+      const oracle = new Oracle({
+        address: parsedEvent.oracle_address,
+        oracleId: parsedEvent.oracle_id,
+        name: `Oracle ${parsedEvent.oracle_address.substring(0, 8)}`,
+        type: "admin",
+        isActive: true,
+        createdAt: new Date(
+          parsedEvent.timestamp || parseInt(event.timestampMs || "0")
+        ),
+      });
+
+      await oracle.save();
+      console.log(`   ✅ Oracle created: ${parsedEvent.oracle_address}`);
+    } catch (error) {
+      console.error("Error handling OracleCreated event:", error);
+    }
+  }
+}
+
+export async function handleOracleRegisteredEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `📝 [EVENT HANDLER] Processing ${events.length} OracleRegistered event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as OracleRegisteredEvent;
+      console.log(`   Oracle Address: ${parsedEvent.oracle_address}`);
+      console.log(`   Reputation ID: ${parsedEvent.reputation_id}`);
+
+      // Update or create oracle record with reputation info
+      const { Oracle } = await import("../models/Oracle");
+      await Oracle.findOneAndUpdate(
+        { address: parsedEvent.oracle_address },
+        {
+          "onChain.oracleReputationId": parsedEvent.reputation_id,
+          "onChain.registeredOnChain": true,
+          "onChain.lastSyncedAt": new Date(
+            parsedEvent.timestamp || parseInt(event.timestampMs || "0")
+          ),
+          isActive: true,
+          $setOnInsert: {
+            oracleId: parsedEvent.reputation_id,
+            name: `Oracle ${parsedEvent.oracle_address.substring(0, 8)}`,
+            type: "admin",
+          },
+        },
+        { upsert: true, new: true }
+      );
+
+      console.log(`   ✅ Oracle registered: ${parsedEvent.oracle_address}`);
+    } catch (error) {
+      console.error("Error handling OracleRegistered event:", error);
+    }
+  }
+}
+
+export async function handleResolutionRecordedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `📊 [EVENT HANDLER] Processing ${events.length} ResolutionRecorded event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as ResolutionRecordedEvent;
+      console.log(`   Oracle Address: ${parsedEvent.oracle_address}`);
+      console.log(`   Market ID: ${parsedEvent.market_id}`);
+      console.log(`   Was Correct: ${parsedEvent.was_correct}`);
+      console.log(`   Confidence: ${parsedEvent.confidence}%`);
+      console.log(`   Response Time: ${parsedEvent.response_time_ms}ms`);
+      console.log(
+        `   New Reputation Score: ${parsedEvent.new_reputation_score}`
+      );
+
+      // Update oracle reputation
+      const { Oracle } = await import("../models/Oracle");
+      const oracle = await Oracle.findOne({
+        address: parsedEvent.oracle_address,
+      });
+
+      if (oracle) {
+        // Update reputation metrics
+        if (!oracle.onChain) {
+          oracle.onChain = {
+            registeredOnChain: false,
+          };
+        }
+        oracle.onChain.reputationScore = parsedEvent.new_reputation_score;
+        oracle.onChain.lastSyncedAt = new Date(
+          parseInt(event.timestampMs || "0")
+        );
+        oracle.totalResolutions = (oracle.totalResolutions || 0) + 1;
+        if (parsedEvent.was_correct) {
+          oracle.correctResolutions = (oracle.correctResolutions || 0) + 1;
+        }
+        await oracle.save();
+      }
+
+      // Note: OracleResolution model is for multi-oracle voting, not individual resolution records
+      // We'll just update the Oracle model for now
+
+      console.log(
+        `   ✅ Resolution recorded for oracle ${parsedEvent.oracle_address} on market ${parsedEvent.market_id}`
+      );
+    } catch (error) {
+      console.error("Error handling ResolutionRecorded event:", error);
+    }
+  }
+}
+
+// ========== Admin Event Handlers ==========
+
+interface AdminAddedEvent {
+  admin_address: string;
+  added_by: string;
+  timestamp: number;
+}
+
+interface AdminRemovedEvent {
+  admin_address: string;
+  removed_by: string;
+  timestamp: number;
+}
+
+export async function handleAdminAddedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `👤 [EVENT HANDLER] Processing ${events.length} AdminAdded event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as AdminAddedEvent;
+      console.log(`   Admin Address: ${parsedEvent.admin_address}`);
+      console.log(`   Added By: ${parsedEvent.added_by}`);
+
+      // Log admin addition for audit purposes
+      // Note: Could create an Admin model if needed for tracking
+      console.log(
+        `   ✅ Admin added: ${parsedEvent.admin_address} by ${parsedEvent.added_by}`
+      );
+    } catch (error) {
+      console.error("Error handling AdminAdded event:", error);
+    }
+  }
+}
+
+export async function handleAdminRemovedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `🗑️ [EVENT HANDLER] Processing ${events.length} AdminRemoved event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as AdminRemovedEvent;
+      console.log(`   Admin Address: ${parsedEvent.admin_address}`);
+      console.log(`   Removed By: ${parsedEvent.removed_by}`);
+
+      // Log admin removal for audit purposes
+      console.log(
+        `   ✅ Admin removed: ${parsedEvent.admin_address} by ${parsedEvent.removed_by}`
+      );
+    } catch (error) {
+      console.error("Error handling AdminRemoved event:", error);
+    }
+  }
+}
+
+// ========== LMSR Market Additional Events ==========
+
+interface ResolutionRequestedEvent {
+  market_id: string;
+  statement: string;
+  walrus_cid: string;
+}
+
+export async function handleResolutionRequestedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `⏰ [EVENT HANDLER] Processing ${events.length} ResolutionRequested event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as ResolutionRequestedEvent;
+      console.log(`   Market ID: ${parsedEvent.market_id}`);
+      console.log(
+        `   Statement: ${parsedEvent.statement.substring(0, 100)}...`
+      );
+
+      // Log resolution request - MarketResolved event will handle the actual resolution
+      // This event is informational and indicates the market is ready for resolution
+      const market = await Market.findOne({ marketId: parsedEvent.market_id });
+
+      if (!market) {
+        console.warn(
+          `⚠️  Market not found for resolution request: ${parsedEvent.market_id}`
+        );
+        continue;
+      }
+
+      console.log(
+        `   ✅ Resolution requested for market: ${parsedEvent.market_id}`
+      );
+    } catch (error) {
+      console.error("Error handling ResolutionRequested event:", error);
+    }
+  }
+}
+
+// ========== Comments Additional Events ==========
+
+interface PurchaserKeyStoredEvent {
+  comment_id: string;
+  purchaser: string;
+  key_cid: string;
+}
+
+export async function handlePurchaserKeyStoredEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  console.log(
+    `🔑 [EVENT HANDLER] Processing ${events.length} PurchaserKeyStored event(s)...`
+  );
+
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as PurchaserKeyStoredEvent;
+      console.log(`   Comment ID: ${parsedEvent.comment_id}`);
+      console.log(`   Purchaser: ${parsedEvent.purchaser}`);
+      console.log(`   Key CID: ${parsedEvent.key_cid}`);
+
+      // Log purchaser key storage - key CID is stored on-chain
+      // The key CID can be fetched from chain when needed for decryption
+      console.log(
+        `   ✅ Purchaser key stored for comment ${parsedEvent.comment_id} (purchaser: ${parsedEvent.purchaser})`
+      );
+    } catch (error) {
+      console.error("Error handling PurchaserKeyStored event:", error);
+    }
+  }
 }

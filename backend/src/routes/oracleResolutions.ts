@@ -232,7 +232,7 @@ router.get('/', async (req, res) => {
   try {
     const { status, limit = 50 } = req.query;
 
-    const query: any = {};
+    const query: Record<string, unknown> = {};
     if (status) query.status = status;
 
     const resolutions = await OracleResolution.find(query)

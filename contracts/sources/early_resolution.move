@@ -2,7 +2,7 @@
 module aletheia::early_resolution;
 
 use aletheia::lmsr_market::{Self, LMSRMarket};
-use aletheia::oracle::OracleCapability;
+use aletheia::oracle::{Self, OracleCapability};
 use std::string::String;
 use sui::event;
 
@@ -45,16 +45,24 @@ public fun resolve_early(
     market: &mut LMSRMarket,
     winning_outcome: u64,
     evidence_summary: String, // Summary of decrypted evidence
-    _oracle_cap: &OracleCapability,
+    oracle_cap: &OracleCapability,
     ctx: &mut TxContext,
 ) {
+    // Verify caller has oracle capability
+    oracle::assert_is_oracle(oracle_cap, ctx);
     // Oracle can resolve early before resolve_time
     // Use internal resolution function that bypasses time check
     lmsr_market::resolve_market_internal(market, winning_outcome, ctx);
 
+    // For binary markets: outcome 0 = YES (true), outcome 1 = NO (false)
+    // Note: We can't access outcome_count directly, so we'll determine binary from context
+    // The outcome boolean is only meaningful for binary markets
+    let outcome = winning_outcome == 0; // For binary: 0 = YES = true
+
     event::emit(EarlyResolutionCompleted {
         market_id: lmsr_market::get_market_id(market),
         winning_outcome,
+        outcome, // Boolean for binary markets (true = YES, false = NO)
         evidence_summary,
         resolved_at: ctx.epoch_timestamp_ms(),
         early: true,
@@ -63,10 +71,16 @@ public fun resolve_early(
 
 public struct EarlyResolutionCompleted has copy, drop {
     market_id: ID,
-    winning_outcome: u64,
+    winning_outcome: u64, // Outcome index (0-N)
+    outcome: bool, // Boolean for binary markets (true = YES/outcome 0, false = NO/outcome 1)
     evidence_summary: String,
     resolved_at: u64,
     early: bool,
 }
 
 // View functions to expose market properties (already available in lmsr_market module)
+
+#[test_only]
+public fun init_for_testing(_ctx: &mut TxContext) {
+    // No initialization needed for early_resolution module
+}

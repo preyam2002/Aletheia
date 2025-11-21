@@ -20,7 +20,7 @@ interface Trader {
   mutualConnections?: number;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
 
 export default function TradersPage() {
   const account = useCurrentAccount();
@@ -69,7 +69,7 @@ export default function TradersPage() {
     try {
       setLoading(page === 1);
       const limit = 20;
-      const response = await fetch(`${API_URL}/social/top-traders?limit=${limit}`);
+      const response = await fetch(`${API_URL}/api/social/top-traders?limit=${limit}`);
       const data = await response.json();
 
       if (page === 1) {
@@ -90,7 +90,7 @@ export default function TradersPage() {
     if (!account?.address) return;
 
     try {
-      const response = await fetch(`${API_URL}/social/following/${account.address}?limit=50`);
+      const response = await fetch(`${API_URL}/api/social/following/${account.address}?limit=50`);
       const data = await response.json();
       setFollowing(data.following || []);
     } catch (error) {
@@ -102,7 +102,7 @@ export default function TradersPage() {
     if (!account?.address) return;
 
     try {
-      const response = await fetch(`${API_URL}/social/suggested-traders/${account.address}?limit=15`);
+      const response = await fetch(`${API_URL}/api/social/suggested-traders/${account.address}?limit=15`);
       const data = await response.json();
       setSuggestedTraders(data.traders || []);
     } catch (error) {
@@ -114,7 +114,7 @@ export default function TradersPage() {
     try {
       setSearching(true);
       const response = await fetch(
-        `${API_URL}/social/search?query=${encodeURIComponent(query)}&limit=20`
+        `${API_URL}/api/social/search?query=${encodeURIComponent(query)}&limit=20`
       );
       const data = await response.json();
       setSearchResults(data.traders || []);

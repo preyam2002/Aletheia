@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useCurrentAccount, useSignAndExecuteTransaction } from "@mysten/dapp-kit";
 import { Transaction } from "@mysten/sui/transactions";
+import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
 import { motion } from "framer-motion";
 import { Shield, UserPlus, UserMinus, AlertCircle, CheckCircle2, Crown } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -45,36 +46,96 @@ export default function AdminManagementPage() {
     if (!account) return;
 
     try {
-      // In production, query the AdminRegistry to check if user is admin
-      // For now, we'll use a placeholder
-      setIsAdmin(false);
-      setIsSuperAdmin(false);
+      if (!ADMIN_REGISTRY_ID) {
+        console.warn("ADMIN_REGISTRY_ID not configured");
+        setIsAdmin(false);
+        setIsSuperAdmin(false);
+        return;
+      }
 
-      // TODO: Implement actual admin status check via RPC
-      // const result = await suiClient.getObject({
-      //   id: ADMIN_REGISTRY_ID,
-      //   options: { showContent: true },
-      // });
-      // Check if account.address is in admins table
+      const suiClient = new SuiClient({ url: getFullnodeUrl('testnet') });
+      
+      // Get admin registry object
+      const registryObject = await suiClient.getObject({
+        id: ADMIN_REGISTRY_ID,
+        options: { showContent: true },
+      });
+
+      if (registryObject.data && 'content' in registryObject.data) {
+        const content = registryObject.data.content as {
+          fields: Record<string, any>;
+        };
+
+        // Check if user is super admin
+        const superAdmin = content.fields.super_admin;
+        const isSuper = superAdmin === account.address;
+        setIsSuperAdmin(isSuper);
+
+        // Note: We can't easily query the Table on-chain to check if user is in admins table.
+        // In production, this should be done by indexing AdminAdded/AdminRemoved events off-chain.
+        // For now, we check super admin status only.
+        // If the user is super admin, they are also an admin.
+        setIsAdmin(isSuper);
+      } else {
+        setIsAdmin(false);
+        setIsSuperAdmin(false);
+      }
     } catch (error) {
       console.error("Error checking admin status:", error);
+      setIsAdmin(false);
+      setIsSuperAdmin(false);
     }
   };
 
   const loadAdmins = async () => {
+    if (!ADMIN_REGISTRY_ID) {
+      console.error("ADMIN_REGISTRY_ID not configured");
+      setAdmins([]);
+      return;
+    }
+
     try {
-      // In production, query the AdminRegistry to get all admins
-      // For now, mock data for UI demonstration
-      const mockAdmins: Admin[] = [
-        {
-          address: "0x1234...5678",
-          addedAt: Date.now() - 86400000 * 30,
-          isSuperAdmin: true,
-        },
-      ];
-      setAdmins(mockAdmins);
+      // Query AdminRegistry from blockchain
+      // Note: The AdminRegistry contract doesn't expose a way to iterate the admins table
+      // In production, admins should be indexed off-chain from AdminAdded/AdminRemoved events
+      // For now, we'll query the registry object to get the super admin at minimum
+      const network = (process.env.NEXT_PUBLIC_SUI_NETWORK || "testnet") as "mainnet" | "testnet" | "devnet" | "localnet";
+      const rpcUrl = process.env.NEXT_PUBLIC_SUI_RPC_URL || getFullnodeUrl(network);
+      const suiClient = new SuiClient({ url: rpcUrl });
+
+      const registryObject = await suiClient.getObject({
+        id: ADMIN_REGISTRY_ID,
+        options: { showContent: true },
+      });
+
+      const admins: Admin[] = [];
+
+      if (registryObject.data && "content" in registryObject.data) {
+        const content = registryObject.data.content as {
+          fields: Record<string, any>;
+        };
+
+        // Get super admin
+        const superAdmin = content.fields.super_admin;
+        if (superAdmin) {
+          admins.push({
+            address: superAdmin,
+            addedAt: Date.now(), // Super admin created at deployment
+            isSuperAdmin: true,
+          });
+        }
+
+        // Note: To get all admins, we would need to:
+        // 1. Query AdminAdded events from the blockchain
+        // 2. Query AdminRemoved events to filter out removed admins
+        // 3. Maintain an off-chain index (recommended for production)
+        // For now, only the super admin is shown
+      }
+
+      setAdmins(admins);
     } catch (error) {
       console.error("Error loading admins:", error);
+      setAdmins([]);
     }
   };
 

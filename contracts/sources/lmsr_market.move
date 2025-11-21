@@ -20,8 +20,6 @@ const EMarketNotResolved: u64 = 2;
 const EMarketAlreadyResolved: u64 = 3;
 const EInsufficientPayment: u64 = 4;
 const ENotWinner: u64 = 5;
-const ENotAdmin: u64 = 6;
-const EInsufficientFees: u64 = 7;
 const EInsufficientFunding: u64 = 8;
 const EInvalidLiquidityParam: u64 = 9;
 const ETradeTooSmall: u64 = 10;
@@ -73,6 +71,7 @@ public struct MarketCreated has copy, drop {
     outcome_count: u64,
     liquidity_param: u64,
     max_loss: u64,
+    initial_funding: u64, // Initial funding amount provided
 }
 
 public struct SharesPurchased has copy, drop {
@@ -179,6 +178,7 @@ public fun create_market(
         outcome_count: market.outcome_count,
         liquidity_param,
         max_loss: initial_cost,
+        initial_funding: funding_amount,
     });
 
     transfer::share_object(market);
@@ -377,6 +377,7 @@ public fun buy_no(
 }
 
 /// Sell shares back to the market
+#[allow(lint(self_transfer))]
 public fun sell_shares(
     market: &mut LMSRMarket,
     treasury: &mut ProtocolTreasury,
@@ -557,9 +558,11 @@ public fun resolve_market_internal(
 public fun resolve_market(
     market: &mut LMSRMarket,
     winning_outcome: u64,
-    _oracle_cap: &OracleCapability,
+    oracle_cap: &OracleCapability,
     ctx: &mut TxContext,
 ) {
+    // Verify caller has oracle capability
+    oracle::assert_is_oracle(oracle_cap, ctx);
     assert!(ctx.epoch_timestamp_ms() >= market.resolve_time, ENotYetResolvable);
     resolve_market_internal(market, winning_outcome, ctx);
 }
@@ -697,4 +700,9 @@ public fun market_liquidity_for_testing(market: &LMSRMarket): u64 {
 #[test_only]
 public fun market_outcome_shares_for_testing(market: &LMSRMarket, outcome_index: u64): u64 {
     *vec_map::get(&market.outcome_shares, &outcome_index)
+}
+
+#[test_only]
+public fun init_for_testing(ctx: &mut TxContext) {
+    init(ctx);
 }

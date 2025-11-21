@@ -1,5 +1,6 @@
 import express from 'express';
 import UserStats from '../models/UserStats';
+import type { IUserStats } from '../models/UserStats';
 import MarketStats from '../models/MarketStats';
 import Trade from '../models/Trade';
 import {
@@ -30,7 +31,7 @@ router.get('/user/:address', async (req, res) => {
         averageReturn: 0,
         categoryBreakdown: [],
         lastUpdated: Date.now(),
-      } as any;
+      } as unknown as IUserStats;
     }
 
     res.json(stats);
@@ -182,9 +183,13 @@ router.get('/charts', async (req, res) => {
     }).sort({ timestamp: 1 }).lean();
 
     // Generate chart data
-    const profitLoss: any[] = [];
-    const volume: any[] = [];
-    const winRate: any[] = [];
+    interface ChartDataPoint {
+      date: string;
+      value: number;
+    }
+    const profitLoss: ChartDataPoint[] = [];
+    const volume: ChartDataPoint[] = [];
+    const winRate: ChartDataPoint[] = [];
 
     // Group trades by day
     const dayMap = new Map<string, {

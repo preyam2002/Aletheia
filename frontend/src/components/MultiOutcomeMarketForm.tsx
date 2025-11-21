@@ -221,8 +221,8 @@ export function MultiOutcomeMarketForm() {
                 placeholder="1000"
                 required
                 disabled={isSubmitting}
-                min="100"
-                step="100"
+                min="0"
+                step="0.001"
               />
             </div>
 

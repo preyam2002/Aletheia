@@ -34,9 +34,10 @@ if ! command -v jq &> /dev/null; then
     exit 1
 fi
 
-# Create a mock deployment JSON output based on the user's transaction
+# Create test deployment JSON output for parsing validation
 # This simulates what `sui client publish --json` would return
-MOCK_DEPLOY_OUTPUT='{
+# Note: This is test data for validating the parsing logic, not production mocks
+TEST_DEPLOY_OUTPUT='{
   "objectChanges": [
     {
       "type": "published",
@@ -73,11 +74,11 @@ MOCK_DEPLOY_OUTPUT='{
   ]
 }'
 
-print_info "Testing JSON parsing with mock deployment output..."
+print_info "Testing JSON parsing with test deployment output..."
 echo ""
 
 # Test Package ID extraction
-PACKAGE_ID=$(echo "$MOCK_DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "published") | .packageId' 2>/dev/null)
+PACKAGE_ID=$(echo "$TEST_DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "published") | .packageId' 2>/dev/null)
 EXPECTED_PACKAGE_ID="0xc8279c2c131676881e7c6159a45cc19ca90425d7c62b45d8351c206381c36882"
 
 if [ "$PACKAGE_ID" = "$EXPECTED_PACKAGE_ID" ]; then
@@ -89,7 +90,7 @@ fi
 
 # Test Oracle Cap ID extraction
 ORACLE_TYPE="${PACKAGE_ID}::oracle::OracleCapability"
-ORACLE_CAP_ID=$(echo "$MOCK_DEPLOY_OUTPUT" | jq -r --arg oracleType "$ORACLE_TYPE" '.objectChanges[]? | select(.type == "created") | select(.objectType == $oracleType) | .objectId' | head -1)
+ORACLE_CAP_ID=$(echo "$TEST_DEPLOY_OUTPUT" | jq -r --arg oracleType "$ORACLE_TYPE" '.objectChanges[]? | select(.type == "created") | select(.objectType == $oracleType) | .objectId' | head -1)
 EXPECTED_ORACLE_CAP_ID="0xcdf3d35e7a0aec3af953b0a458caa0c1986171d22d512c377f256d0f2dadf826"
 
 if [ "$ORACLE_CAP_ID" = "$EXPECTED_ORACLE_CAP_ID" ]; then
@@ -100,7 +101,7 @@ else
 fi
 
 # Test Treasury ID extraction
-TREASURY_ID=$(echo "$MOCK_DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)ProtocolTreasury")) | .objectId' | head -1)
+TREASURY_ID=$(echo "$TEST_DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)ProtocolTreasury")) | .objectId' | head -1)
 EXPECTED_TREASURY_ID="0x371acd133d60e6ffbb4e8bd476beb2f834d66d44bb428ef7bbf1634fe16313c5"
 
 if [ "$TREASURY_ID" = "$EXPECTED_TREASURY_ID" ]; then
@@ -111,7 +112,7 @@ else
 fi
 
 # Test Admin Registry ID extraction
-ADMIN_REGISTRY_ID=$(echo "$MOCK_DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)AdminRegistry")) | .objectId' | head -1)
+ADMIN_REGISTRY_ID=$(echo "$TEST_DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)AdminRegistry")) | .objectId' | head -1)
 EXPECTED_ADMIN_REGISTRY_ID="0x40821dfa4fcb0615318692714c5cb5783c72257edd56e6d7f7d977baf1443f7d"
 
 if [ "$ADMIN_REGISTRY_ID" = "$EXPECTED_ADMIN_REGISTRY_ID" ]; then
@@ -122,7 +123,7 @@ else
 fi
 
 # Test Market Registry ID extraction
-MARKET_REGISTRY_ID=$(echo "$MOCK_DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)MarketRegistry")) | .objectId' | head -1)
+MARKET_REGISTRY_ID=$(echo "$TEST_DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)MarketRegistry")) | .objectId' | head -1)
 EXPECTED_MARKET_REGISTRY_ID="0xbc6bf46a1c0e51a9a6da4774b7508c878b7bb7d7bff212c38edd269d6b8f019b"
 
 if [ "$MARKET_REGISTRY_ID" = "$EXPECTED_MARKET_REGISTRY_ID" ]; then
@@ -133,7 +134,7 @@ else
 fi
 
 # Test Oracle Registry ID extraction
-ORACLE_REGISTRY_ID=$(echo "$MOCK_DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)OracleRegistry")) | .objectId' | head -1)
+ORACLE_REGISTRY_ID=$(echo "$TEST_DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)OracleRegistry")) | .objectId' | head -1)
 EXPECTED_ORACLE_REGISTRY_ID="0xf9614a61a85623fdcb483435de97fd83a059e3e40e23321eeb591a9057fec1b9"
 
 if [ "$ORACLE_REGISTRY_ID" = "$EXPECTED_ORACLE_REGISTRY_ID" ]; then
@@ -195,7 +196,7 @@ else
     exit 1
 fi
 
-# Test frontend variable prefix
+# Test frontend variable prefix (using .env, not .env.local)
 FRONTEND_ENV_FILE="$TEST_DIR/frontend.env.test"
 update_env_var "$FRONTEND_ENV_FILE" "NEXT_PUBLIC_PACKAGE_ID" "$PACKAGE_ID"
 update_env_var "$FRONTEND_ENV_FILE" "NEXT_PUBLIC_ORACLE_CAP_ID" "$ORACLE_CAP_ID"

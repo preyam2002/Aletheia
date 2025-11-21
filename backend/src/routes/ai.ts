@@ -7,7 +7,9 @@ import {
 } from '../services/aiMarketSuggestions';
 import { MarketSuggestion } from '../models/MarketSuggestion';
 import Trade from '../models/Trade';
+import type { ITrade } from '../models/Trade';
 import Market from '../models/Market';
+import type { IMarket } from '../models/Market';
 
 const router = express.Router();
 
@@ -44,7 +46,7 @@ router.get('/suggestions', async (req, res) => {
     }
 
     // Build query
-    let query: any = {};
+    let query: Record<string, unknown> = {};
     if (category) {
       query.category = category;
     }
@@ -52,11 +54,11 @@ router.get('/suggestions', async (req, res) => {
     // For personalized suggestions, filter by user's trading history
     if (personalized && address) {
       const userTrades = await Trade.find({ trader: address }).limit(50).lean();
-      const marketIds = [...new Set(userTrades.map((t: any) => t.marketId))];
+      const marketIds = [...new Set(userTrades.map((t) => t.marketId))];
 
       if (marketIds.length > 0) {
         const markets = await Market.find({ marketId: { $in: marketIds } }).lean();
-        const userCategories = [...new Set(markets.map((m: any) => m.category).filter(Boolean))];
+        const userCategories = [...new Set(markets.map((m) => m.category).filter(Boolean))];
 
         if (userCategories.length > 0) {
           query.category = { $in: userCategories };
@@ -65,7 +67,7 @@ router.get('/suggestions', async (req, res) => {
     }
 
     // Sort logic
-    let sortQuery: any = {};
+    let sortQuery: Record<string, number> = {};
     if (sort === 'popular') {
       sortQuery = { 'votes.upvotes': -1 };
     } else if (sort === 'trending') {
@@ -77,7 +79,7 @@ router.get('/suggestions', async (req, res) => {
 
     const skip = (page - 1) * count;
     suggestions = await MarketSuggestion.find(query)
-      .sort(sortQuery)
+      .sort(sortQuery as Record<string, 1 | -1>)
       .skip(skip)
       .limit(count)
       .lean();
@@ -91,7 +93,7 @@ router.get('/suggestions', async (req, res) => {
         ...s,
         votes: {
           ...s.votes,
-          userVote: s.votes?.voters?.find((v: any) => v.address === address)?.vote || null,
+          userVote: s.votes?.voters?.find((v) => v.address === address)?.vote || null,
         },
       }));
     }
@@ -183,7 +185,7 @@ router.post('/vote', async (req, res) => {
     }
 
     // Check if user already voted
-    const voterIndex = suggestion.votes.voters?.findIndex((v: any) => v.address === address);
+    const voterIndex = suggestion.votes.voters?.findIndex((v) => v.address === address);
 
     if (voterIndex !== undefined && voterIndex !== -1 && suggestion.votes.voters) {
       const previousVote = suggestion.votes.voters[voterIndex].vote;
@@ -227,7 +229,7 @@ router.post('/vote', async (req, res) => {
       votes: {
         upvotes: suggestion.votes.upvotes,
         downvotes: suggestion.votes.downvotes,
-        userVote: suggestion.votes.voters?.find((v: any) => v.address === address)?.vote || null,
+        userVote: suggestion.votes.voters?.find((v) => v.address === address)?.vote || null,
       },
     });
   } catch (error) {

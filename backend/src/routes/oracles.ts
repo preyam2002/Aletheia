@@ -14,11 +14,11 @@ router.get('/', async (req, res) => {
   try {
     const { type, isActive, sortBy = 'trust' } = req.query;
 
-    const query: any = {};
+    const query: Record<string, unknown> = {};
     if (type) query.type = type;
     if (isActive !== undefined) query.isActive = isActive === 'true';
 
-    let sort: any = {};
+    let sort: Record<string, number> = {};
     switch (sortBy) {
       case 'trust':
         sort = { trustScore: -1 };
@@ -33,7 +33,7 @@ router.get('/', async (req, res) => {
         sort = { createdAt: -1 };
     }
 
-    const oracles = await Oracle.find(query).sort(sort);
+    const oracles = await Oracle.find(query).sort(sort as Record<string, 1 | -1>);
 
     res.json({
       oracles: oracles.map((o) => ({
@@ -64,7 +64,7 @@ router.get('/active', async (req, res) => {
   try {
     const { category } = req.query;
 
-    const query: any = { isActive: true };
+    const query: Record<string, unknown> = { isActive: true };
 
     // If category specified, find oracles specialized in that category
     if (category) {

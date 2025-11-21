@@ -1,8 +1,16 @@
 import express from 'express';
 import { Position } from '../models/Position';
+import type { IPosition } from '../models/Position';
 import Trade from '../models/Trade';
 import Market from '../models/Market';
 import ProbabilitySnapshot from '../models/ProbabilitySnapshot';
+import type { Document } from 'mongoose';
+
+interface PositionWithCurrentPrice extends Omit<IPosition, keyof Document> {
+  currentPrice: number;
+  currentValue: number;
+  unrealizedPnL: number;
+}
 
 const router = express.Router();
 
@@ -24,7 +32,7 @@ router.get('/', async (req, res) => {
 
     // If no positions exist, try to build them from trades
     if (positions.length === 0) {
-      positions = await buildPositionsFromTrades(address as string);
+      positions = await buildPositionsFromTrades(address as string) as typeof positions;
     }
 
     // Update positions with current market prices
@@ -80,9 +88,9 @@ router.get('/', async (req, res) => {
     // Calculate portfolio summary
     const summary = {
       totalPositions: positionsWithCurrentPrices.length,
-      totalInvested: positionsWithCurrentPrices.reduce((sum: number, p: any) => sum + p.totalCost, 0),
-      currentValue: positionsWithCurrentPrices.reduce((sum: number, p: any) => sum + (p.currentValue || 0), 0),
-      unrealizedPnL: positionsWithCurrentPrices.reduce((sum: number, p: any) => sum + (p.unrealizedPnL || 0), 0),
+      totalInvested: positionsWithCurrentPrices.reduce((sum: number, p) => sum + ((p as PositionWithCurrentPrice).totalCost || 0), 0),
+      currentValue: positionsWithCurrentPrices.reduce((sum: number, p) => sum + ((p as PositionWithCurrentPrice).currentValue || 0), 0),
+      unrealizedPnL: positionsWithCurrentPrices.reduce((sum: number, p) => sum + ((p as PositionWithCurrentPrice).unrealizedPnL || 0), 0),
     };
 
     res.json({
@@ -183,7 +191,21 @@ async function buildPositionsFromTrades(address: string) {
     .lean();
 
   // Group trades by market and position (YES/NO)
-  const positionMap = new Map<string, any>();
+  interface PositionData {
+    trader: string;
+    marketId: string;
+    statement: string;
+    category?: string;
+    position: 'YES' | 'NO';
+    shares: number;
+    totalCost: number;
+    avgEntryPrice: number;
+    currentPrice: number;
+    unrealizedPnL: number;
+    marketStatus: 'active' | 'closed' | 'resolved';
+    lastUpdated: Date;
+  }
+  const positionMap = new Map<string, PositionData>();
 
   for (const trade of trades) {
     const positionSide = trade.outcomeIndex === 0 ? 'YES' : 'NO';
@@ -212,6 +234,7 @@ async function buildPositionsFromTrades(address: string) {
     }
 
     const position = positionMap.get(key);
+    if (!position) continue;
 
     // All trades are purchases (buys) - selling would be a separate trade with opposite side
     position.totalCost += trade.cost;

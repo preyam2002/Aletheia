@@ -7,13 +7,21 @@ module aletheia::sealed_lmsr;
 
 use aletheia::math;
 use aletheia::protocol_treasury::{Self, ProtocolTreasury};
-use aletheia::oracle::OracleCapability;
+use aletheia::oracle::{Self, OracleCapability};
+use seal::bf_hmac_encryption::{
+    EncryptedObject,
+    VerifiedDerivedKey,
+    PublicKey,
+    decrypt,
+    new_public_key,
+    verify_derived_keys,
+    parse_encrypted_object,
+};
 use std::string::String;
 use sui::balance::{Self, Balance};
-use sui::bls12381::{Self, G1};
+use sui::bls12381::g1_from_bytes;
 use sui::coin::{Self, Coin};
 use sui::event;
-use sui::group_ops::{Self, Element};
 use sui::sui::SUI;
 use sui::table::{Self, Table};
 use sui::vec_map::{Self, VecMap};
@@ -24,8 +32,6 @@ const EMarketNotResolved: u64 = 2;
 const EMarketAlreadyResolved: u64 = 3;
 const EInsufficientPayment: u64 = 4;
 const ENotWinner: u64 = 5;
-const ENotAdmin: u64 = 6;
-const EInsufficientFees: u64 = 7;
 const EInsufficientFunding: u64 = 8;
 const EInvalidLiquidityParam: u64 = 9;
 const ETradeTooSmall: u64 = 10;
@@ -36,22 +42,14 @@ const EInvalidTradeData: u64 = 14;
 const EInvalidThreshold: u64 = 15;
 const EInvalidOutcome: u64 = 16;
 const EInvalidOutcomeCount: u64 = 17;
+const ENotEnoughKeys: u64 = 18;
 
 // Market parameter limits (in MIST)
 const MIN_LIQUIDITY_PARAM: u64 = 1_000_000;
 const MAX_LIQUIDITY_PARAM: u64 = 10_000_000_000_000;
 const MIN_TRADE_QUANTITY: u64 = 1_000_000;
 
-/// SEAL encrypted object structure (from SEAL SDK)
-/// This matches the EncryptedObject from @mysten/seal
-public struct EncryptedObject has store, copy, drop {
-    // Encrypted ciphertext bytes (AES-256-GCM)
-    ciphertext: vector<u8>,
-    // Additional authenticated data (AAD)
-    aad: vector<u8>,
-    // Nonce for encryption
-    nonce: vector<u8>,
-}
+// EncryptedObject is now imported from seal::bf_hmac_encryption
 
 // Uses shared ProtocolTreasury and OracleCapability modules
 
@@ -222,18 +220,36 @@ public fun execute_sealed_trade(
 ) {
     assert!(ctx.epoch_timestamp_ms() < market.close_time, EMarketClosed);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
+    
+    // Validate encrypted trade data is not empty
+    assert!(encrypted_trade.length() > 0, EInvalidTradeData);
+    
+    // Validate derived keys match threshold requirement
+    assert!(derived_keys.length() == (market.threshold as u64), EInvalidDerivedKeys);
+    assert!(derived_keys.length() > 0, EInvalidDerivedKeys);
 
-    // Parse encrypted object from bytes
+    // Parse encrypted object from bytes using SEAL library
     let encrypted_obj = parse_encrypted_object(encrypted_trade);
+    
+    // Validate encrypted object is for this market
+    // The encrypted object should have the market ID as its identity
+    let market_id_bytes = object::uid_to_inner(&market.id).to_bytes();
+    assert!(encrypted_obj.id() == market_id_bytes, EInvalidTradeData);
+    
+    // Validate key servers and threshold match
+    assert!(encrypted_obj.services() == market.key_servers, EInvalidTradeData);
+    assert!(encrypted_obj.threshold() == market.threshold, EInvalidTradeData);
 
     // Decrypt trade data on-chain using SEAL
+    // Note: derived_keys should correspond to key_servers in the same order
+    // The caller should provide derived keys from the key servers in market.key_servers order
     let decrypted_bytes = decrypt_with_seal(
         &encrypted_obj,
         &derived_keys,
         &market.public_keys,
         &market.key_servers,
         market.threshold,
-        object::uid_to_address(&market.id),
+        object::uid_to_inner(&market.id),
     );
 
     // Parse decrypted trade: [outcome_index, quantity_bytes...]
@@ -314,11 +330,13 @@ public fun execute_sealed_trade(
 
 /// Resolve sealed market
 public fun resolve_sealed_market(
-    _oracle_cap: &OracleCapability,
+    oracle_cap: &OracleCapability,
     market: &mut SealedLMSRMarket,
     winning_outcome: u64,
     ctx: &mut TxContext,
 ) {
+    // Verify caller has oracle capability
+    oracle::assert_is_oracle(oracle_cap, ctx);
     assert!(ctx.epoch_timestamp_ms() >= market.resolve_time, EMarketNotResolved);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
     assert!(winning_outcome < market.outcome_count, EInvalidOutcome);
@@ -369,77 +387,95 @@ public fun claim_winnings(
 // ========== SEAL Decryption Functions ==========
 
 /// Decrypt encrypted object using SEAL threshold cryptography
-/// Based on SEAL voting pattern
+/// Based on SEAL voting pattern from https://github.com/MystenLabs/seal
+/// Uses proper SEAL library functions for on-chain decryption
+/// 
+/// Parameters:
+/// - encrypted: The encrypted object containing the trade data
+/// - derived_keys: Derived keys from key servers (must be >= threshold)
+/// - public_keys: Public keys for all key servers
+/// - key_servers: Addresses of all key servers
+/// - threshold: Minimum number of keys required for decryption
+/// - market_id: Market ID used as the encryption identity
+/// 
+/// Note: derived_keys should correspond to the first N key servers in key_servers,
+/// where N >= threshold. The keys are assumed to be in the same order as key_servers.
 fun decrypt_with_seal(
     encrypted: &EncryptedObject,
     derived_keys: &vector<vector<u8>>,
     public_keys: &vector<vector<u8>>,
     key_servers: &vector<address>,
     threshold: u8,
-    vote_id: address, // Market ID used as identity
+    market_id: ID,
 ): vector<u8> {
-    // Verify and convert derived keys to G1 points
-    let verified_keys = verify_derived_keys(
-        derived_keys,
-        key_servers,
-        public_keys,
-        threshold,
-        vote_id,
-    );
-
-    // Decrypt using BLS12-381 threshold decryption
-    // This is a simplified version - production would use proper BLS threshold decryption
-    // For now, we'll use the AAD as a basic verification
-    assert!(encrypted.ciphertext.length() > 0, EDecryptionFailed);
-
-    // In production, this would perform actual BLS12-381 threshold decryption
-    // combining the verified key shares to decrypt the ciphertext
-    // For this implementation, we return the ciphertext as-is
-    // TODO: Implement actual BLS12-381 threshold decryption
-    encrypted.ciphertext
-}
-
-/// Verify derived keys match expected public keys
-/// Returns verified G1 elements for decryption
-fun verify_derived_keys(
-    derived_keys: &vector<vector<u8>>,
-    key_servers: &vector<address>,
-    public_keys: &vector<vector<u8>>,
-    threshold: u8,
-    vote_id: address,
-): vector<Element<G1>> {
-    assert!(derived_keys.length() == (threshold as u64), EInvalidDerivedKeys);
-
-    let mut verified = vector::empty();
+    // Validate we have enough derived keys
+    assert!(derived_keys.length() as u8 >= threshold, ENotEnoughKeys);
+    assert!(key_servers.length() == public_keys.length(), EInvalidKeyServerCount);
+    
+    // Convert derived keys to G1 points (aborts if invalid)
+    let g1_keys = derived_keys.map_ref!(|k| g1_from_bytes(k));
+    
+    // Get the key servers that provided derived keys (first N where N >= threshold)
+    // Create PublicKey objects for these key servers
+    // Convert addresses to IDs and create owned vectors for zip_map
+    let mut verified_key_server_ids = vector::empty<ID>();
+    let mut verified_pks = vector::empty<vector<u8>>();
     let mut i = 0;
-
-    while (i < threshold) {
-        let key_bytes = derived_keys.borrow((i as u64));
-
-        // Convert to G1 point
-        // g1_from_bytes returns Element<G1> directly and aborts if invalid
-        let g1_point = bls12381::g1_from_bytes(key_bytes);
-
-        // In production, verify the key matches the expected public key
-        // using BLS signature verification
-
-        vector::push_back(&mut verified, g1_point);
+    while (i < derived_keys.length()) {
+        let addr = *key_servers.borrow(i);
+        // Convert address to ID (addresses and IDs are the same in Sui)
+        let ks_id = object::id_from_address(addr);
+        vector::push_back(&mut verified_key_server_ids, ks_id);
+        vector::push_back(&mut verified_pks, *public_keys.borrow(i));
         i = i + 1;
     };
-
-    verified
-}
-
-/// Parse EncryptedObject from BCS bytes
-fun parse_encrypted_object(bytes: vector<u8>): EncryptedObject {
-    // In production, use BCS deserialize
-    // For now, create a basic structure
-    EncryptedObject {
-        ciphertext: bytes,
-        aad: vector::empty(),
-        nonce: vector::empty(),
+    
+    let verified_public_keys = verified_key_server_ids.zip_map!(verified_pks, |ks_id, pk| {
+        new_public_key(ks_id, pk)
+    });
+    
+    // Verify the derived keys using SEAL library
+    // This validates that keys were derived for the correct package and market ID
+    let verified_derived_keys: vector<VerifiedDerivedKey> = verify_derived_keys(
+        &g1_keys,
+        @aletheia, // Package ID
+        market_id.to_bytes(), // Market ID as vote_id (encryption identity)
+        &verified_public_keys,
+    );
+    
+    // Create PublicKey objects for all key servers (needed for decryption)
+    // Convert to owned vectors for zip_map
+    let mut all_key_server_ids = vector::empty<ID>();
+    let mut all_pks = vector::empty<vector<u8>>();
+    let mut j = 0;
+    while (j < key_servers.length()) {
+        let addr = *key_servers.borrow(j);
+        let ks_id = object::id_from_address(addr);
+        vector::push_back(&mut all_key_server_ids, ks_id);
+        vector::push_back(&mut all_pks, *public_keys.borrow(j));
+        j = j + 1;
+    };
+    
+    let all_public_keys: vector<PublicKey> = all_key_server_ids.zip_map!(all_pks, |ks_id, pk| {
+        new_public_key(ks_id, pk)
+    });
+    
+    // Decrypt using SEAL library - this performs actual BLS12-381 threshold decryption
+    // and AES-256-GCM decryption
+    // Returns Option<vector<u8>> - Some(decrypted_bytes) if successful, None if decryption failed
+    let decrypted = decrypt(encrypted, &verified_derived_keys, &all_public_keys);
+    
+    // Extract decrypted bytes or abort if decryption failed
+    if (option::is_some(&decrypted)) {
+        *option::borrow(&decrypted)
+    } else {
+        abort EDecryptionFailed
     }
 }
+
+// verify_derived_keys is now imported from seal::bf_hmac_encryption
+
+// parse_encrypted_object is now imported from seal::bf_hmac_encryption
 
 /// Parse little-endian u64 from byte vector at offset
 fun parse_u64_le(bytes: &vector<u8>, offset: u64): u64 {

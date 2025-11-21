@@ -22,7 +22,7 @@ interface ActivityItem {
   marketStatement?: string;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
 
 interface RecommendedMarket {
   marketId: string;
@@ -61,7 +61,7 @@ export default function FeedPage() {
       setRefreshing(skip > 0);
 
       const response = await fetch(
-        `${API_URL}/social/feed/${account.address}?limit=20&skip=${skip}`
+        `${API_URL}/api/social/feed/${account.address}?limit=20&skip=${skip}`
       );
       const data = await response.json();
 
@@ -85,7 +85,7 @@ export default function FeedPage() {
 
     try {
       const response = await fetch(
-        `${API_URL}/social/recommended-markets/${account.address}?limit=5`
+        `${API_URL}/api/social/recommended-markets/${account.address}?limit=5`
       );
       const data = await response.json();
       setRecommendedMarkets(data.markets || []);

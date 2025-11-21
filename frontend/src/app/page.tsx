@@ -17,7 +17,7 @@ import { useCurrentAccount } from "@mysten/dapp-kit";
 import { Badge } from "@/components/ui/badge";
 import { useAdmin } from "@/contexts/AdminContext";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
 
 interface RecommendedMarket {
   marketId: string;
@@ -41,7 +41,7 @@ export default function Home() {
 
     try {
       const response = await fetch(
-        `${API_URL}/social/recommended-markets/${account.address}?limit=6`
+        `${API_URL}/api/social/recommended-markets/${account.address}?limit=6`
       );
       const data = await response.json();
       setRecommendedMarkets(data.markets || []);

@@ -2,6 +2,7 @@ import express from 'express';
 import { Follow } from '../models/Follow';
 import { Activity } from '../models/Activity';
 import Trade from '../models/Trade';
+import type { ITrade } from '../models/Trade';
 import { User } from '../models/User';
 
 const router = express.Router();
@@ -231,16 +232,16 @@ router.get('/profile/:address', async (req, res) => {
 
     // Calculate win rate and performance metrics
     const trades = await Trade.find({ trader: address }).lean();
-    const profitableTrades = trades.filter((t: any) => {
+    const profitableTrades = trades.filter((t) => {
       // This is simplified - you'd need market resolution data
-      return t.type === 'SELL'; // Assuming sells are profit realization
+      return (t as { type?: string }).type === 'SELL'; // Assuming sells are profit realization
     }).length;
 
     const winRate = trades.length > 0 ? (profitableTrades / trades.length) * 100 : 0;
 
     // Calculate total volume
-    const totalVolume = trades.reduce((sum: number, trade: any) => {
-      return sum + (trade.cost || 0);
+    const totalVolume = trades.reduce((sum: number, trade) => {
+      return sum + ((trade as { cost?: number }).cost || 0);
     }, 0);
 
     // Calculate average trade size
@@ -248,7 +249,7 @@ router.get('/profile/:address', async (req, res) => {
 
     // Find most active markets
     const marketCounts: { [key: string]: number } = {};
-    trades.forEach((trade: any) => {
+    trades.forEach((trade) => {
       if (trade.marketId) {
         marketCounts[trade.marketId] = (marketCounts[trade.marketId] || 0) + 1;
       }
@@ -261,8 +262,8 @@ router.get('/profile/:address', async (req, res) => {
     // Calculate trading activity over last 30 days
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const recentTrades = trades.filter((t: any) =>
-      new Date(t.timestamp) > thirtyDaysAgo
+    const recentTrades = trades.filter((t) =>
+      new Date((t as { timestamp?: number }).timestamp || 0) > thirtyDaysAgo
     ).length;
 
     res.json({
@@ -272,7 +273,7 @@ router.get('/profile/:address', async (req, res) => {
       followingCount,
       totalTrades,
       winRate: winRate.toFixed(2),
-      totalVolume: totalVolume.toFixed(2),
+      totalVolume: Number(totalVolume).toFixed(2),
       avgTradeSize: avgTradeSize.toFixed(2),
       mostActiveMarkets,
       recentTradesCount: recentTrades,
@@ -310,7 +311,7 @@ router.get('/recommended-markets/:address', async (req, res) => {
 
     // Count trades per market
     const marketCounts: { [key: string]: { count: number; traders: Set<string> } } = {};
-    recentTrades.forEach((trade: any) => {
+    recentTrades.forEach((trade: ITrade) => {
       if (trade.marketId) {
         if (!marketCounts[trade.marketId]) {
           marketCounts[trade.marketId] = { count: 0, traders: new Set() };
@@ -363,7 +364,7 @@ router.get('/suggested-traders/:address', async (req, res) => {
 
     // Count how many of your follows follow each trader
     const connectionCounts: { [key: string]: number } = {};
-    secondDegreeFollows.forEach((follow: any) => {
+    secondDegreeFollows.forEach((follow) => {
       connectionCounts[follow.following] = (connectionCounts[follow.following] || 0) + 1;
     });
 
@@ -387,7 +388,7 @@ router.get('/suggested-traders/:address', async (req, res) => {
       ]);
 
       const topAddresses = topByFollowers
-        .map((t: any) => t._id)
+        .map((t: { _id: string }) => t._id)
         .filter((addr: string) => !followingAddresses.includes(addr) && !suggestedAddresses.includes(addr));
 
       suggestedAddresses = [...suggestedAddresses, ...topAddresses].slice(0, Number(limit) * 2);

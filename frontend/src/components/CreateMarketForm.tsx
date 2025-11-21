@@ -120,30 +120,7 @@ export function CreateMarketForm() {
       }
 
       // Convert liquidity parameter from SUI to MIST
-      // Contract expects: MIN = 1,000,000 MIST (0.001 SUI), MAX = 10,000,000,000,000 MIST (10,000 SUI)
       const liquidityParam = Math.floor(liquidityParamSUI * 1_000_000_000);
-      
-      // Validate liquidity parameter is within contract limits
-      const MIN_LIQUIDITY_PARAM_MIST = 1_000_000; // 0.001 SUI
-      const MAX_LIQUIDITY_PARAM_MIST = 10_000_000_000_000; // 10,000 SUI
-      
-      if (liquidityParam < MIN_LIQUIDITY_PARAM_MIST) {
-        showToast(
-          `Liquidity parameter must be at least ${MIN_LIQUIDITY_PARAM_MIST / 1_000_000_000} SUI (0.001 SUI)`,
-          "error"
-        );
-        setIsSubmitting(false);
-        return;
-      }
-      
-      if (liquidityParam > MAX_LIQUIDITY_PARAM_MIST) {
-        showToast(
-          `Liquidity parameter must be at most ${MAX_LIQUIDITY_PARAM_MIST / 1_000_000_000} SUI (10,000 SUI)`,
-          "error"
-        );
-        setIsSubmitting(false);
-        return;
-      }
       
       const fundingSUI = Math.floor(initialFundingAmount * 1_000_000_000);
 
@@ -151,7 +128,7 @@ export function CreateMarketForm() {
 
       // Create LMSR market
       tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_market::create_market`,
+        target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
         arguments: [
           tx.pure.string(formData.statement),
           tx.pure.u64(closeTime),
@@ -263,8 +240,7 @@ export function CreateMarketForm() {
                 placeholder="1000"
                 required
                 disabled={isSubmitting}
-                min="0.001"
-                max="10000"
+                min="0"
                 step="0.001"
               />
               <p className="brutalist-mono text-xs uppercase opacity-60">

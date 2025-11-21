@@ -54,11 +54,16 @@ echo "Using funding coin: $FUNDING_COIN"
 CLOSE_TIME=$(($(date +%s) * 1000 + 86400000)) # +1 day
 RESOLVE_TIME=$(($(date +%s) * 1000 + 604800000)) # +7 days
 
-# Mock key servers (in production, fetch from SEAL network)
-KEY_SERVERS='["0x0000000000000000000000000000000000000000000000000000000000000001","0x0000000000000000000000000000000000000000000000000000000000000002","0x0000000000000000000000000000000000000000000000000000000000000003"]'
+# Check for SEAL key server configuration
+if [ -z "$SEAL_KEY_SERVERS" ] || [ -z "$SEAL_PUBLIC_KEYS" ]; then
+    echo -e "${RED}Error: SEAL key servers and public keys are required${NC}"
+    echo -e "${RED}Set SEAL_KEY_SERVERS and SEAL_PUBLIC_KEYS environment variables${NC}"
+    echo -e "${RED}These should be obtained from the SEAL network using @mysten/seal SDK${NC}"
+    exit 1
+fi
 
-# Mock public keys (48 bytes each, in production fetch from key servers)
-PUBLIC_KEYS='[["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","46","47","48"],["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","46","47","48"],["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","46","47","48"]]'
+KEY_SERVERS="$SEAL_KEY_SERVERS"
+PUBLIC_KEYS="$SEAL_PUBLIC_KEYS"
 
 # Create market
 RESULT=$(sui client call \
@@ -108,45 +113,18 @@ fi
 echo ""
 
 # Execute encrypted trades
-echo -e "${GREEN}[4/7] Executing 5 encrypted trades...${NC}"
+echo -e "${GREEN}[4/7] Executing encrypted trades...${NC}"
 
-for i in {1..5}; do
-    echo "Trade $i/5..."
+if [ -z "$SEALED_TREASURY_ID" ]; then
+    echo -e "${RED}Error: SEALED_TREASURY_ID not set${NC}"
+    echo -e "${RED}Skipping trade execution. Use the frontend to execute trades with proper SEAL encryption.${NC}"
+else
+    echo -e "${YELLOW}Note: Trade execution requires proper SEAL encryption.${NC}"
+    echo -e "${YELLOW}This script does not implement SEAL encryption.${NC}"
+    echo -e "${YELLOW}Use the frontend (http://localhost:3000/sealed-markets) to execute trades with SEAL encryption.${NC}"
+fi
 
-    # Create encrypted trade data (mock - in production use SEAL SDK)
-    # Format: [side (1 byte), amount (8 bytes little-endian)]
-    # side: 1 = YES, 0 = NO
-    SIDE=$((RANDOM % 2))
-    AMOUNT=10000000000 # 10 SUI
-
-    # Mock encrypted bytes (in production, encrypt with SEAL)
-    ENCRYPTED_TRADE="[1,2,3,4,5,6,7,8,9]" # 9 bytes: 1 side + 8 amount
-
-    # Mock derived keys (in production, request from key servers)
-    DERIVED_KEYS='[["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","46","47","48"],["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","46","47","48"]]'
-
-    # Get payment coin
-    PAYMENT=$(sui client gas --json | jq -r '.[0].gasCoinId')
-
-    # Execute trade (Note: This will fail with current mock data, it's just for demonstration)
-    # In production, use proper SEAL encryption
-    # sui client call \
-    #   --package $SEALED_LMSR_PACKAGE_ID \
-    #   --module sealed_lmsr \
-    #   --function execute_sealed_trade \
-    #   --args \
-    #     $MARKET_ID \
-    #     $SEALED_TREASURY_ID \
-    #     $ENCRYPTED_TRADE \
-    #     $DERIVED_KEYS \
-    #     $PAYMENT \
-    #   --gas-budget 500000000
-
-    echo "  Trade $i simulated (use frontend for real trades with SEAL encryption)"
-    sleep 1
-done
-
-echo -e "${GREEN}✓ Trades executed${NC}"
+echo -e "${GREEN}✓ Trade execution section completed${NC}"
 echo ""
 
 # Verify privacy

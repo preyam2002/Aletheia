@@ -1,4 +1,6 @@
-import mongoose, { Schema, Document } from 'mongoose';
+import mongoose, { Schema, Document } from "mongoose";
+import type { ITrade } from "./Trade";
+import type { IPosition } from "./Position";
 
 export interface IMarket extends Document {
   marketId: string;
@@ -9,7 +11,7 @@ export interface IMarket extends Document {
   resolveTime: number;
   walrusCid: string;
   liquidityParam: number;
-  maxLoss: number;
+  initialFunding?: number; // Initial funding amount
   isResolved: boolean;
   finalProbability?: number;
   hasEarlyResolutionRequest?: boolean;
@@ -28,7 +30,7 @@ export interface IMarket extends Document {
   sealThreshold?: number; // Number of key servers required for decryption (e.g., 2 out of 3)
 
   // Multi-outcome market fields
-  marketType?: 'binary' | 'multi-outcome' | 'price-prediction' | 'yielding';
+  marketType?: "binary" | "multi-outcome" | "price-prediction" | "yielding";
   outcomes?: string[]; // List of outcome options (for multi-outcome)
   outcomeCount?: number; // Number of outcomes
   winningOutcomeIndex?: number; // Index of winning outcome (for resolved multi-outcome)
@@ -52,8 +54,8 @@ export interface IMarket extends Document {
   description?: string; // Market description
   qYes?: number; // Current quantity of YES shares
   qNo?: number; // Current quantity of NO shares
-  trades?: any[]; // Array of trades (for sealed markets, may be hidden)
-  positions?: any[]; // Array of user positions
+  trades?: Array<Partial<Omit<ITrade, keyof Document>>>; // Array of trades (for sealed markets, may be hidden)
+  positions?: Array<Partial<Omit<IPosition, keyof Document>>>; // Array of user positions
   totalFeesPaid?: number; // Total fees paid in the market
 }
 
@@ -66,7 +68,7 @@ const MarketSchema: Schema = new Schema({
   resolveTime: { type: Number, required: true },
   walrusCid: { type: String, required: true },
   liquidityParam: { type: Number, required: true },
-  maxLoss: { type: Number, required: true },
+  initialFunding: { type: Number }, // Initial funding amount
   isResolved: { type: Boolean, default: false },
   finalProbability: { type: Number },
   hasEarlyResolutionRequest: { type: Boolean, default: false },
@@ -75,13 +77,13 @@ const MarketSchema: Schema = new Schema({
   earlyResolutionSealUrl: { type: String },
   category: {
     type: String,
-    default: 'other',
+    default: "other",
     index: true, // Index for efficient category filtering
   },
   privacyMode: {
     type: String,
-    enum: ['public', 'anonymous', 'private', 'tee_compute'],
-    default: 'public',
+    enum: ["public", "anonymous", "private", "tee_compute"],
+    default: "public",
     index: true,
   },
   sealEnabled: { type: Boolean, default: false },
@@ -96,8 +98,8 @@ const MarketSchema: Schema = new Schema({
   // Multi-outcome market fields
   marketType: {
     type: String,
-    enum: ['binary', 'multi-outcome', 'price-prediction', 'yielding'],
-    default: 'binary',
+    enum: ["binary", "multi-outcome", "price-prediction", "yielding"],
+    default: "binary",
     index: true,
   },
   outcomes: { type: [String] }, // Array of outcome strings
@@ -128,4 +130,4 @@ const MarketSchema: Schema = new Schema({
   totalFeesPaid: { type: Number, default: 0 }, // Total fees paid
 });
 
-export default mongoose.model<IMarket>('Market', MarketSchema);
+export default mongoose.model<IMarket>("Market", MarketSchema);

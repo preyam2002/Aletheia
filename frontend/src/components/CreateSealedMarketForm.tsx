@@ -75,12 +75,32 @@ export default function CreateSealedMarketForm() {
           .join('');
         keyServerAddresses.push('0x' + objectIdHex);
 
-        // Generate mock public key (BLS12-381 G1 point)
-        // In production, this would come from the KeyServer object
-        const mockKey = new Uint8Array(48);
-        crypto.getRandomValues(mockKey);
-        mockKey[0] = 0x80; // BLS12-381 compression flag
-        publicKeys.push(mockKey);
+        // Extract public key from key server object
+        // The public key should be available in the server object from SEAL SDK
+        if (!server || typeof server !== 'object') {
+          throw new Error(`Invalid key server object at index ${i}`);
+        }
+
+        // Try to get public key from server object
+        // The structure depends on SEAL SDK implementation
+        let publicKey: Uint8Array | undefined;
+        
+        if ('publicKey' in server && server.publicKey instanceof Uint8Array) {
+          publicKey = server.publicKey;
+        } else if ('public_key' in server && server.public_key instanceof Uint8Array) {
+          publicKey = server.public_key;
+        } else if ('key' in server && server.key instanceof Uint8Array) {
+          publicKey = server.key;
+        }
+
+        if (!publicKey || publicKey.length !== 48) {
+          throw new Error(
+            `Failed to extract valid public key (48-byte BLS12-381 G1 point) from key server at index ${i}. ` +
+            `Key server object structure may have changed. Please check SEAL SDK documentation.`
+          );
+        }
+
+        publicKeys.push(publicKey);
       }
 
       // Upload metadata to Walrus
@@ -289,8 +309,8 @@ export default function CreateSealedMarketForm() {
               type="number"
               value={liquidityParam}
               onChange={(e) => setLiquidityParam(e.target.value)}
-              min="1"
-              step="1"
+              min="0"
+              step="0.001"
               required
               className="w-full px-4 py-2 border rounded focus:ring-2 focus:ring-purple-500"
             />

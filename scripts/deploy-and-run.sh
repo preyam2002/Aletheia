@@ -520,40 +520,40 @@ if [ ! -z "$MARKET_REGISTRY_ID" ] && [ "$MARKET_REGISTRY_ID" != "null" ]; then
 fi
 print_status "Updated backend/.env with all required variables"
 
-# Update frontend/.env.local (Next.js uses .env.local)
-if [ ! -f frontend/.env.local ]; then
-    touch frontend/.env.local
-    echo "# Frontend Configuration" >> frontend/.env.local
-    print_status "Created frontend/.env.local"
+# Update frontend/.env
+if [ ! -f frontend/.env ]; then
+    touch frontend/.env
+    echo "# Frontend Configuration" >> frontend/.env
+    print_status "Created frontend/.env"
 fi
 
 # Get existing values or use defaults
-EXISTING_FRONTEND_API_URL=$(get_env_var frontend/.env.local "NEXT_PUBLIC_API_URL")
+EXISTING_FRONTEND_API_URL=$(get_env_var frontend/.env "NEXT_PUBLIC_API_URL")
 FRONTEND_API_URL=${EXISTING_FRONTEND_API_URL:-"http://localhost:${BACKEND_PORT}"}
 
-update_env_var frontend/.env.local "NEXT_PUBLIC_PACKAGE_ID" "$PACKAGE_ID"
-update_env_var frontend/.env.local "NEXT_PUBLIC_SUI_NETWORK" "$SUI_NETWORK"
-update_env_var frontend/.env.local "NEXT_PUBLIC_SUI_RPC_URL" "$SUI_RPC_URL"
-update_env_var frontend/.env.local "NEXT_PUBLIC_API_URL" "$FRONTEND_API_URL"
-update_env_var frontend/.env.local "NEXT_PUBLIC_WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
-update_env_var frontend/.env.local "NEXT_PUBLIC_WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
+update_env_var frontend/.env "NEXT_PUBLIC_PACKAGE_ID" "$PACKAGE_ID"
+update_env_var frontend/.env "NEXT_PUBLIC_SUI_NETWORK" "$SUI_NETWORK"
+update_env_var frontend/.env "NEXT_PUBLIC_SUI_RPC_URL" "$SUI_RPC_URL"
+update_env_var frontend/.env "NEXT_PUBLIC_API_URL" "$FRONTEND_API_URL"
+update_env_var frontend/.env "NEXT_PUBLIC_WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
+update_env_var frontend/.env "NEXT_PUBLIC_WALRUS_AGGREGATOR" "$WALRUS_AGGREGATOR"
 if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
-    update_env_var frontend/.env.local "NEXT_PUBLIC_COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
+    update_env_var frontend/.env "NEXT_PUBLIC_COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
 fi
 if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
-    update_env_var frontend/.env.local "NEXT_PUBLIC_TREASURY_ID" "$TREASURY_ID"
+    update_env_var frontend/.env "NEXT_PUBLIC_TREASURY_ID" "$TREASURY_ID"
 fi
 if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
-    update_env_var frontend/.env.local "NEXT_PUBLIC_ORACLE_CAP_ID" "$ORACLE_CAP_ID"
+    update_env_var frontend/.env "NEXT_PUBLIC_ORACLE_CAP_ID" "$ORACLE_CAP_ID"
 fi
 if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
-    update_env_var frontend/.env.local "NEXT_PUBLIC_ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
+    update_env_var frontend/.env "NEXT_PUBLIC_ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
 fi
 if [ ! -z "$ADMIN_REGISTRY_ID" ] && [ "$ADMIN_REGISTRY_ID" != "null" ]; then
-    update_env_var frontend/.env.local "NEXT_PUBLIC_ADMIN_REGISTRY_ID" "$ADMIN_REGISTRY_ID"
+    update_env_var frontend/.env "NEXT_PUBLIC_ADMIN_REGISTRY_ID" "$ADMIN_REGISTRY_ID"
 fi
 if [ ! -z "$MARKET_REGISTRY_ID" ] && [ "$MARKET_REGISTRY_ID" != "null" ]; then
-    update_env_var frontend/.env.local "NEXT_PUBLIC_MARKET_REGISTRY_ID" "$MARKET_REGISTRY_ID"
+    update_env_var frontend/.env "NEXT_PUBLIC_MARKET_REGISTRY_ID" "$MARKET_REGISTRY_ID"
 fi
 
 # Try to derive ORACLE_ADDRESS from ORACLE_PRIVATE_KEY if available
@@ -581,14 +581,14 @@ if [ ! -z "$ORACLE_PRIVATE_KEY" ]; then
     fi
     
     if [ ! -z "$ORACLE_ADDRESS" ]; then
-        update_env_var frontend/.env.local "NEXT_PUBLIC_ORACLE_ADDRESS" "$ORACLE_ADDRESS"
+        update_env_var frontend/.env "NEXT_PUBLIC_ORACLE_ADDRESS" "$ORACLE_ADDRESS"
         print_info "Derived ORACLE_ADDRESS from private key: $ORACLE_ADDRESS"
     else
         print_warning "Could not derive ORACLE_ADDRESS from private key - you may need to set NEXT_PUBLIC_ORACLE_ADDRESS manually"
     fi
 fi
 
-print_status "Updated frontend/.env.local with all required variables"
+print_status "Updated frontend/.env with all required variables"
 
 # Update oracle/.env
 if [ ! -f oracle/.env ]; then

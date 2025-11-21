@@ -10,7 +10,7 @@ import { Clock, X, TrendingUp, TrendingDown, CheckCircle2, XCircle } from "lucid
 import { useToast } from "@/hooks/useToast";
 import { motion, AnimatePresence } from "framer-motion";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
 interface LimitOrder {
   orderId: string;

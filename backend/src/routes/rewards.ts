@@ -20,7 +20,7 @@ router.get('/user/:address', async (req, res) => {
     const { address } = req.params;
     const { status, type } = req.query;
 
-    const query: any = { userAddress: address };
+    const query: Record<string, unknown> = { userAddress: address };
 
     if (status) {
       query.status = status;
@@ -147,7 +147,7 @@ router.post('/calculate/liquidity-mining', async (req, res) => {
     // Get all trades in the specified market
     const cutoffTime = Date.now() - days * 24 * 60 * 60 * 1000;
 
-    const query: any = { timestamp: { $gte: cutoffTime } };
+    const query: Record<string, unknown> = { timestamp: { $gte: cutoffTime } };
     if (marketId) {
       query.marketId = marketId;
     }
@@ -313,7 +313,7 @@ router.get('/leaderboard', async (req, res) => {
   try {
     const { limit = 100, type } = req.query;
 
-    const matchStage: any = {};
+    const matchStage: Record<string, unknown> = {};
     if (type) {
       matchStage.rewardType = type;
     }

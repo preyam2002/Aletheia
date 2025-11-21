@@ -74,7 +74,7 @@ router.get('/user/:address', async (req, res) => {
     const { address } = req.params;
     const { status, marketId } = req.query;
 
-    const query: any = { userAddress: address };
+    const query: Record<string, unknown> = { userAddress: address };
 
     if (status) {
       query.status = status;
@@ -99,7 +99,7 @@ router.get('/market/:marketId', async (req, res) => {
     const { marketId } = req.params;
     const { outcome, orderType, status } = req.query;
 
-    const query: any = { marketId };
+    const query: Record<string, unknown> = { marketId };
 
     if (outcome) {
       query.outcome = outcome;

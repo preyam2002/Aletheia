@@ -46,14 +46,14 @@ export default function LMSRPage() {
       const resolveTime = closeTime + 24 * 60 * 60 * 1000; // 2 days from now
       const testStatement = `Test Market ${new Date().toLocaleString()}`;
       const testWalrusCid = "test-market-no-walrus-" + Date.now(); // Skip Walrus upload
-      const liquidityParam = Math.floor(0.1 * 1_000_000_000); // b = 0.1 SUI = 100,000,000 MIST
-      const fundingSUI = 1_000_000_000; // 1 SUI (minimum for b = 0.1)
+      const liquidityParam = Math.floor(1 * 1_000_000_000); // b = 1 SUI = 1,000,000,000 MIST
+      const fundingSUI = 1_000_000_000; // 1 SUI
 
       const tx = new Transaction();
       const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(fundingSUI)]);
 
       tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_market::create_market`,
+        target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
         arguments: [
           tx.pure.string(testStatement),
           tx.pure.u64(closeTime),
@@ -133,7 +133,7 @@ export default function LMSRPage() {
               Creating Test Market...
             </span>
           ) : (
-            "⚡ Quick Test Market (b=0.1, 1 SUI)"
+            "⚡ Quick Market (b=1, 1 SUI)"
           )}
         </Button>
         <Button

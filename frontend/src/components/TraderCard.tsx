@@ -23,7 +23,7 @@ interface TraderCardProps {
   showMutualConnections?: number;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
 
 export function TraderCard({ trader, currentUserAddress, onFollowChange, showMutualConnections }: TraderCardProps) {
   const [isFollowing, setIsFollowing] = useState(false);
@@ -42,7 +42,7 @@ export function TraderCard({ trader, currentUserAddress, onFollowChange, showMut
 
     try {
       const response = await fetch(
-        `${API_URL}/social/is-following?follower=${currentUserAddress}&following=${trader.address}`
+        `${API_URL}/api/social/is-following?follower=${currentUserAddress}&following=${trader.address}`
       );
       const data = await response.json();
       setIsFollowing(data.isFollowing);
@@ -73,7 +73,7 @@ export function TraderCard({ trader, currentUserAddress, onFollowChange, showMut
     setLoading(true);
 
     try {
-      const endpoint = isFollowing ? '/social/unfollow' : '/social/follow';
+      const endpoint = isFollowing ? '/api/social/unfollow' : '/api/social/follow';
       const response = await fetch(`${API_URL}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -10,15 +10,24 @@ import {
   handleSharesPurchasedEvents,
   handleSharesSoldEvents,
   handleMarketResolvedEvents,
+  handleResolutionRequestedEvents,
   handleEarlyResolutionRequestedEvents,
   handleEarlyResolutionCompletedEvents,
   handleCommentPostedEvents,
   handleCommentUpvotedEvents,
   handleCommentPurchasedEvents,
   handleCommentDeletedEvents,
+  handlePurchaserKeyStoredEvents,
   handleSealedMarketCreatedEvents,
   handleSealedTradeExecutedEvents,
   handleSealedMarketResolvedEvents,
+  handleFeeCollectedEvents,
+  handleFeesWithdrawnEvents,
+  handleOracleCreatedEvents,
+  handleOracleRegisteredEvents,
+  handleResolutionRecordedEvents,
+  handleAdminAddedEvents,
+  handleAdminRemovedEvents,
 } from "./eventHandlers";
 
 interface EventTracker {
@@ -49,7 +58,7 @@ export class EventIndexer {
       packageId: this.packageId,
       pollingIntervalMs: this.pollingIntervalMs,
       eventTypesTracked: this.eventTrackers.length,
-      eventTypes: this.eventTrackers.map(t => t.type),
+      eventTypes: this.eventTrackers.map((t) => t.type),
     };
   }
 
@@ -98,6 +107,13 @@ export class EventIndexer {
         handler: handleMarketResolvedEvents,
       },
       {
+        type: `${packageId}::lmsr_market::ResolutionRequested`,
+        filter: {
+          MoveEventType: `${packageId}::lmsr_market::ResolutionRequested`,
+        },
+        handler: handleResolutionRequestedEvents,
+      },
+      {
         type: `${packageId}::early_resolution::EarlyResolutionRequested`,
         filter: {
           MoveEventType: `${packageId}::early_resolution::EarlyResolutionRequested`,
@@ -139,6 +155,13 @@ export class EventIndexer {
         },
         handler: handleCommentDeletedEvents,
       },
+      {
+        type: `${packageId}::comments::PurchaserKeyStored`,
+        filter: {
+          MoveEventType: `${packageId}::comments::PurchaserKeyStored`,
+        },
+        handler: handlePurchaserKeyStoredEvents,
+      },
       // Sealed LMSR market events (privacy-preserving markets)
       {
         type: `${packageId}::sealed_lmsr::SealedMarketCreated`,
@@ -160,6 +183,58 @@ export class EventIndexer {
           MoveEventType: `${packageId}::sealed_lmsr::SealedMarketResolved`,
         },
         handler: handleSealedMarketResolvedEvents,
+      },
+      // Protocol Treasury events
+      {
+        type: `${packageId}::protocol_treasury::FeeCollected`,
+        filter: {
+          MoveEventType: `${packageId}::protocol_treasury::FeeCollected`,
+        },
+        handler: handleFeeCollectedEvents,
+      },
+      {
+        type: `${packageId}::protocol_treasury::FeesWithdrawn`,
+        filter: {
+          MoveEventType: `${packageId}::protocol_treasury::FeesWithdrawn`,
+        },
+        handler: handleFeesWithdrawnEvents,
+      },
+      // Oracle events
+      {
+        type: `${packageId}::oracle::OracleCreated`,
+        filter: {
+          MoveEventType: `${packageId}::oracle::OracleCreated`,
+        },
+        handler: handleOracleCreatedEvents,
+      },
+      {
+        type: `${packageId}::oracle_reputation::OracleRegistered`,
+        filter: {
+          MoveEventType: `${packageId}::oracle_reputation::OracleRegistered`,
+        },
+        handler: handleOracleRegisteredEvents,
+      },
+      {
+        type: `${packageId}::oracle_reputation::ResolutionRecorded`,
+        filter: {
+          MoveEventType: `${packageId}::oracle_reputation::ResolutionRecorded`,
+        },
+        handler: handleResolutionRecordedEvents,
+      },
+      // Admin events
+      {
+        type: `${packageId}::admin::AdminAdded`,
+        filter: {
+          MoveEventType: `${packageId}::admin::AdminAdded`,
+        },
+        handler: handleAdminAddedEvents,
+      },
+      {
+        type: `${packageId}::admin::AdminRemoved`,
+        filter: {
+          MoveEventType: `${packageId}::admin::AdminRemoved`,
+        },
+        handler: handleAdminRemovedEvents,
       },
     ];
     console.log(`   Tracking ${this.eventTrackers.length} event type(s)`);
@@ -271,25 +346,27 @@ export class EventIndexer {
     } catch (error) {
       const jobTime = Date.now() - jobStart;
       const isNetworkErr = this.isNetworkError(error);
-      
+
       // Retry network errors with exponential backoff
       if (isNetworkErr && retryCount < this.maxRetries) {
         const delay = this.retryDelayMs * Math.pow(2, retryCount);
         console.warn(
-          `⚠️  [EVENT INDEXER] Network error for ${tracker.type} (attempt ${retryCount + 1}/${this.maxRetries + 1}):`
+          `⚠️  [EVENT INDEXER] Network error for ${tracker.type} (attempt ${
+            retryCount + 1
+          }/${this.maxRetries + 1}):`
         );
         if (error instanceof Error) {
           console.warn(`   Error: ${error.message}`);
         }
         console.warn(`   🔄 Retrying in ${delay}ms...`);
-        
+
         // Wait before retry
         await new Promise((resolve) => setTimeout(resolve, delay));
-        
+
         // Retry the query
         return this.executeEventJob(tracker, cursor, retryCount + 1);
       }
-      
+
       // Log error (either non-network error or max retries exceeded)
       console.error(
         `❌ [EVENT INDEXER] Error executing event job for ${tracker.type}:`
@@ -306,7 +383,7 @@ export class EventIndexer {
       } else {
         console.error(`   Error: ${JSON.stringify(error)}`);
       }
-      
+
       // For network errors that exceeded max retries, return cursor unchanged
       // so we can retry later. For other errors, also preserve cursor.
       return {

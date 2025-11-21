@@ -95,7 +95,7 @@ async function backfillEvents() {
       const market = new Market({
         marketId: parsedEvent.market_id,
         statement: parsedEvent.statement,
-        creator: event.sender,
+        creator: event.sender || "",
         createdAt: parseInt(event.timestampMs || "0"),
         closeTime,
         resolveTime,

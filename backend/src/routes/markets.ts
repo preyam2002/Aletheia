@@ -12,7 +12,7 @@ router.get('/', async (req, res) => {
     const { category } = req.query;
 
     // Build query
-    const query: any = {};
+    const query: Record<string, unknown> = {};
     if (category && category !== 'all') {
       query.category = category;
     }
@@ -172,7 +172,7 @@ router.get('/discover/search', async (req, res) => {
     }
 
     // Build query
-    const query: any = {
+    const query: Record<string, unknown> = {
       statement: { $regex: q, $options: 'i' }, // Case-insensitive search
     };
 

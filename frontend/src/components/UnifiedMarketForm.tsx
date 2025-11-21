@@ -27,12 +27,14 @@ import { MediaUploadWithMetadata } from "./MediaUploadWithMetadata";
 import { type MediaMetadata, formatMetadataForDisplay } from "@/lib/mediaMetadata";
 import { encryptEvidence } from "@/lib/seal";
 import { suiClient } from "@/lib/suiClient";
+import { useSuiClient } from "@mysten/dapp-kit";
 
 export function UnifiedMarketForm() {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
   const { isAdmin } = useAdmin();
+  const suiClientInstance = useSuiClient();
 
   const [marketType, setMarketType] = useState<"text" | "media">("text");
   const [isSealed, setIsSealed] = useState(false);
@@ -299,11 +301,78 @@ export function UnifiedMarketForm() {
       } else {
         // Create binary market
         if (isSealed) {
-          // TODO: Create sealed binary market
-          // For now, show error
-          showToast("Sealed markets are coming soon", "error");
-          setIsSubmitting(false);
-          return;
+          // Create sealed binary market with SEAL encryption
+          try {
+            setCurrentStep("Fetching SEAL key servers...");
+            const { getAllowlistedKeyServers, retrieveKeyServers } = await import('@mysten/seal');
+            
+            const network = process.env.NEXT_PUBLIC_SUI_NETWORK || 'testnet';
+            const sealNetwork = network === 'mainnet' ? 'mainnet' : 'testnet';
+            
+            const keyServerObjectIds = getAllowlistedKeyServers(sealNetwork as any);
+            const keyServers = await retrieveKeyServers({
+              objectIds: keyServerObjectIds,
+              client: suiClientInstance,
+            });
+
+            if (keyServers.length === 0) {
+              throw new Error('No SEAL key servers available');
+            }
+
+            // Extract key server addresses and public keys
+            const keyServerAddresses: string[] = [];
+            const publicKeys: Uint8Array[] = [];
+            const serversToUse = Math.min(3, keyServers.length);
+            const threshold = Math.min(parseInt(formData.liquidityParam) > 0 ? 2 : 1, serversToUse);
+
+            for (let i = 0; i < serversToUse; i++) {
+              const objectIdBytes = keyServerObjectIds[i];
+              const objectIdHex = Array.from(objectIdBytes)
+                .map(b => b.toString(16).padStart(2, '0'))
+                .join('');
+              keyServerAddresses.push('0x' + objectIdHex);
+
+              const server = keyServers[i];
+              let publicKey: Uint8Array | undefined;
+              
+              if ('publicKey' in server && server.publicKey instanceof Uint8Array) {
+                publicKey = server.publicKey;
+              } else if ('public_key' in server && server.public_key instanceof Uint8Array) {
+                publicKey = server.public_key;
+              } else if ('key' in server && server.key instanceof Uint8Array) {
+                publicKey = server.key;
+              }
+
+              if (!publicKey || publicKey.length !== 48) {
+                throw new Error(`Failed to extract valid public key from key server at index ${i}`);
+              }
+
+              publicKeys.push(publicKey);
+            }
+
+            // Use sealed_lmsr package if available, otherwise fall back to main package
+            const SEALED_PACKAGE_ID = process.env.NEXT_PUBLIC_SEALED_LMSR_PACKAGE_ID || PACKAGE_ID;
+            
+            tx.moveCall({
+              target: `${SEALED_PACKAGE_ID}::sealed_lmsr::create_binary_sealed_market`,
+              arguments: [
+                tx.pure.string(formData.statement),
+                tx.pure.u64(closeTime),
+                tx.pure.u64(resolveTime),
+                tx.pure.string(walrusBlobId),
+                tx.pure.u64(liquidityParam),
+                fundingCoin,
+                tx.pure.vector('address', keyServerAddresses),
+                tx.pure.vector('vector<u8>', publicKeys.map(pk => Array.from(pk))),
+                tx.pure.u8(threshold),
+              ],
+            });
+          } catch (error: any) {
+            console.error('Error setting up sealed market:', error);
+            showToast(`Failed to create sealed market: ${error.message || 'Unknown error'}`, "error");
+            setIsSubmitting(false);
+            return;
+          }
         } else {
           // Regular binary market
           tx.moveCall({
@@ -544,8 +613,8 @@ export function UnifiedMarketForm() {
                 placeholder="1000"
                 required
                 disabled={isSubmitting || !isAdmin}
-                min="100"
-                step="100"
+                min="0"
+                step="0.001"
               />
               <p className="text-xs text-muted-foreground">
                 Higher = more liquidity, more subsidy needed

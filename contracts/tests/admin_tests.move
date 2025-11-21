@@ -2,7 +2,7 @@
 #[test_only]
 module aletheia::admin_tests;
 
-use sui::test_scenario::{Self as ts, Scenario};
+use sui::test_scenario::{Self as ts};
 use aletheia::admin::{Self, AdminRegistry};
 
 const SUPER_ADMIN: address = @0x1;
@@ -101,7 +101,7 @@ fun test_admin_can_add_admin() {
 
 /// Test: Non-admin cannot add admin
 #[test]
-#[expected_failure(abort_code = 1)] // ENotAdmin
+#[expected_failure(abort_code = aletheia::admin::ENotAdmin)]
 fun test_non_admin_cannot_add() {
     let mut scenario = ts::begin(SUPER_ADMIN);
 
@@ -126,7 +126,7 @@ fun test_non_admin_cannot_add() {
 
 /// Test: Cannot add same admin twice
 #[test]
-#[expected_failure(abort_code = 2)] // EAlreadyAdmin
+#[expected_failure(abort_code = aletheia::admin::EAlreadyAdmin)]
 fun test_cannot_add_duplicate_admin() {
     let mut scenario = ts::begin(SUPER_ADMIN);
 
@@ -198,7 +198,7 @@ fun test_remove_admin() {
 
 /// Test: Regular admin cannot remove admin
 #[test]
-#[expected_failure(abort_code = 1)] // ENotAdmin
+#[expected_failure(abort_code = aletheia::admin::ENotAdmin)]
 fun test_admin_cannot_remove() {
     let mut scenario = ts::begin(SUPER_ADMIN);
 
@@ -234,7 +234,7 @@ fun test_admin_cannot_remove() {
 
 /// Test: Cannot remove super admin
 #[test]
-#[expected_failure(abort_code = 1)] // ENotAdmin
+#[expected_failure(abort_code = aletheia::admin::ENotAdmin)]
 fun test_cannot_remove_super_admin() {
     let mut scenario = ts::begin(SUPER_ADMIN);
 
@@ -335,7 +335,7 @@ fun test_assert_admin_success() {
 
 /// Test: Assert admin fails for non-admin
 #[test]
-#[expected_failure(abort_code = 1)] // ENotAdmin
+#[expected_failure(abort_code = aletheia::admin::ENotAdmin)]
 fun test_assert_admin_failure() {
     let mut scenario = ts::begin(SUPER_ADMIN);
 

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import {
   useAccounts,
   useConnectWallet,
+  useCurrentAccount,
   useDisconnectWallet,
   useSwitchAccount,
   useWallets
@@ -16,7 +17,7 @@ import { useBalance } from '@/hooks/useBalance';
 
 export function WalletButton() {
   const accounts = useAccounts();
-  const currentAccount = accounts[0];
+  const currentAccount = useCurrentAccount();
   const wallets = useWallets();
   const { mutate: connect } = useConnectWallet();
   const { mutate: disconnect } = useDisconnectWallet();
@@ -158,21 +159,32 @@ export function WalletButton() {
                     <button
                       key={account.address}
                       onClick={() => {
-                        switchAccount({ account });
-                        setShowAccountMenu(false);
+                        switchAccount(
+                          { account },
+                          {
+                            onSuccess: () => {
+                              setShowAccountMenu(false);
+                            },
+                            onError: (error) => {
+                              console.error('Failed to switch account:', error);
+                            },
+                          }
+                        );
                       }}
                       className={cn(
                         'w-full text-left px-4 py-3 brutalist-mono text-xs transition-all hover:bg-foreground hover:text-background flex items-center justify-between gap-2',
-                        account.address === currentAccount.address &&
+                        currentAccount &&
+                          account.address === currentAccount.address &&
                           'bg-foreground text-background'
                       )}
                     >
                       <span className="truncate">
                         {account.address.slice(0, 8)}...{account.address.slice(-6)}
                       </span>
-                      {account.address === currentAccount.address && (
-                        <Check className="h-3 w-3 flex-shrink-0" />
-                      )}
+                      {currentAccount &&
+                        account.address === currentAccount.address && (
+                          <Check className="h-3 w-3 flex-shrink-0" />
+                        )}
                     </button>
                   ))}
                 </div>

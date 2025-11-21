@@ -5,12 +5,10 @@ module aletheia::oracle_reputation;
 
 use sui::table::{Self, Table};
 use sui::event;
-use std::string::String;
 
 // Error codes
 const EUnauthorized: u64 = 1;
 const EInvalidConfidence: u64 = 2;
-const EOracleNotFound: u64 = 3;
 
 /// Oracle reputation data
 public struct OracleReputation has key, store {
@@ -52,15 +50,6 @@ public struct ResolutionRecorded has copy, drop {
     response_time_ms: u64,
     new_reputation_score: u64,
 }
-
-#[allow(unused_field)]
-public struct OracleSlashed has copy, drop {
-    oracle_address: address,
-    amount: u64,
-    reason: String,
-    timestamp: u64,
-}
-
 /// Initialize the oracle registry (called once at deployment)
 fun init(ctx: &mut TxContext) {
     let registry = OracleRegistry {

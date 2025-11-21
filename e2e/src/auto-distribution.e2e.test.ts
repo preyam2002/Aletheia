@@ -108,7 +108,7 @@ async function testCreateMarket(): Promise<string> {
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::create_market`,
+    target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
     arguments: [
       tx.pure.string(statement),
       tx.pure.u64(closeTime),
@@ -130,18 +130,25 @@ async function testCreateMarket(): Promise<string> {
 
   await waitForTx(result.digest);
 
-  const createdMarket = result.objectChanges?.find(
-    (change) => change.type === "created" && change.objectType?.includes("SimpleLMSRMarket")
-  ) as { objectId: string } | undefined;
+  const createdObjects =
+    result.objectChanges?.filter(
+      (change) =>
+        change.type === "created" && change.objectType?.includes("Market")
+    ) || [];
 
-  if (!createdMarket) {
+  let marketId: string | undefined;
+  if (createdObjects.length > 0) {
+    marketId = (createdObjects[0] as { objectId: string }).objectId;
+  }
+
+  if (!marketId) {
     throw new Error("Market creation failed");
   }
 
-  console.log(`   ✅ Market created: ${createdMarket.objectId}`);
+  console.log(`   ✅ Market created: ${marketId}`);
   console.log(`   💰 Initial funding: ${Number(initialFunding) / 1e9} SUI\n`);
 
-  return createdMarket.objectId;
+  return marketId;
 }
 
 /**
@@ -212,14 +219,14 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
   // Wait a moment for blockchain to update
   await new Promise((resolve) => setTimeout(resolve, 2000));
 
-  // Resolve market as YES
-  const outcome = true;
+  // Resolve market as YES (outcome = 0 for YES, 1 for NO)
+  const outcome = true; // YES wins
   const tx2 = new Transaction();
   tx2.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
       tx2.object(marketId),
-      tx2.pure.bool(outcome),
+      tx2.pure.u64(outcome ? 0 : 1), // 0 = YES, 1 = NO
       tx2.object(ORACLE_CAP_ID),
     ],
   });

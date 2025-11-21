@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useCurrentAccount } from '@mysten/dapp-kit';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
 
 export function useActivityNotifications() {
   const account = useCurrentAccount();
@@ -25,7 +25,7 @@ export function useActivityNotifications() {
     const checkNewActivity = async () => {
       try {
         const response = await fetch(
-          `${API_URL}/social/feed/${account.address}?limit=50`
+          `${API_URL}/api/social/feed/${account.address}?limit=50`
         );
         const data = await response.json();
 

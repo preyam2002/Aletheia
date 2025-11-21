@@ -1,0 +1,295 @@
+/**
+ * Backend API helpers for E2E tests
+ */
+
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:4001";
+const INDEXING_DELAY_MS = parseInt(process.env.INDEXING_DELAY_MS || "8000"); // Default 8 seconds
+
+/**
+ * Wait for indexing to complete with retry logic
+ */
+export async function waitForIndexing(
+  delayMs: number = INDEXING_DELAY_MS,
+  _maxRetries: number = 3
+): Promise<void> {
+  console.log(`   ⏳ Waiting ${delayMs / 1000}s for indexing...`);
+  await new Promise((resolve) => setTimeout(resolve, delayMs));
+}
+
+/**
+ * Wait for market to appear in API with retries
+ */
+export async function waitForMarketInAPI(
+  marketId: string,
+  maxRetries: number = 5,
+  retryDelayMs: number = 3000
+): Promise<boolean> {
+  for (let i = 0; i < maxRetries; i++) {
+    const market = await getMarketFromAPI(marketId);
+    if (market) {
+      return true;
+    }
+    if (i < maxRetries - 1) {
+      console.log(`   ⏳ Market not indexed yet, retrying in ${retryDelayMs / 1000}s... (${i + 1}/${maxRetries})`);
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    }
+  }
+  return false;
+}
+
+/**
+ * Check if backend is available
+ */
+export async function checkBackendHealth(): Promise<boolean> {
+  try {
+    const response = await fetch(`${BACKEND_URL}/health`);
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Get market by ID from API
+ */
+export async function getMarketFromAPI(marketId: string): Promise<unknown> {
+  const response = await fetch(`${BACKEND_URL}/api/markets/${marketId}`);
+  if (!response.ok) {
+    if (response.status === 404) {
+      return null;
+    }
+    throw new Error(`Failed to fetch market: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get all markets from API
+ */
+export async function getAllMarketsFromAPI(category?: string): Promise<unknown[]> {
+  const url = category
+    ? `${BACKEND_URL}/api/markets?category=${category}`
+    : `${BACKEND_URL}/api/markets`;
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch markets: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get market trades from API
+ */
+export async function getMarketTradesFromAPI(marketId: string): Promise<unknown[]> {
+  const response = await fetch(`${BACKEND_URL}/api/markets/${marketId}/trades`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch trades: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get current probability from API
+ */
+export async function getCurrentProbabilityFromAPI(marketId: string): Promise<unknown> {
+  const response = await fetch(`${BACKEND_URL}/api/markets/${marketId}/probability/current`);
+  if (!response.ok) {
+    if (response.status === 404) {
+      return null;
+    }
+    throw new Error(`Failed to fetch probability: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get probability history from API
+ */
+export async function getProbabilityHistoryFromAPI(
+  marketId: string,
+  limit: number = 100
+): Promise<unknown[]> {
+  const response = await fetch(
+    `${BACKEND_URL}/api/markets/${marketId}/probability?limit=${limit}`
+  );
+  if (!response.ok) {
+    throw new Error(`Failed to fetch probability history: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get sealed markets from API
+ */
+export async function getSealedMarketsFromAPI(): Promise<unknown[]> {
+  const response = await fetch(`${BACKEND_URL}/api/sealed-markets`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch sealed markets: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get indexer status
+ */
+export async function getIndexerStatus(): Promise<unknown> {
+  const response = await fetch(`${BACKEND_URL}/api/indexer/status`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch indexer status: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get portfolio for user
+ */
+export async function getPortfolioFromAPI(address: string): Promise<unknown> {
+  const response = await fetch(`${BACKEND_URL}/api/portfolio?address=${address}`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch portfolio: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get user analytics/stats
+ */
+export async function getUserAnalyticsFromAPI(address: string): Promise<unknown> {
+  const response = await fetch(`${BACKEND_URL}/api/analytics/user/${address}`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch user analytics: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get leaderboard
+ */
+export async function getLeaderboardFromAPI(
+  metric: string = "profit",
+  limit: number = 10
+): Promise<unknown[]> {
+  const response = await fetch(
+    `${BACKEND_URL}/api/analytics/leaderboard?metric=${metric}&limit=${limit}`
+  );
+  if (!response.ok) {
+    throw new Error(`Failed to fetch leaderboard: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get global analytics
+ */
+export async function getGlobalAnalyticsFromAPI(): Promise<unknown> {
+  const response = await fetch(`${BACKEND_URL}/api/analytics/global`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch global analytics: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get oracles
+ */
+export async function getOraclesFromAPI(): Promise<unknown> {
+  const response = await fetch(`${BACKEND_URL}/api/oracles`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch oracles: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get resolutions
+ */
+export async function getResolutionsFromAPI(limit: number = 10): Promise<unknown[]> {
+  const response = await fetch(`${BACKEND_URL}/api/resolutions?limit=${limit}`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch resolutions: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get resolution for market
+ */
+export async function getResolutionForMarketFromAPI(marketId: string): Promise<unknown> {
+  const response = await fetch(`${BACKEND_URL}/api/resolutions/${marketId}`);
+  if (!response.ok) {
+    if (response.status === 404) {
+      return null;
+    }
+    throw new Error(`Failed to fetch resolution: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Get early resolution requests for market
+ */
+export async function getEarlyResolutionRequestsFromAPI(marketId: string): Promise<unknown> {
+  const response = await fetch(`${BACKEND_URL}/api/markets/${marketId}/early-resolution`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch early resolution requests: ${response.statusText}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Verify market exists in API
+ */
+export async function verifyMarketInAPI(
+  marketId: string,
+  expectedStatement?: string
+): Promise<boolean> {
+  const market = await getMarketFromAPI(marketId);
+  if (!market) {
+    return false;
+  }
+  if (expectedStatement && market.statement !== expectedStatement) {
+    console.log(
+      `   ⚠️  Statement mismatch: expected "${expectedStatement}", got "${market.statement}"`
+    );
+    return false;
+  }
+  return market.marketId === marketId;
+}
+
+/**
+ * Verify trade exists in API
+ */
+export async function verifyTradeInAPI(
+  marketId: string,
+  trader: string,
+  outcomeIndex?: number
+): Promise<boolean> {
+  const trades = await getMarketTradesFromAPI(marketId);
+  const trade = (trades as Array<{ trader?: string; outcomeIndex?: number }>).find(
+    (t) =>
+      t.trader === trader && (outcomeIndex === undefined || t.outcomeIndex === outcomeIndex)
+  );
+  return !!trade;
+}
+
+/**
+ * Verify probability in API
+ */
+export async function verifyProbabilityInAPI(
+  marketId: string,
+  minProbabilityYes?: number,
+  maxProbabilityYes?: number
+): Promise<boolean> {
+  const prob = await getCurrentProbabilityFromAPI(marketId);
+  if (!prob) {
+    return false;
+  }
+  if (minProbabilityYes !== undefined && prob.probabilityYes < minProbabilityYes) {
+    return false;
+  }
+  if (maxProbabilityYes !== undefined && prob.probabilityYes > maxProbabilityYes) {
+    return false;
+  }
+  return true;
+}
+

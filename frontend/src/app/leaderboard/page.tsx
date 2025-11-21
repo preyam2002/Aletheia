@@ -39,7 +39,7 @@ import { useCurrentAccount } from "@mysten/dapp-kit";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
 interface LeaderboardEntry {
   address: string;
@@ -106,10 +106,13 @@ export default function LeaderboardPage() {
       if (leaderboardRes.ok) {
         const data = await leaderboardRes.json();
         // Add rank numbers
+        // Note: rankChange is not provided by the backend API
+        // If needed, it should be calculated by comparing current rank with previous rank
+        // stored in the database or calculated from historical data
         const rankedData = data.map((entry: any, idx: number) => ({
           ...entry,
           rank: idx + 1,
-          rankChange: Math.floor(Math.random() * 10) - 5, // Mock rank change
+          // rankChange would need to be provided by backend API or calculated from historical data
         }));
         setLeaderboard(rankedData);
       }

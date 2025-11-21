@@ -6,7 +6,7 @@ export interface MarketEvent {
   type: 'market_created' | 'market_resolved' | 'market_updated';
   marketId: string;
   timestamp: number;
-  data: any;
+  data: unknown;
 }
 
 export interface TradeEvent {

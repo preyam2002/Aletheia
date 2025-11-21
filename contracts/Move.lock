@@ -2,22 +2,31 @@
 
 [move]
 version = 3
-manifest_digest = "14F747FAC60DF67F26CE452473899C403B25226018D04583951CB519ABE1595B"
-deps_digest = "F8BBB0CCB2491CA29A3DF03D6F92277A4F3574266507ACD77214D37ECA3F3082"
+manifest_digest = "678A4EDCA13D377D29584B10FC29E948E914B069AF990A36B113F016F6AA10E4"
+deps_digest = "3C4103934B1E040BB6B23F1D610B4EF9F2F1166A50A104EADCF77467C004C600"
 dependencies = [
   { id = "Sui", name = "Sui" },
+  { id = "seal", name = "seal" },
 ]
 
 [[move.package]]
 id = "MoveStdlib"
-source = { git = "https://github.com/MystenLabs/sui.git", rev = "framework/testnet", subdir = "crates/sui-framework/packages/move-stdlib" }
+source = { git = "https://github.com/MystenLabs/sui.git", rev = "testnet-v1.52.1", subdir = "crates/sui-framework/packages/move-stdlib" }
 
 [[move.package]]
 id = "Sui"
-source = { git = "https://github.com/MystenLabs/sui.git", rev = "framework/testnet", subdir = "crates/sui-framework/packages/sui-framework" }
+source = { git = "https://github.com/MystenLabs/sui.git", rev = "testnet-v1.52.1", subdir = "crates/sui-framework/packages/sui-framework" }
 
 dependencies = [
   { id = "MoveStdlib", name = "MoveStdlib" },
+]
+
+[[move.package]]
+id = "seal"
+source = { git = "https://github.com/MystenLabs/seal.git", rev = "main", subdir = "move/seal" }
+
+dependencies = [
+  { id = "Sui", name = "Sui" },
 ]
 
 [move.toolchain-version]
@@ -29,6 +38,6 @@ flavor = "sui"
 
 [env.testnet]
 chain-id = "4c78adac"
-original-published-id = "0xc8279c2c131676881e7c6159a45cc19ca90425d7c62b45d8351c206381c36882"
-latest-published-id = "0xc8279c2c131676881e7c6159a45cc19ca90425d7c62b45d8351c206381c36882"
+original-published-id = "0x4b56c0a42359a6182e8bc8c047525707e8166921e2f013a8a355b16b0ebc61cc"
+latest-published-id = "0x4b56c0a42359a6182e8bc8c047525707e8166921e2f013a8a355b16b0ebc61cc"
 published-version = "1"

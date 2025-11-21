@@ -7,7 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TrendingUp, TrendingDown, BookOpen } from "lucide-react";
 import { motion } from "framer-motion";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
 interface OrderBookLevel {
   price: number; // In basis points

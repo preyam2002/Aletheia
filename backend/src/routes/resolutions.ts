@@ -2,6 +2,7 @@ import express from 'express';
 import { Resolution } from '../models/Resolution';
 import Market from '../models/Market';
 import Trade from '../models/Trade';
+import type { ITrade } from '../models/Trade';
 
 const router = express.Router();
 
@@ -105,7 +106,7 @@ router.post('/vote', async (req, res) => {
       trader: voterAddress,
     });
 
-    const totalStaked = userTrades.reduce((sum: number, trade: any) => sum + trade.cost, 0);
+    const totalStaked = userTrades.reduce((sum: number, trade: ITrade) => sum + trade.cost, 0);
     const weight = Math.max(1, totalStaked / 1_000_000_000); // 1 SUI = 1 vote weight
 
     // Add vote
@@ -174,7 +175,7 @@ router.get('/market/:marketId', async (req, res) => {
     const { marketId } = req.params;
     const { status } = req.query;
 
-    const query: any = { marketId };
+    const query: Record<string, unknown> = { marketId };
     if (status) {
       query.status = status;
     }

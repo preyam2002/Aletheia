@@ -283,7 +283,7 @@ export async function updateUserStatsOnTrade(
 export async function getLeaderboard(
   metric: 'profit' | 'volume' | 'winRate' = 'profit',
   limit: number = 10
-): Promise<any[]> {
+): Promise<Array<Record<string, unknown>>> {
   const sortField =
     metric === 'profit'
       ? 'totalProfit'
@@ -302,7 +302,7 @@ export async function getLeaderboard(
 /**
  * Get top markets by volume
  */
-export async function getTopMarketsByVolume(limit: number = 10): Promise<any[]> {
+export async function getTopMarketsByVolume(limit: number = 10): Promise<Array<Record<string, unknown>>> {
   return await MarketStats.find()
     .sort({ totalVolume: -1 })
     .limit(limit)
@@ -312,7 +312,7 @@ export async function getTopMarketsByVolume(limit: number = 10): Promise<any[]> 
 /**
  * Get trending markets (by 24h volume)
  */
-export async function getTrendingMarkets(limit: number = 10): Promise<any[]> {
+export async function getTrendingMarkets(limit: number = 10): Promise<Array<Record<string, unknown>>> {
   return await MarketStats.find({
     volume24h: { $gt: 0 },
   })

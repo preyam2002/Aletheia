@@ -1,7 +1,8 @@
-import { SuiClient } from '@mysten/sui/client';
-import { fromHex, toHex } from '@mysten/bcs';
+import { SuiClient } from "@mysten/sui/client";
+import { fromHex, toHex } from "@mysten/bcs";
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4001';
+const BACKEND_URL =
+  process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4001";
 
 interface TradeData {
   side: boolean; // true = YES, false = NO
@@ -31,12 +32,12 @@ export async function encryptTradeData(
 ): Promise<EncryptedTradeData> {
   try {
     // Import SEAL SDK
-    const seal = await import('@mysten/seal');
+    const seal = await import("@mysten/seal");
     const { AesGcm256, getAllowlistedKeyServers, retrieveKeyServers } = seal;
 
     // Get network
-    const network = process.env.NEXT_PUBLIC_SUI_NETWORK || 'testnet';
-    const sealNetwork = network === 'mainnet' ? 'mainnet' : 'testnet';
+    const network = process.env.NEXT_PUBLIC_SUI_NETWORK || "testnet";
+    const sealNetwork = network === "mainnet" ? "mainnet" : "testnet";
 
     // Get SEAL key servers
     const keyServerObjectIds = getAllowlistedKeyServers(sealNetwork as any);
@@ -46,7 +47,7 @@ export async function encryptTradeData(
     });
 
     if (keyServers.length === 0) {
-      throw new Error('No SEAL key servers available');
+      throw new Error("No SEAL key servers available");
     }
 
     // Generate unique encryption ID
@@ -72,10 +73,13 @@ export async function encryptTradeData(
     const amountBigInt = BigInt(Math.floor(trade.amount));
     amountView.setBigUint64(0, amountBigInt, true); // true = little-endian
 
-    console.log('Trade data bytes:', Array.from(tradeBytes));
+    console.log("Trade data bytes:", Array.from(tradeBytes));
 
     // Get package ID
-    const packageId = process.env.NEXT_PUBLIC_SEALED_LMSR_PACKAGE_ID || process.env.NEXT_PUBLIC_PACKAGE_ID || '';
+    const packageId =
+      process.env.NEXT_PUBLIC_SEALED_LMSR_PACKAGE_ID ||
+      process.env.NEXT_PUBLIC_PACKAGE_ID ||
+      "";
     const packageIdBytes = hexToBytes(packageId);
 
     // Create AAD (additional authenticated data)
@@ -94,7 +98,7 @@ export async function encryptTradeData(
       encryptionInput,
     });
 
-    console.log('✅ Trade data encrypted with SEAL');
+    console.log("✅ Trade data encrypted with SEAL");
 
     return {
       encryptedBytes: Array.from(result.encryptedObject),
@@ -102,8 +106,12 @@ export async function encryptTradeData(
       packageIdBytes,
     };
   } catch (error) {
-    console.error('SEAL encryption error:', error);
-    throw new Error(`Failed to encrypt trade data: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    console.error("SEAL encryption error:", error);
+    throw new Error(
+      `Failed to encrypt trade data: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
+    );
   }
 }
 
@@ -115,7 +123,7 @@ export async function requestDerivedKeys(
   request: DerivedKeysRequest
 ): Promise<number[][]> {
   try {
-    console.log('🔑 Requesting derived keys from SEAL key servers...');
+    console.log("🔑 Requesting derived keys from SEAL key servers...");
 
     // Get SEAL configuration from backend
     const response = await fetch(
@@ -123,14 +131,16 @@ export async function requestDerivedKeys(
     );
 
     if (!response.ok) {
-      throw new Error('Failed to fetch SEAL configuration');
+      throw new Error("Failed to fetch SEAL configuration");
     }
 
     const sealConfig = await response.json();
-    console.log(`SEAL config: ${sealConfig.threshold} threshold, ${sealConfig.keyServers.length} key servers`);
+    console.log(
+      `SEAL config: ${sealConfig.threshold} threshold, ${sealConfig.keyServers.length} key servers`
+    );
 
     // Import SEAL SDK
-    const seal = await import('@mysten/seal');
+    const seal = await import("@mysten/seal");
 
     // For SEAL key server requests, we need to:
     // 1. Connect to each key server
@@ -138,35 +148,79 @@ export async function requestDerivedKeys(
     // 3. The key server will check on-chain access policy
     // 4. If approved, return the derived key
 
-    // Note: The actual SEAL key server protocol requires:
+    // The actual SEAL key server protocol requires:
     // - Encrypted object ID
     // - Package ID (for access control)
     // - Proof of authorization (transaction signature)
+    // - Key server URLs from the SEAL network
 
-    // For MVP: Return mock keys that will be validated by the contract
-    // Production: Implement actual SEAL key server HTTP/gRPC requests
-    const derivedKeys: number[][] = [];
-
-    for (let i = 0; i < sealConfig.threshold; i++) {
-      // Create mock derived key (48-byte BLS12-381 G1 point)
-      // In production, this would come from key server
-      const derivedKey = new Uint8Array(48);
-
-      // Mock key generation (would be replaced with actual key server response)
-      // Key format: BLS12-381 G1 point in compressed form
-      derivedKey[0] = 0x80 | (i % 2); // Compression flag + parity
-      crypto.getRandomValues(derivedKey.subarray(1));
-
-      derivedKeys.push(Array.from(derivedKey));
-      console.log(`  Derived key ${i + 1}/${sealConfig.threshold}: ${derivedKey.length} bytes`);
+    // Get key server addresses from config
+    const keyServerAddresses = sealConfig.keyServers || [];
+    if (keyServerAddresses.length === 0) {
+      throw new Error("No key server addresses in SEAL configuration");
     }
 
-    console.log(`✅ Received ${derivedKeys.length} derived keys`);
+    // Request derived keys from each key server
+    const derivedKeys: number[][] = [];
+    const encryptedObjectId = request.encryptedObject;
+    const packageId = request.packageId;
+
+    // For each key server, request a derived key
+    for (
+      let i = 0;
+      i < Math.min(sealConfig.threshold, keyServerAddresses.length);
+      i++
+    ) {
+      const keyServerUrl = keyServerAddresses[i];
+
+      if (!keyServerUrl) {
+        throw new Error(`Key server address at index ${i} is missing`);
+      }
+
+      try {
+        // Request derived key from key server
+        // Note: This requires proper authentication and proof of authorization
+        // The key server will verify on-chain access policy before returning the key
+        const derivedKey = await requestKeyFromServer(
+          keyServerUrl,
+          encryptedObjectId.join(","), // Convert array to string for request
+          packageId,
+          request.encryptionId // Use encryption ID as proof placeholder
+        );
+
+        derivedKeys.push(Array.from(derivedKey));
+        console.log(
+          `  Derived key ${i + 1}/${
+            sealConfig.threshold
+          } received from ${keyServerUrl}`
+        );
+      } catch (error) {
+        throw new Error(
+          `Failed to request derived key from key server ${keyServerUrl}: ${
+            error instanceof Error ? error.message : "Unknown error"
+          }`
+        );
+      }
+    }
+
+    if (derivedKeys.length < sealConfig.threshold) {
+      throw new Error(
+        `Insufficient derived keys received: ${derivedKeys.length}/${sealConfig.threshold} required`
+      );
+    }
+
+    console.log(
+      `✅ Received ${derivedKeys.length} derived keys from SEAL key servers`
+    );
 
     return derivedKeys;
   } catch (error) {
-    console.error('Error requesting derived keys:', error);
-    throw new Error(`Failed to request derived keys: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    console.error("Error requesting derived keys:", error);
+    throw new Error(
+      `Failed to request derived keys: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
+    );
   }
 }
 
@@ -187,8 +241,8 @@ async function requestKeyFromServer(
   // 4. Client combines threshold keys to decrypt
 
   const response = await fetch(`${keyServerUrl}/derive-key`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       encryptedObjectId,
       packageId,
@@ -206,7 +260,7 @@ async function requestKeyFromServer(
 
 // Helper functions
 function hexToBytes(hex: string): Uint8Array {
-  const cleanHex = hex.replace('0x', '');
+  const cleanHex = hex.replace("0x", "");
   const bytes = new Uint8Array(cleanHex.length / 2);
   for (let i = 0; i < cleanHex.length; i += 2) {
     bytes[i / 2] = parseInt(cleanHex.substr(i, 2), 16);
@@ -215,5 +269,8 @@ function hexToBytes(hex: string): Uint8Array {
 }
 
 function bytesToHex(bytes: Uint8Array): string {
-  return '0x' + Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return (
+    "0x" +
+    Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
+  );
 }

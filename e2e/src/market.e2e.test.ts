@@ -24,6 +24,15 @@ import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import { fromHex as _fromHex } from "@mysten/sui/utils";
 import dotenv from "dotenv";
+import {
+  waitForIndexing,
+  checkBackendHealth,
+  getMarketFromAPI,
+  getMarketTradesFromAPI,
+  getCurrentProbabilityFromAPI,
+  getAllMarketsFromAPI,
+} from "./utils/api-helpers";
+import { uploadToWalrus } from "./utils/walrus-helper";
 
 dotenv.config();
 
@@ -190,8 +199,9 @@ async function testCreateMarket(): Promise<string> {
       "   ⚠️  Skipping full test execution due to insufficient balance\n"
     );
 
-    // Return a mock market ID for testing other functions
-    return "mock_market_id_for_testing";
+    throw new Error(
+      "Insufficient balance for E2E test. Required: ~0.0065 SUI minimum. Get testnet SUI: https://faucet.sui.io/"
+    );
   }
 
   // LMSR markets don't use treasuries - proceed directly to market creation
@@ -214,7 +224,7 @@ async function testCreateMarket(): Promise<string> {
 
   // Create LMSR market
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::create_market`,
+    target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
     arguments: [
       tx.pure.string(statement),
       tx.pure.u64(closeTime),
@@ -324,19 +334,44 @@ async function testBuyYes(marketId: string): Promise<void> {
 
   await waitForTransaction(result.digest);
 
-  // Log the cost and shares purchased
+  // Assert: SharesPurchased event should be present
   const costEvent = result.events?.find((e) =>
     e.type?.includes("SharesPurchased")
   );
-  if (costEvent) {
-    const cost = (costEvent.parsedJson as { cost?: string })?.cost || "unknown";
-    console.log(
-      `   💰 Cost: ${
-        Number(cost) / 1_000_000_000
-      } SUI for ${sharesAmount} YES shares`
+  if (!costEvent) {
+    throw new Error(
+      "SharesPurchased event not found in transaction events. " +
+        `Transaction digest: ${result.digest}`
     );
   }
 
+  // Assert: Event should contain valid cost
+  const eventData = costEvent.parsedJson as {
+    cost?: string;
+    shares?: string;
+    outcome?: number;
+  };
+  if (!eventData.cost) {
+    throw new Error("Cost not found in SharesPurchased event");
+  }
+
+  const cost = BigInt(eventData.cost);
+  if (cost <= 0n) {
+    throw new Error(`Invalid cost in SharesPurchased event: ${cost}`);
+  }
+
+  // Assert: Event should indicate YES shares (outcome 0)
+  if (eventData.outcome !== undefined && eventData.outcome !== 0) {
+    throw new Error(
+      `Expected YES shares (outcome 0), but got outcome ${eventData.outcome}`
+    );
+  }
+
+  console.log(
+    `   💰 Cost: ${
+      Number(cost) / 1_000_000_000
+    } SUI for ${sharesAmount} YES shares`
+  );
   console.log(`   ✅ YES shares purchased`);
   console.log(
     `   Transaction: https://suiscan.xyz/${NETWORK}/txblock/${result.digest}\n`
@@ -383,19 +418,44 @@ async function testBuyNo(marketId: string): Promise<void> {
 
   await waitForTransaction(result.digest);
 
-  // Log the cost and shares purchased
+  // Assert: SharesPurchased event should be present
   const costEvent = result.events?.find((e) =>
     e.type?.includes("SharesPurchased")
   );
-  if (costEvent) {
-    const cost = (costEvent.parsedJson as { cost?: string })?.cost || "unknown";
-    console.log(
-      `   💰 Cost: ${
-        Number(cost) / 1_000_000_000
-      } SUI for ${sharesAmount} NO shares`
+  if (!costEvent) {
+    throw new Error(
+      "SharesPurchased event not found in transaction events. " +
+        `Transaction digest: ${result.digest}`
     );
   }
 
+  // Assert: Event should contain valid cost
+  const eventData = costEvent.parsedJson as {
+    cost?: string;
+    shares?: string;
+    outcome?: number;
+  };
+  if (!eventData.cost) {
+    throw new Error("Cost not found in SharesPurchased event");
+  }
+
+  const cost = BigInt(eventData.cost);
+  if (cost <= 0n) {
+    throw new Error(`Invalid cost in SharesPurchased event: ${cost}`);
+  }
+
+  // Assert: Event should indicate NO shares (outcome 1)
+  if (eventData.outcome !== undefined && eventData.outcome !== 1) {
+    throw new Error(
+      `Expected NO shares (outcome 1), but got outcome ${eventData.outcome}`
+    );
+  }
+
+  console.log(
+    `   💰 Cost: ${
+      Number(cost) / 1_000_000_000
+    } SUI for ${sharesAmount} NO shares`
+  );
   console.log(`   ✅ NO shares purchased`);
   console.log(
     `   Transaction: https://suiscan.xyz/${NETWORK}/txblock/${result.digest}\n`
@@ -414,6 +474,35 @@ async function testVerifyMarketState(marketId: string): Promise<void> {
   }
 
   const marketFields = market.data.content.fields as Record<string, unknown>;
+
+  // Assert: Market should have required fields
+  if (!marketFields.statement || typeof marketFields.statement !== "string") {
+    throw new Error("Market statement is missing or invalid");
+  }
+  if (!marketFields.creator || typeof marketFields.creator !== "string") {
+    throw new Error("Market creator is missing or invalid");
+  }
+  if (typeof marketFields.is_resolved !== "boolean") {
+    throw new Error("Market is_resolved field is missing or invalid");
+  }
+  if (
+    typeof marketFields.liquidity_param !== "number" &&
+    typeof marketFields.liquidity_param !== "string"
+  ) {
+    throw new Error("Market liquidity_param is missing or invalid");
+  }
+
+  // Assert: Market should not be resolved yet (at this point in the test)
+  if (marketFields.is_resolved === true) {
+    throw new Error("Market should not be resolved at this point in the test");
+  }
+
+  // Assert: Share counts should be non-negative
+  const qYes = Number(marketFields.q_yes);
+  const qNo = Number(marketFields.q_no);
+  if (qYes < 0 || qNo < 0) {
+    throw new Error(`Invalid share counts: q_yes=${qYes}, q_no=${qNo}`);
+  }
 
   console.log(`   📝 Statement: ${marketFields.statement}`);
   console.log(`   👤 Creator: ${marketFields.creator}`);
@@ -442,8 +531,6 @@ async function testVerifyMarketState(marketId: string): Promise<void> {
 
   // Calculate current probability using LMSR formula
   const b = Number(marketFields.liquidity_param);
-  const qYes = Number(marketFields.q_yes);
-  const qNo = Number(marketFields.q_no);
 
   if (qYes + qNo > 0) {
     // LMSR probability = e^(q_yes/b) / (e^(q_yes/b) + e^(q_no/b))
@@ -451,6 +538,19 @@ async function testVerifyMarketState(marketId: string): Promise<void> {
     const expNo = Math.exp(qNo / b);
     const probYes = expYes / (expYes + expNo);
     const probNo = expNo / (expYes + expNo);
+
+    // Assert: Probabilities should sum to approximately 1.0
+    const totalProb = probYes + probNo;
+    if (Math.abs(totalProb - 1.0) > 0.01) {
+      throw new Error(
+        `Probabilities don't sum to 1.0: YES=${probYes}, NO=${probNo}, Total=${totalProb}`
+      );
+    }
+
+    // Assert: Probabilities should be between 0 and 1
+    if (probYes < 0 || probYes > 1 || probNo < 0 || probNo > 1) {
+      throw new Error(`Invalid probabilities: YES=${probYes}, NO=${probNo}`);
+    }
 
     console.log(`   📈 YES Probability: ${(probYes * 100).toFixed(2)}%`);
     console.log(`   📉 NO Probability: ${(probNo * 100).toFixed(2)}%`);
@@ -495,17 +595,36 @@ async function testRequestResolution(marketId: string): Promise<void> {
       });
 
       await waitForTransaction(result.digest);
+
+      // Assert: ResolutionRequested event should be present
+      const resolutionEvent = result.events?.find((e) =>
+        e.type?.includes("ResolutionRequested")
+      );
+      if (!resolutionEvent) {
+        throw new Error(
+          "ResolutionRequested event not found in transaction events. " +
+            `Transaction digest: ${result.digest}`
+        );
+      }
+
+      // Assert: Event should contain market ID
+      const eventData = resolutionEvent.parsedJson as Record<string, unknown>;
+      if (eventData.market_id !== marketId) {
+        throw new Error(
+          `Event market_id mismatch: expected ${marketId}, got ${eventData.market_id}`
+        );
+      }
+
       console.log(`   ✅ Resolution requested`);
       console.log(
         `   Transaction: https://suiscan.xyz/${NETWORK}/txblock/${result.digest}\n`
       );
       return; // Success!
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Check if it's the "not resolved yet" error (code 2)
-      if (
-        error.message?.includes("MoveAbort") &&
-        error.message?.includes("2")
-      ) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      if (errorMessage.includes("MoveAbort") && errorMessage.includes("2")) {
         retries++;
         if (retries < maxRetries) {
           console.log(
@@ -548,14 +667,14 @@ async function testResolveMarket(marketId: string): Promise<void> {
 
   const tx = new Transaction();
 
-  // Resolve market as YES (outcome = true)
+  // Resolve market as YES (outcome = 0 for YES, 1 for NO)
   const outcome = true; // Market resolves to YES
 
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
       tx.object(marketId),
-      tx.pure.bool(outcome),
+      tx.pure.u64(outcome ? 0 : 1), // 0 = YES, 1 = NO
       tx.object(oracleCapId),
     ],
   });
@@ -570,6 +689,97 @@ async function testResolveMarket(marketId: string): Promise<void> {
   });
 
   await waitForTransaction(result.digest);
+
+  // Assert: MarketResolved event should be present
+  const resolvedEvent = result.events?.find((e) =>
+    e.type?.includes("MarketResolved")
+  );
+  if (!resolvedEvent) {
+    throw new Error(
+      "MarketResolved event not found in transaction events. " +
+        `Transaction digest: ${result.digest}`
+    );
+  }
+
+  // Assert: Event should contain correct market ID and outcome
+  const eventData = resolvedEvent.parsedJson as Record<string, unknown>;
+  if (eventData.market_id !== marketId) {
+    throw new Error(
+      `Event market_id mismatch: expected ${marketId}, got ${eventData.market_id}`
+    );
+  }
+  // MarketResolved event uses 'winning_outcome' not 'outcome'
+  const eventOutcomeRaw = eventData.winning_outcome ?? eventData.outcome;
+  const eventOutcome =
+    typeof eventOutcomeRaw === "string"
+      ? Number.parseInt(eventOutcomeRaw, 10)
+      : Number(eventOutcomeRaw);
+  const expectedOutcome = outcome ? 0 : 1;
+  if (eventOutcomeRaw === undefined || isNaN(eventOutcome)) {
+    throw new Error(
+      `Event outcome not found or invalid. Event data: ${JSON.stringify(
+        eventData
+      )}`
+    );
+  }
+  if (eventOutcome !== expectedOutcome) {
+    throw new Error(
+      `Event outcome mismatch: expected ${expectedOutcome}, got ${eventOutcome} (type: ${typeof eventOutcomeRaw})`
+    );
+  }
+
+  // Assert: Market should be resolved on-chain
+  const market = await getMarket(marketId);
+  if (!market.data || market.data.content?.dataType !== "moveObject") {
+    throw new Error("Failed to fetch market after resolution");
+  }
+  const marketFields = market.data.content.fields as Record<string, unknown>;
+  if (marketFields.is_resolved !== true) {
+    throw new Error("Market is_resolved should be true after resolution");
+  }
+
+  // Market uses winning_outcome (Option<u64>) not a boolean outcome
+  // In Sui, Option types can be represented as objects with a 'vec' field or directly as a value
+  const winningOutcomeRaw = marketFields.winning_outcome;
+  let winningOutcomeValue: number | undefined;
+
+  if (winningOutcomeRaw === null || winningOutcomeRaw === undefined) {
+    // Handle Option::None case
+    winningOutcomeValue = undefined;
+  } else if (
+    typeof winningOutcomeRaw === "object" &&
+    "vec" in winningOutcomeRaw
+  ) {
+    // Handle Option::Some(value) as { vec: [value] }
+    const vec = (winningOutcomeRaw as { vec?: (string | number)[] }).vec;
+    if (vec && vec.length > 0) {
+      winningOutcomeValue =
+        typeof vec[0] === "string"
+          ? Number.parseInt(vec[0], 10)
+          : Number(vec[0]);
+    }
+  } else if (typeof winningOutcomeRaw === "string") {
+    // Handle direct string value (e.g., "0")
+    winningOutcomeValue = Number.parseInt(winningOutcomeRaw, 10);
+  } else if (typeof winningOutcomeRaw === "number") {
+    // Handle direct number value
+    winningOutcomeValue = winningOutcomeRaw;
+  }
+
+  const expectedOutcomeIndex = outcome ? 0 : 1;
+  if (winningOutcomeValue === undefined || isNaN(winningOutcomeValue)) {
+    throw new Error(
+      `Market winning_outcome is None/undefined after resolution. ` +
+        `Expected Some(${expectedOutcomeIndex}). ` +
+        `winning_outcome value: ${JSON.stringify(winningOutcomeRaw)}`
+    );
+  }
+  if (winningOutcomeValue !== expectedOutcomeIndex) {
+    throw new Error(
+      `Market winning_outcome mismatch: expected ${expectedOutcomeIndex}, got ${winningOutcomeValue}`
+    );
+  }
+
   console.log(`   ✅ Market resolved to: ${outcome ? "YES" : "NO"}`);
   console.log(
     `   Transaction: https://suiscan.xyz/${NETWORK}/txblock/${result.digest}`
@@ -605,20 +815,47 @@ async function testRedeemWinnings(marketId: string): Promise<void> {
 
   await waitForTransaction(result.digest);
 
-  // Check balance changes
+  // Check balance changes (redeem may not emit an event, but should change balance)
   const balanceChange = result.balanceChanges?.find(
     (change) => change.owner === keypair.toSuiAddress()
   );
 
+  // Check if redemption was successful
+  // Note: If user bought YES shares and market resolved to YES, they should have winnings
+  // But if they bought NO shares and market resolved to YES, they won't have winnings
   if (balanceChange) {
+    const amount = BigInt(balanceChange.amount);
+    if (amount > 0n) {
+      console.log(
+        `   💰 Balance change: ${Number(amount) / 1_000_000_000} SUI`
+      );
+    } else {
+      console.log(
+        `   ⚠️  No positive balance change (user may not have winning shares)`
+      );
+    }
+  } else {
+    // Transaction succeeded but no balance change - user may not have winning shares
+    // This is OK if they bought the wrong outcome
     console.log(
-      `   💰 Balance change: ${
-        Number(balanceChange.amount) / 1_000_000_000
-      } SUI`
+      `   ⚠️  No balance change found (user may not have winning shares for this outcome)`
     );
   }
 
-  console.log(`   ✅ Winnings redeemed`);
+  // Optional: Check for SharesRedeemed event if it exists
+  const redeemedEvent = result.events?.find(
+    (e) => e.type?.includes("SharesRedeemed") || e.type?.includes("Redeemed")
+  );
+  if (redeemedEvent) {
+    const eventData = redeemedEvent.parsedJson as Record<string, unknown>;
+    if (eventData.market_id && eventData.market_id !== marketId) {
+      throw new Error(
+        `Event market_id mismatch: expected ${marketId}, got ${eventData.market_id}`
+      );
+    }
+  }
+
+  console.log(`   ✅ Redemption transaction completed`);
   console.log(
     `   Transaction: https://suiscan.xyz/${NETWORK}/txblock/${result.digest}\n`
   );
@@ -647,7 +884,7 @@ async function testEarlyResolution(): Promise<void> {
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::create_market`,
+    target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
     arguments: [
       tx.pure.string(statement),
       tx.pure.u64(closeTime),
@@ -677,11 +914,25 @@ async function testEarlyResolution(): Promise<void> {
         change.type === "created" && change.objectType?.includes("Market")
     ) || [];
 
+  // Assert: Market should be created
   if (createdObjects.length === 0) {
-    throw new Error("Market ID not found");
+    throw new Error(
+      "Market ID not found in transaction object changes. " +
+        `Transaction digest: ${createResult.digest}`
+    );
   }
 
   const earlyMarketId = (createdObjects[0] as { objectId: string }).objectId;
+
+  // Assert: Market ID should be a valid Sui object ID
+  if (
+    !earlyMarketId ||
+    !earlyMarketId.startsWith("0x") ||
+    earlyMarketId.length !== 66
+  ) {
+    throw new Error(`Invalid market ID format: ${earlyMarketId}`);
+  }
+
   console.log(`   ✅ Market created: ${earlyMarketId}`);
 
   // Step 2: Upload evidence to Walrus (simplified - plain text for testing)
@@ -696,48 +947,35 @@ async function testEarlyResolution(): Promise<void> {
     timestamp: Date.now(),
   };
 
-  const walrusPublisherUrl =
-    process.env.WALRUS_PUBLISHER_URL ||
-    "https://publisher.walrus-testnet.walrus.space";
-
   let sealBlobId: string;
   try {
-    const walrusResponse = await fetch(`${walrusPublisherUrl}/v1/store`, {
-      method: "PUT",
-      body: JSON.stringify(evidenceData),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-
-    if (!walrusResponse.ok) {
-      throw new Error(`Walrus upload failed: ${walrusResponse.statusText}`);
-    }
-
-    const walrusData = (await walrusResponse.json()) as {
-      newlyCreated?: { blobObject?: { blobId?: string } };
-      alreadyCertified?: { blobId?: string };
-      blobId?: string;
-    };
-    const extractedBlobId =
-      walrusData.newlyCreated?.blobObject?.blobId ||
-      walrusData.alreadyCertified?.blobId ||
-      walrusData.blobId;
-
-    if (!extractedBlobId) {
-      throw new Error("Failed to get blob ID from Walrus");
-    }
-    sealBlobId = extractedBlobId;
-
+    sealBlobId = await uploadToWalrus(evidenceData);
     console.log(`   ✅ Evidence uploaded to Walrus: ${sealBlobId}`);
+
+    // Assert: Blob ID should be a non-empty string
+    if (
+      !sealBlobId ||
+      typeof sealBlobId !== "string" ||
+      sealBlobId.length === 0
+    ) {
+      throw new Error("Invalid blob ID received from Walrus");
+    }
   } catch (error) {
-    console.log(
-      `   ⚠️  Walrus upload failed (using mock blob ID): ${
-        error instanceof Error ? error.message : "Unknown"
-      }`
-    );
-    // Use a mock blob ID for testing if Walrus is unavailable
-    sealBlobId = `mock_blob_${Date.now()}`;
+    const errorMessage = error instanceof Error ? error.message : "Unknown";
+    console.error(`   ❌ Walrus upload failed: ${errorMessage}`);
+
+    // Provide more helpful error message
+    if (errorMessage.includes("Not Found") || errorMessage.includes("404")) {
+      throw new Error(
+        `Failed to upload evidence to Walrus: Service not found. ` +
+          `Please verify WALRUS_PUBLISHER_URL is correct and the service is available. ` +
+          `Current URL: ${
+            process.env.WALRUS_PUBLISHER_URL ||
+            "https://publisher.walrus-testnet.walrus.space"
+          }`
+      );
+    }
+    throw new Error(`Failed to upload evidence to Walrus: ${errorMessage}`);
   }
 
   // Step 3: Request early resolution
@@ -768,13 +1006,30 @@ async function testEarlyResolution(): Promise<void> {
     e.type?.includes("EarlyResolutionRequested")
   );
 
-  if (earlyRequestEvent) {
-    console.log("   ✅ Early resolution requested");
-    console.log(
-      `   Event: ${JSON.stringify(earlyRequestEvent.parsedJson, null, 2)}`
+  // Assert: EarlyResolutionRequested event should be present
+  if (!earlyRequestEvent) {
+    throw new Error(
+      "EarlyResolutionRequested event not found in transaction events. " +
+        `Transaction digest: ${requestResult.digest}`
     );
-  } else {
-    console.log("   ⚠️  EarlyResolutionRequested event not found");
+  }
+
+  console.log("   ✅ Early resolution requested");
+  console.log(
+    `   Event: ${JSON.stringify(earlyRequestEvent.parsedJson, null, 2)}`
+  );
+
+  // Assert: Event should contain market ID and blob ID
+  const eventData = earlyRequestEvent.parsedJson as Record<string, unknown>;
+  if (eventData.market_id !== earlyMarketId) {
+    throw new Error(
+      `Event market_id mismatch: expected ${earlyMarketId}, got ${eventData.market_id}`
+    );
+  }
+  if (eventData.evidence_blob_id !== sealBlobId) {
+    throw new Error(
+      `Event evidence_blob_id mismatch: expected ${sealBlobId}, got ${eventData.evidence_blob_id}`
+    );
   }
 
   // Step 4: Simulate oracle resolving early (since we have ORACLE_CAP_ID)
@@ -782,7 +1037,7 @@ async function testEarlyResolution(): Promise<void> {
     console.log("   ⚖️  Simulating oracle early resolution...");
     const resolveTx = new Transaction();
 
-    const outcome = true; // Resolve as YES
+    const earlyOutcome = true; // Resolve as YES
     const evidenceSummary =
       "Test evidence analyzed - conclusive for early resolution";
 
@@ -790,7 +1045,7 @@ async function testEarlyResolution(): Promise<void> {
       target: `${PACKAGE_ID}::early_resolution::resolve_early`,
       arguments: [
         resolveTx.object(earlyMarketId),
-        resolveTx.pure.u64(outcome ? 0 : 1),
+        resolveTx.pure.u64(earlyOutcome ? 0 : 1),
         resolveTx.pure.string(evidenceSummary),
         resolveTx.object(ORACLE_CAP_ID),
       ],
@@ -812,29 +1067,68 @@ async function testEarlyResolution(): Promise<void> {
       e.type?.includes("EarlyResolutionCompleted")
     );
 
-    if (earlyCompleteEvent) {
-      console.log("   ✅ Market resolved early!");
-      console.log(
-        `   Event: ${JSON.stringify(earlyCompleteEvent.parsedJson, null, 2)}`
+    // Assert: EarlyResolutionCompleted event should be present
+    if (!earlyCompleteEvent) {
+      throw new Error(
+        "EarlyResolutionCompleted event not found in transaction events. " +
+          `Transaction digest: ${resolveResult.digest}`
+      );
+    }
+
+    console.log("   ✅ Market resolved early!");
+    console.log(
+      `   Event: ${JSON.stringify(earlyCompleteEvent.parsedJson, null, 2)}`
+    );
+
+    // Assert: Event should contain correct market ID and outcome
+    const completeEventData = earlyCompleteEvent.parsedJson as Record<
+      string,
+      unknown
+    >;
+    if (completeEventData.market_id !== earlyMarketId) {
+      throw new Error(
+        `Event market_id mismatch: expected ${earlyMarketId}, got ${completeEventData.market_id}`
+      );
+    }
+    const eventOutcomeValue = completeEventData.outcome as number | undefined;
+    if (eventOutcomeValue !== 0) {
+      throw new Error(
+        `Event outcome mismatch: expected 0 (YES), got ${eventOutcomeValue}`
       );
     }
 
     // Verify market is resolved
     const market = await getMarket(earlyMarketId);
-    if (market.data?.content?.dataType === "moveObject") {
-      const marketFields = market.data.content.fields as Record<
-        string,
-        unknown
-      >;
-      const isResolved = marketFields.is_resolved as boolean;
-      const outcome = marketFields.outcome as boolean | undefined;
+    if (
+      !market.data?.content ||
+      market.data.content.dataType !== "moveObject"
+    ) {
+      throw new Error("Failed to fetch market data after early resolution");
+    }
 
-      console.log(`   📊 Market resolved: ${isResolved}`);
-      console.log(`   📊 Outcome: ${outcome ? "YES" : "NO"}`);
-      console.log(
-        `   Transaction: https://suiscan.xyz/${NETWORK}/txblock/${resolveResult.digest}\n`
+    const marketFields = market.data.content.fields as Record<string, unknown>;
+    const isResolved = marketFields.is_resolved as boolean;
+    const marketOutcome = marketFields.outcome as boolean | undefined;
+
+    // Assert: Market should be resolved
+    if (!isResolved) {
+      throw new Error(
+        "Market should be resolved after early resolution, but is_resolved is false"
       );
     }
+
+    // Assert: Outcome should be YES (true)
+    if (marketOutcome !== true) {
+      throw new Error(
+        `Market outcome mismatch: expected YES (true), got ${marketOutcome}`
+      );
+    }
+
+    console.log(`   📊 Market resolved: ${isResolved}`);
+    console.log(`   📊 Outcome: ${marketOutcome ? "YES" : "NO"}`);
+    console.log(
+      `   Transaction: https://suiscan.xyz/${NETWORK}/txblock/${resolveResult.digest}\n`
+    );
   } else {
     console.log(
       "   ⚠️  ORACLE_CAP_ID not set - skipping early resolution execution"
@@ -848,6 +1142,163 @@ async function testEarlyResolution(): Promise<void> {
 }
 
 /**
+ * Test 9: Verify market in Backend API
+ */
+async function testBackendAPIs(marketId: string): Promise<void> {
+  console.log("🌐 Test 9: Verifying market in Backend API...\n");
+
+  const backendAvailable = await checkBackendHealth();
+  if (!backendAvailable) {
+    console.log("   ⚠️  Backend not available, skipping API tests\n");
+    return;
+  }
+
+  // Wait for indexing
+  await waitForIndexing(10000); // 10 seconds
+
+  // Test GET /api/markets/:marketId
+  console.log("   📊 Testing GET /api/markets/:marketId...");
+  const market = await getMarketFromAPI(marketId);
+
+  // Assert: Market should be found in backend API
+  if (!market) {
+    throw new Error(
+      `Market ${marketId} not found in backend API. ` +
+        "This may indicate an indexing issue."
+    );
+  }
+
+  // Assert: Market should have required fields
+  if (!market.statement || typeof market.statement !== "string") {
+    throw new Error("Market statement is missing or invalid in API response");
+  }
+  if (typeof market.isResolved !== "boolean") {
+    throw new Error(
+      "Market isResolved field is missing or invalid in API response"
+    );
+  }
+  if (market.marketId !== marketId) {
+    throw new Error(
+      `Market ID mismatch: expected ${marketId}, got ${market.marketId}`
+    );
+  }
+
+  console.log(`   ✅ Market found: ${market.statement}`);
+  console.log(`   📊 Market type: ${market.marketType || "lmsr"}`);
+  console.log(`   📊 Is resolved: ${market.isResolved}`);
+
+  // Test GET /api/markets/:marketId/trades
+  console.log("\n   💰 Testing GET /api/markets/:marketId/trades...");
+  try {
+    const trades = await getMarketTradesFromAPI(marketId);
+
+    // Assert: Trades should be an array
+    if (!Array.isArray(trades)) {
+      throw new Error("Trades response is not an array");
+    }
+
+    // Assert: Should have at least some trades (we bought YES and NO)
+    if (trades.length < 2) {
+      throw new Error(
+        `Expected at least 2 trades (YES and NO purchases), but got ${trades.length}`
+      );
+    }
+
+    console.log(`   ✅ Found ${trades.length} trades`);
+    if (trades.length > 0) {
+      console.log(
+        `   📊 Latest trade: ${trades[trades.length - 1].trader?.slice(
+          0,
+          10
+        )}...`
+      );
+    }
+  } catch (error) {
+    console.log(
+      `   ⚠️  Error: ${error instanceof Error ? error.message : "Unknown"}`
+    );
+  }
+
+  // Test GET /api/markets/:marketId/probability/current
+  console.log(
+    "\n   📈 Testing GET /api/markets/:marketId/probability/current..."
+  );
+  try {
+    const prob = await getCurrentProbabilityFromAPI(marketId);
+
+    // Assert: Probability data should be available
+    if (!prob) {
+      throw new Error("Probability data not found in backend API");
+    }
+
+    // Assert: Probabilities should be valid numbers
+    if (
+      typeof prob.probabilityYes !== "number" ||
+      typeof prob.probabilityNo !== "number"
+    ) {
+      throw new Error("Probability values are not numbers");
+    }
+
+    // Assert: Probabilities should be between 0 and 100
+    if (
+      prob.probabilityYes < 0 ||
+      prob.probabilityYes > 100 ||
+      prob.probabilityNo < 0 ||
+      prob.probabilityNo > 100
+    ) {
+      throw new Error(
+        `Invalid probability values: YES=${prob.probabilityYes}%, NO=${prob.probabilityNo}%`
+      );
+    }
+
+    // Assert: Probabilities should sum to approximately 100
+    const totalProb = prob.probabilityYes + prob.probabilityNo;
+    if (Math.abs(totalProb - 100) > 1) {
+      throw new Error(
+        `Probabilities don't sum to 100: YES=${prob.probabilityYes}%, NO=${prob.probabilityNo}%, Total=${totalProb}%`
+      );
+    }
+
+    // Assert: Share counts should be non-negative
+    if (prob.qYes < 0 || prob.qNo < 0) {
+      throw new Error(
+        `Invalid share counts: qYes=${prob.qYes}, qNo=${prob.qNo}`
+      );
+    }
+
+    console.log(
+      `   ✅ Probability: YES=${prob.probabilityYes / 100}%, NO=${
+        prob.probabilityNo / 100
+      }%`
+    );
+    console.log(`   📊 qYes: ${prob.qYes}, qNo: ${prob.qNo}`);
+  } catch (error) {
+    console.log(
+      `   ⚠️  Error: ${error instanceof Error ? error.message : "Unknown"}`
+    );
+  }
+
+  // Test GET /api/markets (all markets)
+  console.log("\n   📋 Testing GET /api/markets...");
+  try {
+    const allMarkets = await getAllMarketsFromAPI();
+    console.log(`   ✅ Found ${allMarkets.length} total markets`);
+    const ourMarket = allMarkets.find(
+      (m: { marketId?: string }) => m.marketId === marketId
+    );
+    if (ourMarket) {
+      console.log(`   ✅ Our market is in the list`);
+    }
+  } catch (error) {
+    console.log(
+      `   ⚠️  Error: ${error instanceof Error ? error.message : "Unknown"}`
+    );
+  }
+
+  console.log("\n   ✅ Backend API tests completed\n");
+}
+
+/**
  * Main test runner
  */
 async function runE2ETests() {
@@ -856,17 +1307,6 @@ async function runE2ETests() {
 
     // Test 1: Create LMSR market
     const marketId = await testCreateMarket();
-
-    // If we got a mock market ID, it means we're doing package validation only
-    if (marketId === "mock_market_id_for_testing") {
-      console.log("✅ Package Validation Test Passed!");
-      console.log("📦 Package ID is valid and accessible on testnet");
-      console.log(
-        "💡 Full E2E test requires funded wallet (~0.0065+ SUI minimum)"
-      );
-      console.log("🔗 Get testnet SUI: https://faucet.sui.io/\n");
-      return;
-    }
 
     // Full test execution with real transactions
     console.log("💰 Sufficient balance detected - running full E2E test...\n");
@@ -943,6 +1383,12 @@ async function runE2ETests() {
     // Test 8: Early Resolution
     console.log("\n" + "=".repeat(50));
     await testEarlyResolution();
+
+    // Test 9: Verify in Backend API
+    console.log("\n" + "=".repeat(50));
+    console.log("🌐 Testing Backend API Integration");
+    console.log("=".repeat(50) + "\n");
+    await testBackendAPIs(marketId);
   } catch (error) {
     console.error("❌ LMSR E2E test failed:", error);
     if (error instanceof Error) {

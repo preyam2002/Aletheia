@@ -40,7 +40,7 @@ interface TraderProfile {
   joinedAt?: string;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
 
 export default function ProfilePage() {
   const params = useParams();
@@ -73,7 +73,7 @@ export default function ProfilePage() {
   const fetchProfile = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${API_URL}/social/profile/${address}`);
+      const response = await fetch(`${API_URL}/api/social/profile/${address}`);
       const data = await response.json();
       setProfile(data);
     } catch (error) {
@@ -88,7 +88,7 @@ export default function ProfilePage() {
 
     try {
       const response = await fetch(
-        `${API_URL}/social/is-following?follower=${account.address}&following=${address}`
+        `${API_URL}/api/social/is-following?follower=${account.address}&following=${address}`
       );
       const data = await response.json();
       setIsFollowing(data.isFollowing);
@@ -119,7 +119,7 @@ export default function ProfilePage() {
     setFollowLoading(true);
 
     try {
-      const endpoint = isFollowing ? '/social/unfollow' : '/social/follow';
+      const endpoint = isFollowing ? '/api/social/unfollow' : '/api/social/follow';
       const response = await fetch(`${API_URL}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

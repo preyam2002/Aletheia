@@ -17,7 +17,7 @@ router.get('/', async (req, res) => {
       offset = 0
     } = req.query;
 
-    const query: any = {
+    const query: Record<string, unknown> = {
       privacyMode: { $in: ['private', 'tee_compute'] },
     };
 
@@ -38,7 +38,7 @@ router.get('/', async (req, res) => {
     }
 
     // Sort options
-    let sortOption: any = { createdAt: -1 };
+    let sortOption: Record<string, number> = { createdAt: -1 };
     if (sort === 'volume') {
       sortOption = { totalVolume: -1 };
     } else if (sort === 'liquidity') {
@@ -46,7 +46,7 @@ router.get('/', async (req, res) => {
     }
 
     const markets = await Market.find(query)
-      .sort(sortOption)
+      .sort(sortOption as Record<string, 1 | -1>)
       .limit(Number(limit))
       .skip(Number(offset));
 
@@ -190,7 +190,7 @@ router.get('/:marketId/my-positions', async (req, res) => {
 
     // Find user's position
     const position = market.positions?.find(
-      (p: any) => p.user.toLowerCase() === (userAddress as string).toLowerCase()
+      (p) => (p as { user?: string }).user?.toLowerCase() === (userAddress as string).toLowerCase()
     );
 
     if (!position) {
@@ -267,7 +267,7 @@ router.get('/:marketId/stats', async (req, res) => {
       currentProbability: market.currentProbability || 0.5,
       totalVolume: market.totalVolume || 0,
       tradeCount: market.trades?.length || 0,
-      uniqueTraders: new Set(market.trades?.map((t: any) => t.trader)).size,
+      uniqueTraders: new Set(market.trades?.map((t) => (t as { trader?: string }).trader).filter(Boolean)).size,
       liquidityParam: market.liquidityParam,
       totalFees: market.totalFeesPaid || 0,
 
@@ -306,20 +306,23 @@ router.get('/:marketId/chart', async (req, res) => {
     const intervalMs = parseInterval(interval as string);
     const buckets = new Map();
 
-    trades.forEach((trade: any) => {
-      const bucketTime = Math.floor(trade.timestamp.getTime() / intervalMs) * intervalMs;
+    trades.forEach((trade) => {
+      const tradeObj = trade as { timestamp?: Date | number; newProbability?: number };
+      const timestamp = tradeObj.timestamp instanceof Date ? tradeObj.timestamp : new Date(tradeObj.timestamp || 0);
+      const bucketTime = Math.floor(timestamp.getTime() / intervalMs) * intervalMs;
 
       if (!buckets.has(bucketTime)) {
         buckets.set(bucketTime, {
           timestamp: bucketTime,
-          probability: trade.newProbability,
+          probability: tradeObj.newProbability || 0,
           volume: 0,
         });
       }
 
       const bucket = buckets.get(bucketTime);
-      bucket.volume += trade.cost;
-      bucket.probability = trade.newProbability; // Latest probability in bucket
+      const cost = (trade as { cost?: number }).cost || 0;
+      bucket.volume += cost;
+      bucket.probability = (trade as { newProbability?: number }).newProbability || 0; // Latest probability in bucket
     });
 
     res.json({

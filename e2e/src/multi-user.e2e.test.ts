@@ -247,7 +247,7 @@ async function createMarket(): Promise<{ marketId: string; gasUsed: number }> {
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::create_market`,
+    target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
     arguments: [
       tx.pure.string(statement),
       tx.pure.u64(closeTime),
