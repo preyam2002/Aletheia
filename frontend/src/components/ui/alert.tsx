@@ -4,13 +4,13 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const alertVariants = cva(
-  "relative w-full border-4 border-foreground px-6 py-4 brutalist-mono text-sm [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-6 [&>svg]:top-4 [&>svg]:text-foreground [&>svg~*]:pl-8",
+  "relative w-full border-[3px] border-foreground/90 px-6 py-4 text-sm font-semibold rounded-sm [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-6 [&>svg]:top-4 [&>svg]:text-foreground/90 [&>svg~*]:pl-8",
   {
     variants: {
       variant: {
         default: "bg-background text-foreground",
         destructive:
-          "bg-foreground text-background border-foreground [&>svg]:text-background",
+          "bg-foreground/90 text-background border-foreground/90 [&>svg]:text-background",
       },
     },
     defaultVariants: {
@@ -38,7 +38,7 @@ const AlertTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h5
     ref={ref}
-    className={cn("mb-2 brutalist-mono text-xs font-bold uppercase tracking-tight leading-none", className)}
+    className={cn("mb-2 text-xs font-bold tracking-tight leading-none text-foreground/90", className)}
     {...props}
   />
 ))
@@ -50,7 +50,7 @@ const AlertDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("brutalist-mono text-xs [&_p]:leading-relaxed", className)}
+    className={cn("text-xs font-semibold text-foreground/90 [&_p]:leading-relaxed", className)}
     {...props}
   />
 ))

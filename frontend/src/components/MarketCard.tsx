@@ -12,6 +12,7 @@ import { Market } from "@/hooks/useMarkets";
 import { useToast } from "@/hooks/useToast";
 import { useTreasury } from "@/hooks/useTreasury";
 import { extractTransactionError } from "@/lib/utils";
+import { useTransactionError } from "@/contexts/TransactionErrorContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -33,6 +34,7 @@ export function MarketCard({ market }: MarketCardProps) {
   const suiClient = useSuiClient();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
+  const { showError: showTransactionError } = useTransactionError();
   const { treasuryId } = useTreasury();
 
   const [stakeAmount, setStakeAmount] = useState("");
@@ -114,7 +116,8 @@ export function MarketCard({ market }: MarketCardProps) {
   const noBalanceSui = Number(totalNoBalance) / 1_000_000_000;
 
   // Calculate total pool size (use pool fields if available, otherwise use qYes + qNo)
-  const totalPool = (market.yesPool ?? market.qYes ?? 0) + (market.noPool ?? market.qNo ?? 0);
+  const totalPool =
+    (market.yesPool ?? market.qYes ?? 0) + (market.noPool ?? market.qNo ?? 0);
 
   const handleBuy = () => {
     if (!account || !stakeAmount) {
@@ -181,8 +184,7 @@ export function MarketCard({ market }: MarketCardProps) {
         },
         onError: (error: Error) => {
           console.error("Error buying tokens:", error);
-          const errorMessage = extractTransactionError(error);
-          showToast(errorMessage, "error");
+          showTransactionError(error, "Transaction Failed - Buy Tokens");
         },
         onSettled: () => {
           setIsBuying(false);
@@ -268,8 +270,7 @@ export function MarketCard({ market }: MarketCardProps) {
         },
         onError: (error: Error) => {
           console.error("Error selling tokens:", error);
-          const errorMessage = extractTransactionError(error);
-          showToast(errorMessage, "error");
+          showTransactionError(error, "Transaction Failed - Sell Tokens");
         },
         onSettled: () => {
           setIsSelling(false);
@@ -305,8 +306,10 @@ export function MarketCard({ market }: MarketCardProps) {
         },
         onError: (error: Error) => {
           console.error("Error requesting resolution:", error);
-          const errorMessage = extractTransactionError(error);
-          showToast(errorMessage, "error");
+          showTransactionError(
+            error,
+            "Transaction Failed - Request Resolution"
+          );
         },
         onSettled: () => {
           setIsRequestingResolution(false);
@@ -405,8 +408,7 @@ export function MarketCard({ market }: MarketCardProps) {
         },
         onError: (error: Error) => {
           console.error("Error redeeming tokens:", error);
-          const errorMessage = extractTransactionError(error);
-          showToast(errorMessage, "error");
+          showTransactionError(error, "Transaction Failed - Redeem Tokens");
         },
         onSettled: () => {
           setIsRedeeming(false);

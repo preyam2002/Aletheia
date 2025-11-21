@@ -20,20 +20,23 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Brutalist title font */
+/* Brutalist title font - Level 4: Normal case, bold, 90% opacity */
 .brutalist-title {
   font-family: 'Archivo Black', 'Noto Sans', 'Noto Serif', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  text-transform: uppercase;
-  letter-spacing: -0.05em;
-  line-height: 0.85;
-  font-weight: 900;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-weight: 700;
+  opacity: 0.9;
   text-rendering: optimizeLegibility;
 }
 
-/* Brutalist mono font */
+/* Brutalist mono font - Level 4: Normal case, semibold, 90% opacity */
 .brutalist-mono {
   font-family: 'Space Mono', 'Noto Serif', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace;
-  font-weight: 700;
+  font-weight: 600;
+  text-transform: none;
+  opacity: 0.9;
   /* Ensure Greek characters render properly */
   font-feature-settings: 'kern' 1, 'liga' 1;
   text-rendering: optimizeLegibility;
@@ -69,24 +72,29 @@ span:lang(el),
     text-wrap: balance;
   }
 
-  /* Brutalist Border Utilities */
+  /* Brutalist Border Utilities - Level 4: 3px borders with 90% opacity */
   .border-brutal {
-    border: 4px solid currentColor;
+    border: 3px solid currentColor;
+    opacity: 0.9;
   }
 
   .border-brutal-thick {
-    border: 8px solid currentColor;
+    border: 3px solid currentColor;
+    opacity: 0.9;
   }
 
   .border-brutal-thin {
     border: 2px solid currentColor;
+    opacity: 0.9;
   }
 
-  /* Brutalist Box Styles */
+  /* Brutalist Box Styles - Level 4: 3px borders */
   .brutalist-box {
-    border: 4px solid;
+    border: 3px solid;
+    border-color: hsl(var(--foreground) / 0.9);
     background: transparent;
     transition: all 0.15s ease;
+    border-radius: 0.125rem;
   }
 
   .brutalist-box-inverted {
@@ -227,10 +235,16 @@ span:lang(el),
     --chart-4: 0 0% 70%;
     --chart-5: 0 0% 90%;
 
-    --radius: 0rem;
+    --radius: 0.125rem;
 
     --brutalist-bg: hsl(30, 8%, 94%);
     --brutalist-fg: hsl(0, 0%, 0%);
+
+    /* Level 4 Styling Variables - Centralized for easy modification */
+    --border-level4: 3px;
+    --border-thin: 2px;
+    --border-opacity: 0.9;
+    --text-opacity: 0.9;
   }
 
   .dark {
@@ -275,8 +289,16 @@ span:lang(el),
     --chart-4: 0 0% 40%;
     --chart-5: 0 0% 20%;
 
+    --radius: 0.125rem;
+
     --brutalist-bg: hsl(0, 0%, 0%);
     --brutalist-fg: hsl(0, 0%, 100%);
+
+    /* Level 4 Styling Variables - Centralized for easy modification */
+    --border-level4: 3px;
+    --border-thin: 2px;
+    --border-opacity: 0.9;
+    --text-opacity: 0.9;
   }
 }
 
@@ -644,16 +666,16 @@ span:lang(el),
   background-color: hsl(var(--popover)) !important;
 }
 
-/* Brutalist Wallet Connect Button Styling */
+/* Brutalist Wallet Connect Button Styling - Level 4 */
 .brutalist-wallet-connect button {
-  border: 4px solid hsl(var(--foreground)) !important;
-  background: hsl(var(--foreground)) !important;
+  border: 2px solid hsl(var(--foreground) / 0.9) !important;
+  background: hsl(var(--foreground) / 0.9) !important;
   color: hsl(var(--background)) !important;
   font-family: 'Space Mono', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace !important;
   font-weight: 700 !important;
-  text-transform: uppercase !important;
+  text-transform: none !important;
   padding: 0.75rem 1.5rem !important;
-  border-radius: 0 !important;
+  border-radius: 0.125rem !important;
   transition: all 150ms ease !important;
 }
 
@@ -704,9 +726,9 @@ span:lang(el),
     4px 4px 0 currentColor;
 }
 
-/* Brutalist Focus States */
+/* Brutalist Focus States - Level 4: 3px outline */
 *:focus-visible {
-  outline: 4px solid hsl(var(--foreground)) !important;
+  outline: 3px solid hsl(var(--foreground) / 0.9) !important;
   outline-offset: 2px !important;
 }
 
@@ -724,7 +746,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 4px solid hsl(var(--foreground)) !important;
+  outline: 3px solid hsl(var(--foreground) / 0.9) !important;
   outline-offset: 2px !important;
 }
 
@@ -753,34 +775,36 @@ select:focus-visible {
   letter-spacing: -0.02em;
 }
 
-/* Brutalist Containers */
+/* Brutalist Containers - Level 4: 3px borders, rounded-sm */
 .brutalist-container {
-  border: 4px solid hsl(var(--foreground));
+  border: 3px solid hsl(var(--foreground) / 0.9);
   background: hsl(var(--background));
   padding: 1.5rem;
+  border-radius: 0.125rem;
 }
 
 .brutalist-container-invert {
-  border: 4px solid hsl(var(--foreground));
-  background: hsl(var(--foreground));
+  border: 3px solid hsl(var(--foreground) / 0.9);
+  background: hsl(var(--foreground) / 0.9);
   color: hsl(var(--background));
   padding: 1.5rem;
+  border-radius: 0.125rem;
 }
 
-/* Brutalist Dividers */
+/* Brutalist Dividers - Level 4: 3px and 2px heights */
 .brutalist-divider {
   width: 100%;
-  height: 4px;
-  background: hsl(var(--foreground));
+  height: 3px;
+  background: hsl(var(--foreground) / 0.9);
 }
 
 .brutalist-divider-thick {
   width: 100%;
-  height: 8px;
-  background: hsl(var(--foreground));
+  height: 3px;
+  background: hsl(var(--foreground) / 0.9);
 }
 
-/* Brutalist List */
+/* Brutalist List - Level 4: Normal case, 2px borders */
 .brutalist-list {
   list-style: none;
   padding: 0;
@@ -788,29 +812,29 @@ select:focus-visible {
 }
 
 .brutalist-list li {
-  border-bottom: 2px solid hsl(var(--foreground));
+  border-bottom: 2px solid hsl(var(--foreground) / 0.9);
   padding: 0.75rem 0;
   font-family: 'Space Mono', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace;
   font-size: 0.875rem;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 600;
+  text-transform: none;
 }
 
 .brutalist-list li:last-child {
   border-bottom: none;
 }
 
-/* Brutalist Badges */
+/* Brutalist Badges - Level 4: Normal case, 2px borders */
 .brutalist-badge-sm {
   display: inline-flex;
   align-items: center;
   padding: 0.25rem 0.5rem;
-  border: 2px solid hsl(var(--foreground));
+  border: 2px solid hsl(var(--foreground) / 0.9);
   font-family: 'Space Mono', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace;
   font-size: 0.625rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 /* Brutalist Responsive Utilities */
@@ -848,7 +872,7 @@ select:focus-visible {
   color: hsl(var(--background));
 }
 
-/* Brutalist Scrollbar */
+/* Brutalist Scrollbar - Level 4: 3px borders */
 ::-webkit-scrollbar {
   width: 12px;
   height: 12px;
@@ -856,11 +880,11 @@ select:focus-visible {
 
 ::-webkit-scrollbar-track {
   background: hsl(var(--background));
-  border-left: 4px solid hsl(var(--foreground));
+  border-left: 3px solid hsl(var(--foreground) / 0.9);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--foreground));
+  background: hsl(var(--foreground) / 0.9);
   border: 2px solid hsl(var(--background));
 }
 
@@ -884,9 +908,10 @@ code {
 
 pre {
   background: hsl(var(--background));
-  border: 4px solid hsl(var(--foreground));
+  border: 3px solid hsl(var(--foreground) / 0.9);
   padding: 1rem;
   overflow-x: auto;
+  border-radius: 0.125rem;
 }
 
 pre code {

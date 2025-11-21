@@ -8,6 +8,7 @@ import '@mysten/dapp-kit/dist/index.css';
 import { Toaster } from '@/components/ui/toaster';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { AdminProvider } from '@/contexts/AdminContext';
+import { TransactionErrorProvider } from '@/contexts/TransactionErrorContext';
 
 const NETWORK = (process.env.NEXT_PUBLIC_SUI_NETWORK as 'testnet' | 'mainnet' | 'devnet') || 'testnet';
 const CUSTOM_RPC_URL = process.env.NEXT_PUBLIC_SUI_RPC_URL;
@@ -40,8 +41,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <SuiClientProvider networks={networks} defaultNetwork={NETWORK}>
           <WalletProvider autoConnect>
             <AdminProvider>
-              {children}
-              <Toaster />
+              <TransactionErrorProvider>
+                {children}
+                <Toaster />
+              </TransactionErrorProvider>
             </AdminProvider>
           </WalletProvider>
         </SuiClientProvider>

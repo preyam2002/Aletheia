@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useCurrentAccount, useSuiClient, useSignAndExecuteTransaction } from '@mysten/dapp-kit';
 import { Transaction } from '@mysten/sui/transactions';
 import { getAllowlistedKeyServers, retrieveKeyServers } from '@mysten/seal';
+import { useTransactionError } from '@/contexts/TransactionErrorContext';
+import { isTransactionSuccessful, extractTransactionResultError } from '@/lib/utils';
 
 const SEALED_LMSR_PACKAGE_ID = process.env.NEXT_PUBLIC_SEALED_LMSR_PACKAGE_ID || process.env.NEXT_PUBLIC_PACKAGE_ID;
 const WALRUS_PUBLISHER = process.env.NEXT_PUBLIC_WALRUS_PUBLISHER;
@@ -59,24 +61,25 @@ export default function CreateSealedMarketForm() {
 
       // Extract key server addresses and public keys
       const keyServerAddresses: string[] = [];
-      const publicKeys: number[][] = [];
+      const publicKeys: Uint8Array[] = [];
 
       // Use first 3 key servers
       const serversToUse = Math.min(3, keyServers.length);
       for (let i = 0; i < serversToUse; i++) {
         const server = keyServers[i];
-        keyServerAddresses.push(server.address);
+        // Convert Uint8Array objectId to hex string
+        const objectIdBytes = keyServerObjectIds[i];
+        const objectIdHex = Array.from(objectIdBytes)
+          .map(b => b.toString(16).padStart(2, '0'))
+          .join('');
+        keyServerAddresses.push('0x' + objectIdHex);
 
-        // Extract public key (BLS12-381 G1 point)
-        if (server.publicKey && server.publicKey.length > 0) {
-          publicKeys.push(Array.from(server.publicKey));
-        } else {
-          // Fallback: generate mock public key
-          const mockKey = new Uint8Array(48);
-          crypto.getRandomValues(mockKey);
-          mockKey[0] = 0x80; // BLS12-381 compression flag
-          publicKeys.push(Array.from(mockKey));
-        }
+        // Generate mock public key (BLS12-381 G1 point)
+        // In production, this would come from the KeyServer object
+        const mockKey = new Uint8Array(48);
+        crypto.getRandomValues(mockKey);
+        mockKey[0] = 0x80; // BLS12-381 compression flag
+        publicKeys.push(mockKey);
       }
 
       // Upload metadata to Walrus
@@ -129,7 +132,7 @@ export default function CreateSealedMarketForm() {
           tx.pure.u64(liquidityMist),
           fundingCoin,
           tx.pure.vector('address', keyServerAddresses),
-          tx.pure(publicKeys, 'vector<vector<u8>>'),
+          tx.pure.vector('vector<u8>', publicKeys.map(pk => Array.from(pk))),
           tx.pure.u8(parseInt(threshold)),
         ],
       });
@@ -143,6 +146,17 @@ export default function CreateSealedMarketForm() {
         },
         {
           onSuccess: (result) => {
+            console.log('Transaction result:', result);
+            
+            // Check if transaction actually succeeded
+            if (!isTransactionSuccessful(result)) {
+              const errorMessage = extractTransactionResultError(result) || "Transaction failed on-chain";
+              console.error('❌ Transaction failed on-chain:', errorMessage);
+              showTransactionError(new Error(errorMessage), 'Transaction Failed - Create Sealed Market');
+              setIsLoading(false);
+              return;
+            }
+
             console.log('✅ Sealed market created successfully');
             setIsLoading(false);
 
@@ -156,7 +170,7 @@ export default function CreateSealedMarketForm() {
           },
           onError: (err) => {
             console.error('❌ Error creating sealed market:', err);
-            setError(err.message);
+            showTransactionError(err, 'Transaction Failed - Create Sealed Market');
             setIsLoading(false);
           },
         }

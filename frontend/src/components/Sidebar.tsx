@@ -25,9 +25,7 @@ import {
   Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
-import { motion } from "framer-motion";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useActivityNotifications } from "@/hooks/useActivityNotifications";
 import { EyeOfHorusIcon } from "@/components/Logo";
@@ -62,49 +60,30 @@ const navigation = [
 
 export function Sidebar() {
   const pathname = usePathname();
-  const [isFullSize, setIsFullSize] = useState(false);
   const { unreadCount } = useActivityNotifications();
-
-  // Detect screen size - full sidebar on screens >= 1280px (xl breakpoint)
-  useEffect(() => {
-    const checkScreenSize = () => {
-      setIsFullSize(window.innerWidth >= 1280);
-    };
-
-    checkScreenSize();
-    window.addEventListener("resize", checkScreenSize);
-    return () => window.removeEventListener("resize", checkScreenSize);
-  }, []);
 
   return (
     <>
       {/* Sidebar */}
-      <motion.aside
-        initial={false}
-        animate={{
-          width: isFullSize ? 256 : 80,
-        }}
-        transition={{
-          duration: 0.2,
-          ease: "easeInOut",
-        }}
+      <aside
         className={cn(
-          "fixed left-0 top-0 h-full bg-background border-r-8 border-foreground z-40"
+          "fixed left-0 top-0 h-full bg-background border-r-[3px] border-foreground/90 z-40",
+          "w-20 lg:w-64"
         )}
       >
         <div className="flex flex-col h-full">
           {/* Logo Header */}
-          <div className="p-4 border-b-8 border-foreground">
+          <div className="p-4 border-b-[3px] border-foreground/90">
             <div className="flex gap-3 items-center justify-center xl:justify-start">
               <div className="h-12 w-12 xl:h-16 xl:w-16 flex-shrink-0 flex items-center justify-center overflow-visible">
                 <EyeOfHorusIcon className="h-12 w-12 xl:h-16 xl:w-16 block" />
               </div>
-              <div className="flex-col justify-center hidden xl:flex">
-                <h2 className="brutalist-title text-2xl leading-none m-0 p-0">
-                  ALETHEIA
+              <div className="flex-col justify-center hidden lg:flex">
+                <h2 className="text-lg font-bold text-foreground/90 leading-none m-0 p-0">
+                  Aletheia
                 </h2>
-                <p className="brutalist-mono text-xs uppercase opacity-60 mt-1 m-0 p-0">
-                  PREDICTION MARKETS
+                <p className="text-xs font-semibold text-foreground/90 mt-1 m-0 p-0">
+                  Prediction Markets
                 </p>
               </div>
             </div>
@@ -118,22 +97,22 @@ export function Sidebar() {
                 <Link
                   key={item.name}
                   href={item.href}
-                  title={!isFullSize ? item.name : undefined}
+                  title={item.name}
                   className={cn(
-                    "flex items-center gap-3 border-b-4 border-foreground transition-all duration-150 brutalist-mono text-xs font-bold uppercase",
-                    "px-0 justify-center xl:px-6 xl:justify-start",
+                    "flex items-center gap-3 border-b-[2px] border-foreground/90 transition-all duration-150 text-xs font-bold",
+                    "px-0 justify-center lg:px-6 lg:justify-start",
                     "py-4",
                     isActive
-                      ? "bg-foreground text-background"
-                      : "bg-background text-foreground hover:bg-foreground hover:text-background"
+                      ? "bg-foreground/90 text-background"
+                      : "bg-background text-foreground/90 hover:bg-foreground/90 hover:text-background"
                   )}
                 >
-                  <item.icon className="h-5 w-5 xl:h-4 xl:w-4 flex-shrink-0" />
-                  <span className="hidden xl:inline">{item.name}</span>
+                  <item.icon className="h-5 w-5 lg:h-4 lg:w-4 flex-shrink-0" />
+                  <span className="hidden lg:inline">{item.name}</span>
                   {item.badge && (
                     <Badge
                       variant="secondary"
-                      className="h-5 px-2 text-xs ml-auto hidden xl:flex"
+                      className="h-5 px-2 text-xs ml-auto hidden lg:flex"
                     >
                       {item.badge}
                     </Badge>
@@ -141,13 +120,13 @@ export function Sidebar() {
                   {item.href === "/feed" && unreadCount > 0 && (
                     <Badge
                       variant="destructive"
-                      className="h-5 min-w-[20px] px-1 text-xs ml-auto hidden xl:flex"
+                      className="h-5 min-w-[20px] px-1 text-xs ml-auto hidden lg:flex"
                     >
                       {unreadCount > 99 ? "99+" : unreadCount}
                     </Badge>
                   )}
                   {isActive && !item.badge && (
-                    <span className="ml-auto hidden xl:inline">→</span>
+                    <span className="ml-auto hidden lg:inline">→</span>
                   )}
                 </Link>
               );
@@ -155,7 +134,7 @@ export function Sidebar() {
           </nav>
 
           {/* Footer Info */}
-          <div className="p-4 xl:p-6 border-t-8 border-foreground space-y-4">
+          <div className="p-4 lg:p-6 border-t-[3px] border-foreground/90 space-y-4">
             {/* Theme Toggle */}
             <div className="flex justify-center">
               <ThemeToggle />
@@ -171,7 +150,7 @@ export function Sidebar() {
             </div> */}
           </div>
         </div>
-      </motion.aside>
+      </aside>
     </>
   );
 }

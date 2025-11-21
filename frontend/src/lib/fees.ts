@@ -70,7 +70,21 @@ export function suiToMist(sui: number): number {
  * @returns Treasury object ID or null
  */
 export function getTreasuryId(): string | null {
-  return process.env.NEXT_PUBLIC_TREASURY_ID || null;
+  const treasuryId = process.env.NEXT_PUBLIC_TREASURY_ID;
+  if (!treasuryId) {
+    return null;
+  }
+  // Trim whitespace and validate it looks like a Sui object ID (starts with 0x and is hex)
+  const trimmed = treasuryId.trim();
+  if (trimmed.startsWith("0x") && /^0x[0-9a-fA-F]{64}$/.test(trimmed)) {
+    return trimmed;
+  }
+  // If it doesn't match the format, still return it but log a warning
+  console.warn(
+    "Treasury ID does not match expected Sui object ID format:",
+    trimmed
+  );
+  return trimmed;
 }
 
 /**
@@ -92,7 +106,12 @@ export function formatFeeBreakdown(price: number): {
   displayTotal: string;
   feePercentage: string;
 } {
-  const { price: basePrice, fee, total, feePercentage } = calculateTotalCost(price);
+  const {
+    price: basePrice,
+    fee,
+    total,
+    feePercentage,
+  } = calculateTotalCost(price);
 
   return {
     displayPrice: formatSuiAmount(basePrice),

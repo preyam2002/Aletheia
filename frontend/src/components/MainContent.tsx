@@ -1,7 +1,6 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { PageTitle } from '@/components/PageTitle';
 import { cn } from '@/lib/utils';
 
 interface MainContentProps {
@@ -51,24 +50,16 @@ export function MainContent({
         'min-h-screen',
         // Sidebar spacing on desktop
         'lg:ml-64',
-        // Header spacing (header is h-16 lg:h-20, so pt-16 lg:pt-20)
-        'pt-16 lg:pt-20',
-        // Bottom nav spacing on mobile (h-16)
-        'pb-20 lg:pb-8',
+        // Header spacing (header is h-16 lg:h-20, so pt-16 lg:pt-20) + extra gap
+        'pt-20 lg:pt-24',
+        // Bottom nav spacing on mobile (h-16) + extra padding
+        'pb-24 lg:pb-12',
         // Horizontal padding
         'p-4 md:p-8',
         className
       )}
     >
       <div className={cn('mx-auto', maxWidthClasses[maxWidth])}>
-        {showTitle && (title || pathname) && (
-          <PageTitle
-            title={title}
-            subtitle={subtitle}
-            showBackButton={showBackButton}
-            backHref={backHref}
-          />
-        )}
         {children}
       </div>
     </main>

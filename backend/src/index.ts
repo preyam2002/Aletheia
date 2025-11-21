@@ -25,6 +25,7 @@ import marketplaceRouter from "./routes/marketplace";
 import earlyResolutionsRouter from "./routes/earlyResolutions";
 import { EventIndexer } from "./services/EventIndexer";
 import { initializeWebSocketService } from "./services/WebSocketService";
+import { CursorClient } from "./services/cursorClient";
 
 dotenv.config();
 
@@ -68,6 +69,48 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok", timestamp: Date.now() });
 });
 
+// Indexer status endpoint
+app.get("/api/indexer/status", async (req, res) => {
+  try {
+    if (!indexer) {
+      return res.json({
+        status: "not_initialized",
+        message: "Indexer not initialized (PACKAGE_ID may not be set)",
+        timestamp: Date.now(),
+      });
+    }
+
+    const indexerStatus = indexer.getStatus();
+
+    // Get cursor information from database
+    const cursorClient = new CursorClient();
+    const eventCursors: Record<string, any> = {};
+
+    for (const eventType of indexerStatus.eventTypes) {
+      const cursor = await cursorClient.getLatestCursor(eventType);
+      eventCursors[eventType] = cursor
+        ? {
+            eventSeq: cursor.eventSeq,
+            txDigest: cursor.txDigest,
+          }
+        : null;
+    }
+
+    res.json({
+      status: indexerStatus.isRunning ? "running" : "stopped",
+      indexer: indexerStatus,
+      cursors: eventCursors,
+      timestamp: Date.now(),
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: "error",
+      error: error instanceof Error ? error.message : String(error),
+      timestamp: Date.now(),
+    });
+  }
+});
+
 // Store indexer instance for graceful shutdown
 let indexer: EventIndexer | null = null;
 
@@ -106,7 +149,9 @@ mongoose
       indexer = new EventIndexer(suiClient, PACKAGE_ID, POLLING_INTERVAL_MS);
       indexer.start();
     } else {
-      console.warn("⚠️  [BACKEND] PACKAGE_ID not set, event indexer will not start");
+      console.warn(
+        "⚠️  [BACKEND] PACKAGE_ID not set, event indexer will not start"
+      );
     }
   })
   .catch((error) => {

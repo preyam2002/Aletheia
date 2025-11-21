@@ -173,7 +173,14 @@ export default function RewardsPage() {
   }
 
   return (
-    <>
+    <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
+      <div className="max-w-7xl mx-auto">
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="mb-6"
+        >
           <div className="flex items-center gap-3 mb-2">
             <Gift className="h-8 w-8 text-primary" />
             <h1 className="text-4xl font-bold gradient-text-animated">Rewards</h1>
@@ -370,6 +377,7 @@ export default function RewardsPage() {
             claimable automatically.
           </AlertDescription>
         </Alert>
-    </>
+      </div>
+    </div>
   );
 }

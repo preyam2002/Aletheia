@@ -52,6 +52,7 @@ import { PACKAGE_ID } from "@/lib/suiClient";
 import { useToast } from "@/hooks/useToast";
 import { calculateTotalCost, getTreasuryId, formatSuiAmount } from "@/lib/fees";
 import { useFavoriteMarkets } from "@/hooks/useFavoriteMarkets";
+import { useTransactionError } from "@/contexts/TransactionErrorContext";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
@@ -87,6 +88,7 @@ export default function GraphPage() {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
+  const { showError: showTransactionError } = useTransactionError();
   const { toggleFavorite, isFavorite } = useFavoriteMarkets();
   const [buyAmount, setBuyAmount] = useState("");
   const [sellAmount, setSellAmount] = useState("");
@@ -227,7 +229,19 @@ export default function GraphPage() {
 
     const treasuryId = getTreasuryId();
     if (!treasuryId) {
-      showToast("Treasury not configured. Please contact support.", "error");
+      showToast(
+        "Treasury not configured. The ProtocolTreasury should have been created when the package was deployed. Please set NEXT_PUBLIC_TREASURY_ID in frontend/.env.local. To find it, check the deployment transaction on Sui Explorer or run: npx tsx scripts/find-treasury.ts",
+        "error"
+      );
+      return;
+    }
+
+    // Validate treasury ID format
+    if (!treasuryId.startsWith('0x') || treasuryId.length !== 66) {
+      showToast(
+        `Invalid treasury ID format. Expected a 64-character hex string starting with 0x, got: ${treasuryId.substring(0, 20)}...`,
+        "error"
+      );
       return;
     }
 
@@ -245,6 +259,15 @@ export default function GraphPage() {
 
     // Calculate approximate quantity (simplified)
     const quantity = Math.floor(amount * 1_000_000_000);
+
+    // Log transaction details for debugging
+    console.log('Buy transaction details:', {
+      marketId,
+      treasuryId,
+      quantity,
+      totalMist,
+      buyingSide,
+    });
 
     if (buyingSide) {
       tx.moveCall({
@@ -338,8 +361,7 @@ export default function GraphPage() {
         },
         onError: (error) => {
           console.error("Error buying shares:", error);
-          const errorMessage = extractTransactionError(error);
-          showToast(errorMessage, "error");
+          showTransactionError(error, "Transaction Failed - Buy Shares");
         },
         onSettled: () => {
           setIsBuying(false);
@@ -423,8 +445,7 @@ export default function GraphPage() {
         },
         onError: (error) => {
           console.error("Error selling shares:", error);
-          const errorMessage = extractTransactionError(error);
-          showToast(errorMessage, "error");
+          showTransactionError(error, "Transaction Failed - Sell Shares");
         },
         onSettled: () => {
           setIsSelling(false);
@@ -462,23 +483,22 @@ export default function GraphPage() {
   if (error) {
     return (
       <>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.back()}
-            className="mb-4"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
-          </Button>
-          <ErrorState
-            title="Failed to Load Market"
-            message={error}
-            onRetry={fetchMarket}
-            type={error.includes("network") ? "network" : "error"}
-          />
-        </div>
-      </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => router.back()}
+          className="mb-4"
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back
+        </Button>
+        <ErrorState
+          title="Failed to Load Market"
+          message={error}
+          onRetry={fetchMarket}
+          type={error.includes("network") ? "network" : "error"}
+        />
+      </>
     );
   }
 

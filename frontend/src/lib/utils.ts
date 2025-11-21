@@ -124,6 +124,69 @@ export function extractTransactionError(error: unknown): string {
 }
 
 /**
+ * Extract detailed error information for debugging
+ * Returns the full error details as a formatted string
+ */
+export function extractDetailedError(error: unknown): string {
+  if (!error) {
+    return "No error details available";
+  }
+
+  // Handle Error objects with stack traces
+  if (error instanceof Error) {
+    const parts: string[] = [];
+    
+    if (error.name) {
+      parts.push(`Error Type: ${error.name}`);
+    }
+    
+    if (error.message) {
+      parts.push(`Message: ${error.message}`);
+    }
+    
+    // Include stack trace if available
+    if (error.stack) {
+      parts.push(`\nStack Trace:\n${error.stack}`);
+    }
+    
+    // Include cause if available
+    if (error.cause) {
+      parts.push(`\nCause: ${JSON.stringify(error.cause, null, 2)}`);
+    }
+    
+    return parts.join("\n");
+  }
+
+  // Handle string errors
+  if (typeof error === "string") {
+    return error;
+  }
+
+  // Handle objects - try to stringify with formatting
+  if (typeof error === "object" && error !== null) {
+    try {
+      return JSON.stringify(error, null, 2);
+    } catch {
+      // If stringification fails, try to extract properties
+      const errorObj = error as Record<string, unknown>;
+      const parts: string[] = [];
+      
+      for (const [key, value] of Object.entries(errorObj)) {
+        try {
+          parts.push(`${key}: ${JSON.stringify(value, null, 2)}`);
+        } catch {
+          parts.push(`${key}: ${String(value)}`);
+        }
+      }
+      
+      return parts.join("\n");
+    }
+  }
+
+  return String(error);
+}
+
+/**
  * Enhanced error handler with retry logic
  */
 export interface RetryOptions {
@@ -253,6 +316,63 @@ export function formatWalletError(error: unknown): string {
   }
 
   return 'Failed to connect wallet. Please try again.';
+}
+
+/**
+ * Check if a Sui transaction result indicates success
+ * The onSuccess callback fires when transaction is submitted, but we need to check the actual status
+ */
+export function isTransactionSuccessful(result: any): boolean {
+  if (!result) {
+    return false;
+  }
+
+  // Check effects status
+  const status = result.effects?.status?.status;
+  if (status === "success") {
+    return true;
+  }
+
+  // Check for error status
+  if (status === "failure" || result.effects?.status?.error) {
+    return false;
+  }
+
+  // If status is undefined or unknown, check if there are any errors
+  if (result.effects?.status?.error) {
+    return false;
+  }
+
+  // Default to checking if digest exists (transaction was at least submitted)
+  // But we should verify the actual status
+  return !!result.digest;
+}
+
+/**
+ * Extract error from transaction result if it failed
+ */
+export function extractTransactionResultError(result: any): string | null {
+  if (!result) {
+    return "No transaction result";
+  }
+
+  const status = result.effects?.status;
+  
+  if (status?.status === "failure" || status?.error) {
+    const error = status.error || status;
+    if (typeof error === "string") {
+      return error;
+    }
+    if (error?.message) {
+      return error.message;
+    }
+    if (error?.code) {
+      return `Transaction failed with code: ${error.code}`;
+    }
+    return "Transaction failed on-chain";
+  }
+
+  return null;
 }
 
 /**

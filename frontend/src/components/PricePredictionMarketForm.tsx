@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertCircle, TrendingUp } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/useToast";
+import { useTransactionError } from "@/contexts/TransactionErrorContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const PRICE_PREDICTION_PACKAGE_ID = process.env.NEXT_PUBLIC_PACKAGE_ID || "";
@@ -35,6 +36,7 @@ export function PricePredictionMarketForm() {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
+  const { showError: showTransactionError } = useTransactionError();
 
   const [asset, setAsset] = useState("");
   const [timeframe, setTimeframe] = useState("");
@@ -138,7 +140,7 @@ export function PricePredictionMarketForm() {
           },
           onError: (error) => {
             console.error("Error creating market:", error);
-            showToast("Error creating market: " + error.message, "error");
+            showTransactionError(error, "Transaction Failed - Create Price Prediction Market");
             setIsSubmitting(false);
           },
         }

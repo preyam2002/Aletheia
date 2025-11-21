@@ -95,12 +95,12 @@ export function PageTitle({
         </div>
       )}
       
-      <div>
-        <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-2 brutalist-title">
+      <div className="border-b-[3px] border-foreground/90 pb-4">
+        <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-2 text-foreground/90">
           {displayTitle}
         </h1>
         {displaySubtitle && (
-          <p className="text-base md:text-lg text-muted-foreground brutalist-mono">
+          <p className="text-base md:text-lg text-muted-foreground/90 font-semibold">
             {displaySubtitle}
           </p>
         )}

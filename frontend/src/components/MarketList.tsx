@@ -51,15 +51,12 @@ export function MarketList({ leftAction }: MarketListProps) {
   if (loading) {
     return (
       <div>
-        <h2 className="brutalist-title text-3xl mb-6 pb-4 border-b-8 border-foreground">
-          PREDICTION MARKETS
-        </h2>
         <Card>
           <CardContent className="text-center py-12">
             <div className="flex flex-col items-center gap-4">
               <Spinner size="lg" />
-              <p className="brutalist-mono text-xs uppercase font-bold">
-                LOADING MARKETS FROM BLOCKCHAIN...
+              <p className="text-xs font-bold text-foreground/90">
+                Loading markets from blockchain...
               </p>
             </div>
           </CardContent>
@@ -71,12 +68,9 @@ export function MarketList({ leftAction }: MarketListProps) {
   if (error) {
     return (
       <div>
-        <h2 className="brutalist-title text-3xl mb-6 pb-4 border-b-8 border-foreground">
-          PREDICTION MARKETS
-        </h2>
         <Card className="border-foreground">
           <CardContent className="text-center py-12">
-            <p className="brutalist-mono text-sm uppercase mb-4">{error}</p>
+            <p className="text-sm font-semibold mb-4 text-foreground/90">{error}</p>
             <Button onClick={refetch} variant="outline">
               RETRY
             </Button>
@@ -88,10 +82,7 @@ export function MarketList({ leftAction }: MarketListProps) {
 
   return (
     <div>
-      <h2 className="brutalist-title text-3xl mb-6 pb-4 border-b-8 border-foreground">
-        PREDICTION MARKETS
-      </h2>
-      <div className="flex flex-col md:flex-row justify-center items-center mb-6 gap-4 pb-6 border-b-8 border-foreground">
+      <div className="flex flex-col md:flex-row justify-center items-center mb-6 gap-4 pb-6 border-b-[3px] border-foreground/90">
         {leftAction && <div>{leftAction}</div>}
         <Button
           onClick={async () => {
@@ -208,8 +199,8 @@ export function MarketList({ leftAction }: MarketListProps) {
       {filteredMarkets.length === 0 && markets.length > 0 && (
         <Card>
           <CardContent className="text-center py-12">
-            <p className="brutalist-mono text-sm uppercase font-bold mb-4">
-              NO MARKETS MATCH YOUR FILTERS.
+            <p className="text-sm font-bold mb-4 text-foreground/90">
+              No markets match your filters.
             </p>
             <Button
               onClick={() => {
@@ -231,8 +222,8 @@ export function MarketList({ leftAction }: MarketListProps) {
             <p className="text-muted-foreground mb-2">
               No markets yet. Create the first one!
             </p>
-            <p className="brutalist-mono text-xs uppercase opacity-60">
-              MARKETS WILL APPEAR HERE AFTER DEPLOYMENT AND CREATION.
+            <p className="text-xs font-semibold text-muted-foreground/90">
+              Markets will appear here after deployment and creation.
             </p>
           </CardContent>
         </Card>

@@ -189,7 +189,9 @@ export default function ResolutionsPage() {
   };
 
   return (
-    <>
+    <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
+      <div className="max-w-7xl mx-auto">
+        <div className="flex justify-end mb-4">
           <Button
             onClick={loadResolutions}
             variant="outline"
@@ -402,6 +404,7 @@ export default function ResolutionsPage() {
             })}
           </div>
         )}
-    </>
+      </div>
+    </div>
   );
 }

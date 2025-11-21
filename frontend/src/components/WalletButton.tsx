@@ -10,7 +10,7 @@ import {
 } from '@mysten/dapp-kit';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Wallet, ChevronDown, LogOut, Check } from 'lucide-react';
+import { Wallet, ChevronDown, LogOut, Check, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useBalance } from '@/hooks/useBalance';
 
@@ -21,7 +21,7 @@ export function WalletButton() {
   const { mutate: connect } = useConnectWallet();
   const { mutate: disconnect } = useDisconnectWallet();
   const { mutate: switchAccount } = useSwitchAccount();
-  const { balance, balanceLoading } = useBalance();
+  const { balance, balanceLoading, refreshBalance } = useBalance();
 
   const [showWalletModal, setShowWalletModal] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
@@ -107,14 +107,9 @@ export function WalletButton() {
         className="gap-2"
       >
         <Wallet className="h-4 w-4" />
-        <div className="flex flex-col items-start">
-          <span className="brutalist-mono text-xs font-bold">
-            {balanceLoading ? '...' : `${balance} SUI`}
-          </span>
-          <span className="brutalist-mono text-[10px] opacity-60 leading-none">
-            {formatAddress(currentAccount.address)}
-          </span>
-        </div>
+        <span className="brutalist-mono text-xs">
+          {formatAddress(currentAccount.address)}
+        </span>
         <ChevronDown className="h-3 w-3" />
       </Button>
 
@@ -138,9 +133,19 @@ export function WalletButton() {
                 <p className="brutalist-mono text-xs font-bold break-all mb-2">
                   {currentAccount.address}
                 </p>
-                <p className="brutalist-mono text-xs opacity-60">
-                  Balance: {balanceLoading ? '...' : `${balance} SUI`}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="brutalist-mono text-xs opacity-60">
+                    Balance: {balanceLoading ? '...' : `${balance} SUI`}
+                  </p>
+                  <button
+                    onClick={refreshBalance}
+                    disabled={balanceLoading}
+                    className="p-1 hover:bg-foreground hover:text-background transition-all disabled:opacity-50"
+                    title="Refresh balance"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${balanceLoading ? 'animate-spin' : ''}`} />
+                  </button>
+                </div>
               </div>
 
               {/* Other Accounts (if any) */}

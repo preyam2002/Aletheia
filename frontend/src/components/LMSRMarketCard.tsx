@@ -197,6 +197,15 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       return;
     }
 
+    // Validate treasury ID format
+    if (!treasuryId.startsWith('0x') || treasuryId.length !== 66) {
+      showToast(
+        `Invalid treasury ID format. Expected a 64-character hex string starting with 0x, got: ${treasuryId.substring(0, 20)}...`,
+        "error"
+      );
+      return;
+    }
+
     setIsBuying(true);
 
     // Calculate total cost including fee
@@ -208,6 +217,15 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
 
     // Calculate approximate quantity (simplified)
     const quantity = Math.floor(amount * 1_000_000_000);
+
+    // Log transaction details for debugging
+    console.log('Buy transaction details:', {
+      marketId: market.id,
+      treasuryId,
+      quantity,
+      totalMist,
+      buyingSide,
+    });
 
     if (buyingSide) {
       tx.moveCall({

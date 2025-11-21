@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { ThumbsUp, ThumbsDown, Clock, Users, CheckCircle2, XCircle } from "lucide-react";
-import { toast } from "sonner";
+import { useToast } from "@/hooks/useToast";
 
 interface Vote {
   oracleId: string;
@@ -37,6 +37,7 @@ interface EarlyResolutionVotingPanelProps {
 }
 
 export function EarlyResolutionVotingPanel({ marketId }: EarlyResolutionVotingPanelProps) {
+  const { showToast } = useToast();
   const [earlyResolution, setEarlyResolution] = useState<EarlyResolution | null>(null);
   const [votes, setVotes] = useState<Vote[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,7 +85,7 @@ export function EarlyResolutionVotingPanel({ marketId }: EarlyResolutionVotingPa
       }
     } catch (error) {
       console.error("Error fetching early resolution:", error);
-      toast.error("Failed to fetch early resolution data");
+      showToast("Failed to fetch early resolution data", "error");
     } finally {
       setLoading(false);
     }

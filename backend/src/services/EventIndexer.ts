@@ -49,6 +49,17 @@ export class EventIndexer {
   private maxRetries: number = 3;
   private retryDelayMs: number = 1000;
 
+  // Public getter for status
+  getStatus() {
+    return {
+      isRunning: this.isRunning,
+      packageId: this.packageId,
+      pollingIntervalMs: this.pollingIntervalMs,
+      eventTypesTracked: this.eventTrackers.length,
+      eventTypes: this.eventTrackers.map(t => t.type),
+    };
+  }
+
   constructor(
     client: SuiClient,
     packageId: string,

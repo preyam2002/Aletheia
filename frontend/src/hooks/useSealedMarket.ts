@@ -56,8 +56,8 @@ export function useSealedMarket(marketId: string) {
         arguments: [
           tx.object(marketId),
           tx.object(SEALED_TREASURY_ID!),
-          tx.pure(encryptedBytes),
-          tx.pure(derivedKeys),
+          tx.pure(new Uint8Array(encryptedBytes)),
+          tx.pure.vector('vector<u8>', derivedKeys),
           coin,
         ],
       });

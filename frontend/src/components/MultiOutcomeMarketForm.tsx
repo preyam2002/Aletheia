@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, X, AlertCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/useToast";
+import { useTransactionError } from "@/contexts/TransactionErrorContext";
 
 const MULTI_OUTCOME_PACKAGE_ID = process.env.NEXT_PUBLIC_PACKAGE_ID || "";
 
@@ -20,6 +21,7 @@ export function MultiOutcomeMarketForm() {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
+  const { showError: showTransactionError } = useTransactionError();
 
   const [statement, setStatement] = useState("");
   const [outcomes, setOutcomes] = useState<string[]>(["", "", ""]);
@@ -123,7 +125,7 @@ export function MultiOutcomeMarketForm() {
           },
           onError: (error) => {
             console.error("Error creating market:", error);
-            showToast("Error creating market: " + error.message, "error");
+            showTransactionError(error, "Transaction Failed - Create Multi-Outcome Market");
             setIsSubmitting(false);
           },
         }

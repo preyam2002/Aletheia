@@ -11,8 +11,8 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
     <div
       ref={ref}
       className={cn(
-        "border-4 border-foreground bg-card text-card-foreground transition-all duration-150",
-        clickable && "cursor-pointer hover:bg-foreground hover:text-background",
+        "border-[3px] border-foreground/90 bg-secondary text-card-foreground transition-all duration-150 rounded-sm",
+        clickable && "cursor-pointer hover:bg-foreground/90 hover:text-background",
         className
       )}
       {...props}
@@ -27,7 +27,7 @@ const CardHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex flex-col space-y-2 p-6 border-b-4 border-foreground", className)}
+    className={cn("flex flex-col space-y-2 p-6 border-b-[3px] border-foreground/90", className)}
     {...props}
   />
 ))
@@ -39,7 +39,7 @@ const CardTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("brutalist-title text-2xl leading-tight", className)}
+    className={cn("text-lg font-bold leading-tight text-foreground/90", className)}
     {...props}
   />
 ))
@@ -51,7 +51,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("brutalist-mono text-xs uppercase opacity-60", className)}
+    className={cn("text-sm font-semibold text-foreground/90", className)}
     {...props}
   />
 ))
@@ -61,7 +61,7 @@ const CardContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("p-6 brutalist-mono", className)} {...props} />
+  <div ref={ref} className={cn("p-6", className)} {...props} />
 ))
 CardContent.displayName = "CardContent"
 
@@ -71,7 +71,7 @@ const CardFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex items-center p-6 border-t-4 border-foreground brutalist-mono", className)}
+    className={cn("flex items-center p-6 border-t-[3px] border-foreground/90", className)}
     {...props}
   />
 ))

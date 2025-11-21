@@ -29,6 +29,6 @@ flavor = "sui"
 
 [env.testnet]
 chain-id = "4c78adac"
-original-published-id = "0x24486b761e4ac5e09e404d74f57ca2c4a7fd3508f8705ede4f91466059637b8e"
-latest-published-id = "0x24486b761e4ac5e09e404d74f57ca2c4a7fd3508f8705ede4f91466059637b8e"
+original-published-id = "0xcf79736d29376ed2fe1050424fb56a7f2c37b2372587d1bc62601deda7f047e0"
+latest-published-id = "0xcf79736d29376ed2fe1050424fb56a7f2c37b2372587d1bc62601deda7f047e0"
 published-version = "1"

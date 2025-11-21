@@ -17,7 +17,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Clock, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { PACKAGE_ID } from "@/lib/suiClient";
-import { toast } from "sonner";
+import { useToast } from "@/hooks/useToast";
+import { useTransactionError } from "@/contexts/TransactionErrorContext";
 
 interface EarlyResolutionButtonProps {
   marketId: string;
@@ -32,6 +33,8 @@ export function EarlyResolutionButton({
 }: EarlyResolutionButtonProps) {
   const currentAccount = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
+  const { showToast } = useToast();
+  const { showError: showTransactionError } = useTransactionError();
 
   const [isOpen, setIsOpen] = useState(false);
   const [evidence, setEvidence] = useState("");
@@ -41,7 +44,7 @@ export function EarlyResolutionButton({
 
   const handleRequestEarlyResolution = async () => {
     if (!currentAccount) {
-      toast.error("Please connect your wallet first");
+      showToast("Please connect your wallet first", "error");
       return;
     }
 
@@ -113,22 +116,19 @@ export function EarlyResolutionButton({
                 throw new Error("Failed to submit to backend");
               }
 
-              toast.success("Early resolution requested!", {
-                description: "You will be refunded 1 SUI if the oracle approves your request.",
-              });
+              showToast("Early resolution requested! You will be refunded 1 SUI if the oracle approves your request.", "success");
 
               setIsOpen(false);
               setEvidence("");
               setJustification("");
             } catch (backendError) {
               console.error("Backend submission error:", backendError);
-              toast.warning("Request submitted on-chain but backend sync failed");
+              showToast("Request submitted on-chain but backend sync failed", "warning");
             }
           },
           onError: (error) => {
             console.error("Transaction error:", error);
-            setError(error.message || "Failed to submit early resolution request");
-            toast.error("Failed to submit request");
+            showTransactionError(error, "Transaction Failed - Early Resolution Request");
           },
         }
       );
