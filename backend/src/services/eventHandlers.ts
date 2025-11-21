@@ -893,7 +893,7 @@ export async function handleSealedMarketCreatedEvents(
 
               const privacySettings = await getMarketPrivacySettings(market.walrusCid);
               if (privacySettings) {
-                market.privacyMode = privacySettings.mode || 'private';
+                market.privacyMode = privacySettings.privacyMode || 'private';
                 market.sealEnabled = privacySettings.sealEnabled || true;
                 market.nautilusEnabled = privacySettings.nautilusEnabled || false;
                 market.anonymizeTraders = privacySettings.anonymizeTraders || true;
@@ -912,7 +912,9 @@ export async function handleSealedMarketCreatedEvents(
 
       // Broadcast via WebSocket
       const ws = getWebSocketService();
-      ws.broadcastMarketUpdate(parsedEvent.market_id);
+      if (ws) {
+        ws.broadcastMarketUpdate(parsedEvent.market_id);
+      }
 
     } catch (error) {
       console.error(`   ❌ Error processing SealedMarketCreated event:`, error);
@@ -939,7 +941,9 @@ export async function handleSealedTradeExecutedEvents(
     try {
       const parsedEvent = event.parsedJson as SealedTradeExecutedEvent;
       console.log(`   Market ID: ${parsedEvent.market_id}`);
-      console.log(`   New Probability: ${parsedEvent.new_yes_probability / 100}%`);
+      // For binary markets, outcome_probabilities[0] is YES probability
+      const yesProbability = parsedEvent.outcome_probabilities?.[0] || 0;
+      console.log(`   New Probability: ${yesProbability / 100}%`);
       console.log(`   Volume: ${parsedEvent.total_volume / 1_000_000_000} SUI`);
 
       // Find market
@@ -951,7 +955,7 @@ export async function handleSealedTradeExecutedEvents(
       }
 
       // Update market probability (ONLY aggregate data, no individual trade details)
-      market.currentProbability = parsedEvent.new_yes_probability / 100; // Convert from basis points
+      market.currentProbability = yesProbability / 100; // Convert from basis points
       market.totalVolume = (market.totalVolume || 0) + parsedEvent.total_volume;
 
       // Fetch latest q_yes and q_no from chain
@@ -984,7 +988,9 @@ export async function handleSealedTradeExecutedEvents(
 
       // Broadcast via WebSocket (only probability change, no trader data)
       const ws = getWebSocketService();
-      ws.broadcastMarketUpdate(parsedEvent.market_id);
+      if (ws) {
+        ws.broadcastMarketUpdate(parsedEvent.market_id);
+      }
 
     } catch (error) {
       console.error(`   ❌ Error processing SealedTradeExecuted event:`, error);
@@ -1028,12 +1034,14 @@ export async function handleSealedMarketResolvedEvents(
 
       console.log(`   ✅ Sealed market resolved: ${parsedEvent.market_id}`);
 
-      // Update market stats
-      await updateMarketStats(market);
+      // Note: Market stats are updated per trade, not on resolution
+      // If needed, we can add a separate function to finalize market stats on resolution
 
       // Broadcast via WebSocket
       const ws = getWebSocketService();
-      ws.broadcastMarketUpdate(parsedEvent.market_id);
+      if (ws) {
+        ws.broadcastMarketUpdate(parsedEvent.market_id);
+      }
 
     } catch (error) {
       console.error(`   ❌ Error processing SealedMarketResolved event:`, error);

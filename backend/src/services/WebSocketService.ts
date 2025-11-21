@@ -169,7 +169,7 @@ export class WebSocketService {
     this.io.emit('trade_executed', event);
     this.io.to(`market:${marketId}`).emit('trade_executed', event);
     this.io.emit('activity_feed', activityEvent);
-    console.log(`📢 [WebSocket] Broadcasted trade: ${marketId} - ${side.toUpperCase()} ${(amount / 1_000_000_000).toFixed(2)} SUI`);
+    console.log(`📢 [WebSocket] Broadcasted trade: ${marketId} - ${outcomeName.toUpperCase()} ${(amount / 1_000_000_000).toFixed(2)} SUI`);
   }
 
   // Broadcast probability update (for specific market subscribers)
@@ -192,6 +192,20 @@ export class WebSocketService {
     this.io.to(`market:${marketId}`).emit('probability_update', event);
     // Also broadcast to all clients for market list updates
     this.io.emit('market_update', event);
+  }
+
+  // Broadcast general market update (for sealed markets and other updates)
+  public broadcastMarketUpdate(marketId: string) {
+    const event: MarketEvent = {
+      type: 'market_updated',
+      marketId,
+      timestamp: Date.now(),
+      data: {},
+    };
+
+    this.io.emit('market_update', event);
+    this.io.to(`market:${marketId}`).emit('market_update', event);
+    console.log(`📢 [WebSocket] Broadcasted market_update: ${marketId}`);
   }
 
   // Broadcast early resolution request updates

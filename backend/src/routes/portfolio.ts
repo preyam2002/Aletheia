@@ -186,7 +186,7 @@ async function buildPositionsFromTrades(address: string) {
   const positionMap = new Map<string, any>();
 
   for (const trade of trades) {
-    const positionSide = trade.side ? 'YES' : 'NO';
+    const positionSide = trade.outcomeIndex === 0 ? 'YES' : 'NO';
     const key = `${trade.marketId}-${positionSide}`;
 
     if (!positionMap.has(key)) {

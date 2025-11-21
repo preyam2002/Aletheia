@@ -206,6 +206,15 @@ if [ ! -z "$PACKAGE_ID" ] && [ "$PACKAGE_ID" != "null" ]; then
     if [ -z "$ORACLE_CAP_ID" ] || [ "$ORACLE_CAP_ID" = "null" ]; then
         ORACLE_CAP_ID=$(get_env_var .env "ORACLE_CAP_ID")
     fi
+    if [ -z "$ORACLE_REGISTRY_ID" ] || [ "$ORACLE_REGISTRY_ID" = "null" ]; then
+        ORACLE_REGISTRY_ID=$(get_env_var .env "ORACLE_REGISTRY_ID")
+    fi
+    if [ -z "$ADMIN_REGISTRY_ID" ] || [ "$ADMIN_REGISTRY_ID" = "null" ]; then
+        ADMIN_REGISTRY_ID=$(get_env_var .env "ADMIN_REGISTRY_ID")
+    fi
+    if [ -z "$MARKET_REGISTRY_ID" ] || [ "$MARKET_REGISTRY_ID" = "null" ]; then
+        MARKET_REGISTRY_ID=$(get_env_var .env "MARKET_REGISTRY_ID")
+    fi
     
     if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
         print_info "Oracle Cap ID: $ORACLE_CAP_ID"
@@ -215,6 +224,15 @@ if [ ! -z "$PACKAGE_ID" ] && [ "$PACKAGE_ID" != "null" ]; then
     fi
     if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
         print_info "Treasury ID: $TREASURY_ID"
+    fi
+    if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
+        print_info "Oracle Registry ID: $ORACLE_REGISTRY_ID"
+    fi
+    if [ ! -z "$ADMIN_REGISTRY_ID" ] && [ "$ADMIN_REGISTRY_ID" != "null" ]; then
+        print_info "Admin Registry ID: $ADMIN_REGISTRY_ID"
+    fi
+    if [ ! -z "$MARKET_REGISTRY_ID" ] && [ "$MARKET_REGISTRY_ID" != "null" ]; then
+        print_info "Market Registry ID: $MARKET_REGISTRY_ID"
     fi
 else
     # Attempt deployment and capture both stdout and stderr
@@ -377,6 +395,22 @@ else
     if [ -z "$ORACLE_REGISTRY_ID" ] || [ "$ORACLE_REGISTRY_ID" = "null" ]; then
         ORACLE_REGISTRY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)OracleRegistry")) | .objectId' | head -1)
     fi
+
+    # Extract AdminRegistry ID (created as shared object by init function)
+    ADMIN_REGISTRY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)AdminRegistry")) | .objectId' | head -1)
+
+    # If not found, try looking in created objects
+    if [ -z "$ADMIN_REGISTRY_ID" ] || [ "$ADMIN_REGISTRY_ID" = "null" ]; then
+        ADMIN_REGISTRY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)AdminRegistry")) | .objectId' | head -1)
+    fi
+
+    # Extract MarketRegistry ID (created as shared object by init function)
+    MARKET_REGISTRY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "shared") | select(.objectType | test("(?i)MarketRegistry")) | .objectId' | head -1)
+
+    # If not found, try looking in created objects
+    if [ -z "$MARKET_REGISTRY_ID" ] || [ "$MARKET_REGISTRY_ID" = "null" ]; then
+        MARKET_REGISTRY_ID=$(echo "$DEPLOY_OUTPUT" | jq -r '.objectChanges[] | select(.type == "created") | select(.objectType | test("(?i)MarketRegistry")) | .objectId' | head -1)
+    fi
 fi
 
 cd ..
@@ -401,6 +435,16 @@ if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
     print_info "Oracle Registry ID: $ORACLE_REGISTRY_ID"
 else
     print_warning "Oracle Registry ID not found in deployment - you may need to set it manually"
+fi
+if [ ! -z "$ADMIN_REGISTRY_ID" ] && [ "$ADMIN_REGISTRY_ID" != "null" ]; then
+    print_info "Admin Registry ID: $ADMIN_REGISTRY_ID"
+else
+    print_warning "Admin Registry ID not found in deployment - you may need to set it manually"
+fi
+if [ ! -z "$MARKET_REGISTRY_ID" ] && [ "$MARKET_REGISTRY_ID" != "null" ]; then
+    print_info "Market Registry ID: $MARKET_REGISTRY_ID"
+else
+    print_warning "Market Registry ID not found in deployment - you may need to set it manually"
 fi
 echo ""
 
@@ -427,6 +471,15 @@ if [ ! -z "$TREASURY_ID" ] && [ "$TREASURY_ID" != "null" ]; then
 fi
 if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
     update_env_var .env "ORACLE_CAP_ID" "$ORACLE_CAP_ID"
+fi
+if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
+    update_env_var .env "ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
+fi
+if [ ! -z "$ADMIN_REGISTRY_ID" ] && [ "$ADMIN_REGISTRY_ID" != "null" ]; then
+    update_env_var .env "ADMIN_REGISTRY_ID" "$ADMIN_REGISTRY_ID"
+fi
+if [ ! -z "$MARKET_REGISTRY_ID" ] && [ "$MARKET_REGISTRY_ID" != "null" ]; then
+    update_env_var .env "MARKET_REGISTRY_ID" "$MARKET_REGISTRY_ID"
 fi
 print_status "Updated root .env with all deployment variables"
 
@@ -459,6 +512,12 @@ fi
 if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
     update_env_var backend/.env "ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
 fi
+if [ ! -z "$ADMIN_REGISTRY_ID" ] && [ "$ADMIN_REGISTRY_ID" != "null" ]; then
+    update_env_var backend/.env "ADMIN_REGISTRY_ID" "$ADMIN_REGISTRY_ID"
+fi
+if [ ! -z "$MARKET_REGISTRY_ID" ] && [ "$MARKET_REGISTRY_ID" != "null" ]; then
+    update_env_var backend/.env "MARKET_REGISTRY_ID" "$MARKET_REGISTRY_ID"
+fi
 print_status "Updated backend/.env with all required variables"
 
 # Update frontend/.env.local (Next.js uses .env.local)
@@ -489,7 +548,12 @@ if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
 fi
 if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
     update_env_var frontend/.env.local "NEXT_PUBLIC_ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
-    print_status "Updated frontend/.env.local with NEXT_PUBLIC_ORACLE_REGISTRY_ID"
+fi
+if [ ! -z "$ADMIN_REGISTRY_ID" ] && [ "$ADMIN_REGISTRY_ID" != "null" ]; then
+    update_env_var frontend/.env.local "NEXT_PUBLIC_ADMIN_REGISTRY_ID" "$ADMIN_REGISTRY_ID"
+fi
+if [ ! -z "$MARKET_REGISTRY_ID" ] && [ "$MARKET_REGISTRY_ID" != "null" ]; then
+    update_env_var frontend/.env.local "NEXT_PUBLIC_MARKET_REGISTRY_ID" "$MARKET_REGISTRY_ID"
 fi
 
 # Try to derive ORACLE_ADDRESS from ORACLE_PRIVATE_KEY if available
@@ -555,6 +619,12 @@ fi
 if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
     update_env_var oracle/.env "ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
 fi
+if [ ! -z "$ADMIN_REGISTRY_ID" ] && [ "$ADMIN_REGISTRY_ID" != "null" ]; then
+    update_env_var oracle/.env "ADMIN_REGISTRY_ID" "$ADMIN_REGISTRY_ID"
+fi
+if [ ! -z "$MARKET_REGISTRY_ID" ] && [ "$MARKET_REGISTRY_ID" != "null" ]; then
+    update_env_var oracle/.env "MARKET_REGISTRY_ID" "$MARKET_REGISTRY_ID"
+fi
 print_status "Updated oracle/.env with all required variables"
 
 # Update e2e/.env
@@ -584,6 +654,12 @@ if [ ! -z "$ORACLE_CAP_ID" ] && [ "$ORACLE_CAP_ID" != "null" ]; then
 fi
 if [ ! -z "$ORACLE_REGISTRY_ID" ] && [ "$ORACLE_REGISTRY_ID" != "null" ]; then
     update_env_var e2e/.env "ORACLE_REGISTRY_ID" "$ORACLE_REGISTRY_ID"
+fi
+if [ ! -z "$ADMIN_REGISTRY_ID" ] && [ "$ADMIN_REGISTRY_ID" != "null" ]; then
+    update_env_var e2e/.env "ADMIN_REGISTRY_ID" "$ADMIN_REGISTRY_ID"
+fi
+if [ ! -z "$MARKET_REGISTRY_ID" ] && [ "$MARKET_REGISTRY_ID" != "null" ]; then
+    update_env_var e2e/.env "MARKET_REGISTRY_ID" "$MARKET_REGISTRY_ID"
 fi
 update_env_var e2e/.env "WALRUS_PUBLISHER" "$WALRUS_PUBLISHER"
 update_env_var e2e/.env "WALRUS_PUBLISHER_URL" "$WALRUS_PUBLISHER"

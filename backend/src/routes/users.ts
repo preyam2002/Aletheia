@@ -45,7 +45,7 @@ router.get('/:address/earnings', async (req, res) => {
       marketCosts[trade.marketId] += trade.cost;
       totalCost += trade.cost;
 
-      if (trade.side) {
+      if (trade.outcomeIndex === 0) {
         marketShares[trade.marketId].yes += trade.quantity;
       } else {
         marketShares[trade.marketId].no += trade.quantity;
@@ -74,7 +74,9 @@ router.get('/:address/earnings', async (req, res) => {
           };
           const fields = content.fields;
 
-          const outcome = market.outcome;
+          const outcome = market.outcome !== undefined 
+            ? market.outcome 
+            : (market.winningOutcomeIndex === 0 ? true : market.winningOutcomeIndex === 1 ? false : undefined);
           const qYes = Number(fields.q_yes || 0);
           const qNo = Number(fields.q_no || 0);
 

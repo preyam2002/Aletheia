@@ -62,13 +62,13 @@ router.get('/', async (req, res) => {
         statement: marketObj.statement,
         category: marketObj.category,
         createdAt: marketObj.createdAt,
-        endTime: marketObj.endTime,
+        endTime: marketObj.endTime || marketObj.closeTime,
         resolveTime: marketObj.resolveTime,
         creator: marketObj.creator,
 
         // Aggregate market state
-        currentProbability: marketObj.currentProbability,
-        totalVolume: marketObj.totalVolume,
+        currentProbability: marketObj.currentProbability || 0.5,
+        totalVolume: marketObj.totalVolume || 0,
         liquidityParam: marketObj.liquidityParam,
 
         // Privacy configuration
@@ -82,7 +82,7 @@ router.get('/', async (req, res) => {
 
         // Resolution
         isResolved: marketObj.isResolved,
-        outcome: marketObj.outcome,
+        outcome: marketObj.outcome !== undefined ? marketObj.outcome : (marketObj.winningOutcomeIndex === 0 ? true : marketObj.winningOutcomeIndex === 1 ? false : undefined),
 
         // Hide individual trader data
         // trades: hidden
@@ -125,19 +125,19 @@ router.get('/:marketId', async (req, res) => {
       marketId: marketObj.marketId,
       statement: marketObj.statement,
       category: marketObj.category,
-      description: marketObj.description,
+      description: marketObj.description || '',
       createdAt: marketObj.createdAt,
-      endTime: marketObj.endTime,
+      endTime: marketObj.endTime || marketObj.closeTime,
       resolveTime: marketObj.resolveTime,
       creator: marketObj.creator,
       walrusCid: marketObj.walrusCid,
 
       // Aggregate market state
-      currentProbability: marketObj.currentProbability,
-      totalVolume: marketObj.totalVolume,
+      currentProbability: marketObj.currentProbability || 0.5,
+      totalVolume: marketObj.totalVolume || 0,
       liquidityParam: marketObj.liquidityParam,
-      qYes: marketObj.qYes,
-      qNo: marketObj.qNo,
+      qYes: marketObj.qYes || 0,
+      qNo: marketObj.qNo || 0,
 
       // Privacy configuration
       privacyMode: marketObj.privacyMode,
@@ -152,7 +152,7 @@ router.get('/:marketId', async (req, res) => {
 
       // Resolution
       isResolved: marketObj.isResolved,
-      outcome: marketObj.outcome,
+      outcome: marketObj.outcome !== undefined ? marketObj.outcome : (marketObj.winningOutcomeIndex === 0 ? true : marketObj.winningOutcomeIndex === 1 ? false : undefined),
       finalProbability: marketObj.finalProbability,
 
       // Trade count (but not details)
@@ -190,7 +190,7 @@ router.get('/:marketId/my-positions', async (req, res) => {
 
     // Find user's position
     const position = market.positions?.find(
-      p => p.user.toLowerCase() === (userAddress as string).toLowerCase()
+      (p: any) => p.user.toLowerCase() === (userAddress as string).toLowerCase()
     );
 
     if (!position) {
@@ -264,10 +264,10 @@ router.get('/:marketId/stats', async (req, res) => {
     // Return only aggregate statistics
     res.json({
       marketId,
-      currentProbability: market.currentProbability,
-      totalVolume: market.totalVolume,
+      currentProbability: market.currentProbability || 0.5,
+      totalVolume: market.totalVolume || 0,
       tradeCount: market.trades?.length || 0,
-      uniqueTraders: new Set(market.trades?.map(t => t.trader)).size,
+      uniqueTraders: new Set(market.trades?.map((t: any) => t.trader)).size,
       liquidityParam: market.liquidityParam,
       totalFees: market.totalFeesPaid || 0,
 
@@ -306,7 +306,7 @@ router.get('/:marketId/chart', async (req, res) => {
     const intervalMs = parseInterval(interval as string);
     const buckets = new Map();
 
-    trades.forEach(trade => {
+    trades.forEach((trade: any) => {
       const bucketTime = Math.floor(trade.timestamp.getTime() / intervalMs) * intervalMs;
 
       if (!buckets.has(bucketTime)) {

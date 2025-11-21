@@ -35,7 +35,7 @@ export function TransactionErrorProvider({
   return (
     <TransactionErrorContext.Provider value={{ showError }}>
       {children}
-      {error && (
+      {error !== null && error !== undefined && (
         <TransactionErrorDialog
           open={isOpen}
           onOpenChange={setIsOpen}

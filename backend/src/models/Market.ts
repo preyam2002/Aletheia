@@ -43,6 +43,18 @@ export interface IMarket extends Document {
   duration?: number; // Market duration in days
   totalYieldDistributed?: number; // Total yield distributed to users
   estimatedYield?: number; // Estimated APR for the market
+
+  // Additional market state fields
+  outcome?: boolean; // Binary outcome (true = YES, false = NO) - for backward compatibility
+  endTime?: number; // Market end time (alias for closeTime)
+  currentProbability?: number; // Current probability of YES outcome (0-1)
+  totalVolume?: number; // Total trading volume
+  description?: string; // Market description
+  qYes?: number; // Current quantity of YES shares
+  qNo?: number; // Current quantity of NO shares
+  trades?: any[]; // Array of trades (for sealed markets, may be hidden)
+  positions?: any[]; // Array of user positions
+  totalFeesPaid?: number; // Total fees paid in the market
 }
 
 const MarketSchema: Schema = new Schema({
@@ -102,6 +114,18 @@ const MarketSchema: Schema = new Schema({
   duration: { type: Number }, // Market duration in days
   totalYieldDistributed: { type: Number },
   estimatedYield: { type: Number }, // APR in percentage
+
+  // Additional market state fields
+  outcome: { type: Boolean }, // Binary outcome (for backward compatibility)
+  endTime: { type: Number }, // Market end time (alias for closeTime)
+  currentProbability: { type: Number }, // Current probability of YES outcome (0-1)
+  totalVolume: { type: Number, default: 0 }, // Total trading volume
+  description: { type: String }, // Market description
+  qYes: { type: Number, default: 0 }, // Current quantity of YES shares
+  qNo: { type: Number, default: 0 }, // Current quantity of NO shares
+  trades: { type: [Schema.Types.Mixed] }, // Array of trades
+  positions: { type: [Schema.Types.Mixed] }, // Array of user positions
+  totalFeesPaid: { type: Number, default: 0 }, // Total fees paid
 });
 
 export default mongoose.model<IMarket>('Market', MarketSchema);

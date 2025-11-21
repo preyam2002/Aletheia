@@ -458,7 +458,7 @@ fun parse_u64_le(bytes: &vector<u8>, offset: u64): u64 {
 /// Calculate initial cost: C(0,0,...,0) = b * ln(N)
 fun calculate_initial_cost(b_mist: u64, n: u64): u64 {
     let b_fixed = math::to_fixed_from_mist(b_mist);
-    let n_fixed = math::to_fixed((n as u128));
+    let n_fixed = math::to_fixed(n);
     let ln_n = math::ln(n_fixed);
     let cost_fixed = math::fp_mul(b_fixed, ln_n);
     math::from_fixed_to_mist(cost_fixed)

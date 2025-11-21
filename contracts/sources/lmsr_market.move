@@ -214,7 +214,7 @@ public fun create_binary_market(
 /// Calculate initial cost: C(0,0,...,0) = b * ln(N)
 fun calculate_initial_cost(b_mist: u64, n: u64): u64 {
     let b_fixed = math::to_fixed_from_mist(b_mist);
-    let n_fixed = math::to_fixed((n as u128));
+    let n_fixed = math::to_fixed(n);
     let ln_n = math::ln(n_fixed);
     let cost_fixed = math::fp_mul(b_fixed, ln_n);
     math::from_fixed_to_mist(cost_fixed)
@@ -302,6 +302,9 @@ public fun buy_shares(
     let payment_amount = coin::value(&payment);
     assert!(payment_amount >= total_cost, EInsufficientPayment);
 
+    // Get buyer address
+    let buyer = ctx.sender();
+
     // Process payment
     let mut payment_balance = coin::into_balance(payment);
     let fee_balance = balance::split(&mut payment_balance, fee);
@@ -322,7 +325,6 @@ public fun buy_shares(
     vec_map::insert(&mut market.outcome_shares, outcome_index, current_shares + quantity);
 
     // Update user position
-    let buyer = ctx.sender();
     if (!table::contains(&market.user_positions, buyer)) {
         table::add(&mut market.user_positions, buyer, vec_map::empty());
     };
@@ -583,7 +585,7 @@ public fun redeem(market: &mut LMSRMarket, ctx: &mut TxContext) {
 
 /// Redeem winning shares for a specific user
 #[allow(lint(self_transfer))]
-pub fun redeem_for_user(market: &mut LMSRMarket, user: address, ctx: &mut TxContext) {
+public fun redeem_for_user(market: &mut LMSRMarket, user: address, ctx: &mut TxContext) {
     redeem_internal(market, user, ctx);
 }
 

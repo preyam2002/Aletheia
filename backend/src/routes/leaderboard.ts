@@ -299,14 +299,19 @@ async function calculateProfitAndWinRate(address: string): Promise<{
       // Calculate realized profit for this position
       let realizedProfit = 0;
 
-      if (market.outcome === undefined || market.outcome === null) {
+      // Derive outcome from winningOutcomeIndex if outcome is not set
+      const marketOutcome = market.outcome !== undefined 
+        ? market.outcome 
+        : (market.winningOutcomeIndex === 0 ? true : market.winningOutcomeIndex === 1 ? false : undefined);
+
+      if (marketOutcome === undefined || marketOutcome === null) {
         // Market resolved but no clear outcome - assume no payout
         realizedProfit = -position.totalCost;
       } else {
         // Check if user's position matches outcome
         const userWon =
-          (position.position === 'YES' && market.outcome === true) ||
-          (position.position === 'NO' && market.outcome === false);
+          (position.position === 'YES' && marketOutcome === true) ||
+          (position.position === 'NO' && marketOutcome === false);
 
         if (userWon) {
           // User won - they get their shares redeemed at face value (1 SUI per share)

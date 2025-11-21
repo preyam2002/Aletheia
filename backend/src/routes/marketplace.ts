@@ -68,7 +68,9 @@ router.get("/", async (req, res) => {
       verifiedBy: determineVerifier(market),
       verificationDate: market.resolveTime || market.createdAt,
       oracleConfidence: calculateConfidence(market),
-      outcome: market.outcome || false,
+      outcome: market.outcome !== undefined 
+        ? market.outcome 
+        : (market.winningOutcomeIndex === 0 ? true : market.winningOutcomeIndex === 1 ? false : false),
       price: calculatePrice(market),
       downloads: downloadCounts[index] || 0,
       rating: calculateRating(market),
@@ -122,7 +124,9 @@ router.get("/:marketId", async (req, res) => {
       verifiedBy: determineVerifier(market),
       verificationDate: market.resolveTime || market.createdAt,
       oracleConfidence: calculateConfidence(market),
-      outcome: market.outcome || false,
+      outcome: market.outcome !== undefined 
+        ? market.outcome 
+        : (market.winningOutcomeIndex === 0 ? true : market.winningOutcomeIndex === 1 ? false : false),
       price: calculatePrice(market),
       downloads: downloadCount,
       rating: calculateRating(market),

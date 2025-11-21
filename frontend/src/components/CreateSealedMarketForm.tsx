@@ -14,6 +14,7 @@ export default function CreateSealedMarketForm() {
   const account = useCurrentAccount();
   const suiClient = useSuiClient();
   const { mutate: signAndExecuteTransaction } = useSignAndExecuteTransaction();
+  const { showError: showTransactionError } = useTransactionError();
 
   const [statement, setStatement] = useState('');
   const [description, setDescription] = useState('');
