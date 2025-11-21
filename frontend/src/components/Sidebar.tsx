@@ -34,6 +34,7 @@ import { EyeOfHorusIcon } from "@/components/Logo";
 
 const navigation = [
   { name: "Markets", href: "/", icon: Home },
+  { name: "Create Market", href: "/create-market", icon: PlusCircle },
   {
     name: "Sealed Markets",
     href: "/sealed-markets",
@@ -43,19 +44,18 @@ const navigation = [
   { name: "Discover", href: "/discover", icon: Search },
   { name: "Activity Feed", href: "/feed", icon: Rss },
   { name: "Traders", href: "/traders", icon: UserSearch },
-  { name: "Portfolio Tracker", href: "/portfolio-tracker", icon: Activity },
   { name: "Social", href: "/social", icon: Users },
   { name: "Resolutions", href: "/resolutions", icon: Scale },
   { name: "Leaderboard", href: "/leaderboard", icon: Trophy },
-  { name: "Analytics", href: "/analytics", icon: LineChart },
-  { name: "Referrals", href: "/referrals", icon: Gift },
-  { name: "Create Market", href: "/create-market", icon: PlusCircle },
-  { name: "Price Game", href: "/price-game", icon: Zap },
-  { name: "Yield Vault", href: "/yield", icon: Sparkles },
-  { name: "All Markets", href: "/markets", icon: BarChart3 },
-  { name: "Data Marketplace", href: "/marketplace", icon: Database },
-  { name: "My Earnings", href: "/earnings", icon: TrendingUp },
+  // { name: "Analytics", href: "/analytics", icon: LineChart },
+  // { name: "Referrals", href: "/referrals", icon: Gift },
+  // { name: "Price Game", href: "/price-game", icon: Zap }, // Removed - Price prediction removed
+  // { name: "Yield Vault", href: "/yield", icon: Sparkles }, // Coming Soon
+  // { name: "All Markets", href: "/markets", icon: BarChart3 }, // Redundant with Markets
+  // { name: "Data Marketplace", href: "/marketplace", icon: Database }, // Not fully implemented
+  // { name: "Portfolio Tracker", href: "/portfolio-tracker", icon: Activity }, // Redundant with Portfolio
   { name: "Portfolio", href: "/portfolio", icon: Wallet },
+  { name: "My Earnings", href: "/earnings", icon: TrendingUp },
   { name: "Buy Tokens", href: "/buy-sui", icon: CreditCard },
   { name: "Admin Panel", href: "/admin", icon: Shield },
 ];
