@@ -15,6 +15,7 @@ import {
 import { Sparkles, Users, Activity } from "lucide-react";
 import { useCurrentAccount } from "@mysten/dapp-kit";
 import { Badge } from "@/components/ui/badge";
+import { useAdmin } from "@/contexts/AdminContext";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
@@ -26,6 +27,7 @@ interface RecommendedMarket {
 
 export default function Home() {
   const account = useCurrentAccount();
+  const { isAdmin } = useAdmin();
   const [recommendedMarkets, setRecommendedMarkets] = useState<RecommendedMarket[]>([]);
 
   useEffect(() => {
@@ -125,11 +127,13 @@ export default function Home() {
         >
           <MarketList
             leftAction={
-              <Link href="/create-market">
-                <Button size="lg">
-                  CREATE NEW MARKET
-                </Button>
-              </Link>
+              isAdmin ? (
+                <Link href="/create-market">
+                  <Button size="lg">
+                    CREATE NEW MARKET
+                  </Button>
+                </Link>
+              ) : undefined
             }
           />
         </motion.div>

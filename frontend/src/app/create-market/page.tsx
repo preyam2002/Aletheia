@@ -1,12 +1,50 @@
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle, Binary, Target } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AlertCircle, Binary, Target, Shield } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { UnifiedMarketForm } from "@/components/UnifiedMarketForm";
+import { useAdmin } from "@/contexts/AdminContext";
+import { Spinner } from "@/components/ui/spinner";
 
 export default function CreateMarketPage() {
+  const { isAdmin } = useAdmin();
+  const router = useRouter();
+
+  // Redirect non-admins to home page
+  useEffect(() => {
+    if (isAdmin === false) {
+      router.push("/");
+    }
+  }, [isAdmin, router]);
+
+  // Show loading state while checking admin status
+  if (isAdmin === undefined || isAdmin === false) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5" />
+              Access Restricted
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col items-center gap-4">
+              <Spinner size="lg" />
+              <p className="text-sm text-muted-foreground text-center">
+                Checking permissions...
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <>
         {/* Info Alert */}

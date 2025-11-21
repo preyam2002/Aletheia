@@ -31,10 +31,11 @@ import { motion } from "framer-motion";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useActivityNotifications } from "@/hooks/useActivityNotifications";
 import { EyeOfHorusIcon } from "@/components/Logo";
+import { useAdmin } from "@/contexts/AdminContext";
 
 const navigation = [
   { name: "Markets", href: "/", icon: Home },
-  { name: "Create Market", href: "/create-market", icon: PlusCircle },
+  { name: "Create Market", href: "/create-market", icon: PlusCircle, adminOnly: true },
   {
     name: "Sealed Markets",
     href: "/sealed-markets",
@@ -57,13 +58,23 @@ const navigation = [
   { name: "Portfolio", href: "/portfolio", icon: Wallet },
   { name: "My Earnings", href: "/earnings", icon: TrendingUp },
   { name: "Buy Tokens", href: "/buy-sui", icon: CreditCard },
-  { name: "Admin Panel", href: "/admin", icon: Shield },
+  { name: "Admin Panel", href: "/admin", icon: Shield, adminOnly: true },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
   const [isFullSize, setIsFullSize] = useState(false);
   const { unreadCount } = useActivityNotifications();
+  const { isAdmin } = useAdmin();
+
+  // Filter navigation based on admin status
+  const filteredNavigation = navigation.filter(item => {
+    // If item requires admin access, only show to admins
+    if (item.adminOnly) {
+      return isAdmin;
+    }
+    return true;
+  });
 
   // Detect screen size - full sidebar on screens >= 1280px (xl breakpoint)
   useEffect(() => {
@@ -112,7 +123,7 @@ export function Sidebar() {
 
           {/* Navigation Links */}
           <nav className="flex-1 p-0 overflow-y-auto">
-            {navigation.map((item) => {
+            {filteredNavigation.map((item) => {
               const isActive = pathname === item.href;
               return (
                 <Link
