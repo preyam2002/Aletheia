@@ -161,7 +161,6 @@ async function backfillEvents() {
         marketId: parsedEvent.market_id,
         trader: parsedEvent.buyer,
         outcomeIndex: parsedEvent.outcome_index,
-        side: parsedEvent.outcome_index === 0, // For backward compatibility
         quantity: parsedEvent.quantity,
         cost: parsedEvent.cost,
         timestamp: parseInt(event.timestampMs || "0"),

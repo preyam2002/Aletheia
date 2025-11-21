@@ -13,7 +13,7 @@ export interface TradeEvent {
   type: 'trade_executed';
   marketId: string;
   trader: string;
-  side: 'yes' | 'no';
+  outcomeName: string; // e.g., "YES", "NO", "Option 1", etc.
   amount: number;
   newProbability: number;
   timestamp: number;
@@ -113,18 +113,18 @@ export class WebSocketService {
   }
 
   // Broadcast market resolution
-  public broadcastMarketResolved(marketId: string, outcome: boolean, statement: string) {
+  public broadcastMarketResolved(marketId: string, winningOutcomeIndex: number, winningOutcomeName: string, statement: string) {
     const event: MarketEvent = {
       type: 'market_resolved',
       marketId,
       timestamp: Date.now(),
-      data: { outcome },
+      data: { winningOutcomeIndex, winningOutcomeName },
     };
 
     const activityEvent: ActivityEvent = {
       type: 'activity',
       id: `resolved_${marketId}_${Date.now()}`,
-      message: `Market resolved as ${outcome ? 'YES' : 'NO'}: ${statement.substring(0, 60)}${statement.length > 60 ? '...' : ''}`,
+      message: `Market resolved as ${winningOutcomeName}: ${statement.substring(0, 60)}${statement.length > 60 ? '...' : ''}`,
       marketId,
       marketStatement: statement,
       timestamp: Date.now(),
@@ -134,14 +134,14 @@ export class WebSocketService {
     this.io.emit('market_resolved', event);
     this.io.to(`market:${marketId}`).emit('market_resolved', event);
     this.io.emit('activity_feed', activityEvent);
-    console.log(`📢 [WebSocket] Broadcasted market_resolved: ${marketId} -> ${outcome ? 'YES' : 'NO'}`);
+    console.log(`📢 [WebSocket] Broadcasted market_resolved: ${marketId} -> ${winningOutcomeName} (index: ${winningOutcomeIndex})`);
   }
 
   // Broadcast trade execution
   public broadcastTrade(
     marketId: string,
     trader: string,
-    side: 'yes' | 'no',
+    outcomeName: string,
     amount: number,
     newProbability: number,
     statement: string
@@ -150,7 +150,7 @@ export class WebSocketService {
       type: 'trade_executed',
       marketId,
       trader,
-      side,
+      outcomeName,
       amount,
       newProbability,
       timestamp: Date.now(),
@@ -159,7 +159,7 @@ export class WebSocketService {
     const activityEvent: ActivityEvent = {
       type: 'activity',
       id: `trade_${marketId}_${Date.now()}`,
-      message: `${side.toUpperCase()} trade: ${(amount / 1_000_000_000).toFixed(2)} SUI on "${statement.substring(0, 50)}${statement.length > 50 ? '...' : ''}"`,
+      message: `${outcomeName.toUpperCase()} trade: ${(amount / 1_000_000_000).toFixed(2)} SUI on "${statement.substring(0, 50)}${statement.length > 50 ? '...' : ''}"`,
       marketId,
       marketStatement: statement,
       timestamp: Date.now(),

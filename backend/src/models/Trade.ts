@@ -3,7 +3,6 @@ import mongoose, { Schema, Document } from 'mongoose';
 export interface ITrade extends Document {
   marketId: string;
   trader: string;
-  side?: boolean; // DEPRECATED: true = YES, false = NO (for binary markets, backward compatibility)
   outcomeIndex: number; // Index of outcome purchased (0 = YES/first outcome, 1 = NO/second outcome, etc.)
   quantity: number;
   cost: number;
@@ -16,7 +15,6 @@ export interface ITrade extends Document {
 const TradeSchema: Schema = new Schema({
   marketId: { type: String, required: true, index: true },
   trader: { type: String, required: true },
-  side: { type: Boolean }, // Optional for backward compatibility
   outcomeIndex: { type: Number, required: true },
   quantity: { type: Number, required: true },
   cost: { type: Number, required: true },

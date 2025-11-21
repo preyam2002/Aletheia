@@ -326,7 +326,6 @@ export async function handleSharesPurchasedEvents(
         marketId: parsedEvent.market_id,
         trader: parsedEvent.buyer,
         outcomeIndex: parsedEvent.outcome_index,
-        side: parsedEvent.outcome_index === 0, // For backward compatibility: 0 = YES (true), 1 = NO (false)
         quantity: parsedEvent.quantity,
         cost: parsedEvent.cost,
         timestamp,
@@ -444,7 +443,6 @@ export async function handleSharesSoldEvents(
         marketId: parsedEvent.market_id,
         trader: parsedEvent.seller,
         outcomeIndex: parsedEvent.outcome_index,
-        side: parsedEvent.outcome_index === 0, // For backward compatibility
         quantity: parsedEvent.quantity,
         cost: parsedEvent.refund, // For sell, cost is the refund amount
         timestamp,
@@ -479,7 +477,6 @@ export async function handleMarketResolvedEvents(
         {
           isResolved: true,
           winningOutcomeIndex: parsedEvent.winning_outcome,
-          outcome: parsedEvent.winning_outcome === 0, // For binary backward compatibility: 0 = YES (true), 1 = NO (false)
           finalProbability: parsedEvent.final_probability,
         },
         { new: true }
@@ -491,7 +488,8 @@ export async function handleMarketResolvedEvents(
         if (wsService) {
           wsService.broadcastMarketResolved(
             parsedEvent.market_id,
-            parsedEvent.winning_outcome === 0, // Convert to boolean for WebSocket (backward compatibility)
+            parsedEvent.winning_outcome,
+            parsedEvent.winning_outcome_name,
             market.statement
           );
         }
@@ -1024,7 +1022,6 @@ export async function handleSealedMarketResolvedEvents(
 
       market.isResolved = true;
       market.winningOutcomeIndex = parsedEvent.winning_outcome;
-      market.outcome = parsedEvent.winning_outcome === 0; // For binary backward compatibility
       market.finalProbability = (parsedEvent.final_probabilities[parsedEvent.winning_outcome] || 0) / 100;
 
       await market.save();
