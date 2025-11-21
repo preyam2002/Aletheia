@@ -1,7 +1,7 @@
 /// Early Resolution Module using SEAL for encrypted evidence
 module aletheia::early_resolution;
 
-use aletheia::lmsr_simple::{Self, SimpleLMSRMarket, OracleCapability};
+use aletheia::lmsr_market::{Self, LMSRMarket, OracleCapability};
 use std::string::String;
 use sui::event;
 
@@ -21,16 +21,16 @@ public struct EarlyResolutionRequested has copy, drop {
 /// Anyone can submit encrypted evidence before resolve_time
 /// Oracle will decrypt and analyze to determine if market can be resolved early
 public fun request_early_resolution(
-    market: &SimpleLMSRMarket,
+    market: &LMSRMarket,
     seal_blob_id: String, // Encrypted evidence blob on Walrus
     ctx: &mut TxContext,
 ) {
     // Can only request early resolution before resolve_time
-    assert!(ctx.epoch_timestamp_ms() < lmsr_simple::get_resolve_time(market), EMarketNotClosed);
-    assert!(!lmsr_simple::is_resolved(market), EMarketAlreadyResolved);
+    assert!(ctx.epoch_timestamp_ms() < lmsr_market::get_resolve_time(market), EMarketNotClosed);
+    assert!(!lmsr_market::is_resolved(market), EMarketAlreadyResolved);
 
     event::emit(EarlyResolutionRequested {
-        market_id: lmsr_simple::get_market_id(market),
+        market_id: lmsr_market::get_market_id(market),
         requester: ctx.sender(),
         seal_blob_id,
         timestamp: ctx.epoch_timestamp_ms(),
@@ -39,20 +39,21 @@ public fun request_early_resolution(
 
 /// Oracle resolves market early after decrypting and analyzing SEAL evidence
 /// This bypasses the resolve_time check to allow early resolution
+/// Note: For binary markets, use outcome index: 0 = YES, 1 = NO
 public fun resolve_early(
-    market: &mut SimpleLMSRMarket,
-    outcome: bool,
+    market: &mut LMSRMarket,
+    winning_outcome: u64,
     evidence_summary: String, // Summary of decrypted evidence
     _oracle_cap: &OracleCapability,
     ctx: &mut TxContext,
 ) {
     // Oracle can resolve early before resolve_time
     // Use internal resolution function that bypasses time check
-    lmsr_simple::resolve_market_internal(market, outcome, ctx);
+    lmsr_market::resolve_market_internal(market, winning_outcome, ctx);
 
     event::emit(EarlyResolutionCompleted {
-        market_id: lmsr_simple::get_market_id(market),
-        outcome,
+        market_id: lmsr_market::get_market_id(market),
+        winning_outcome,
         evidence_summary,
         resolved_at: ctx.epoch_timestamp_ms(),
         early: true,
@@ -61,10 +62,10 @@ public fun resolve_early(
 
 public struct EarlyResolutionCompleted has copy, drop {
     market_id: ID,
-    outcome: bool,
+    winning_outcome: u64,
     evidence_summary: String,
     resolved_at: u64,
     early: bool,
 }
 
-// View functions to expose market properties (already available in lmsr_simple module)
+// View functions to expose market properties (already available in lmsr_market module)
