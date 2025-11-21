@@ -510,7 +510,7 @@ fun calculate_probability(market: &LMSRMarket, outcome_index: u64): u64 {
 
     // Return as basis points (0-10000)
     let prob_fixed = math::fp_div(exp_qi, sum_exp);
-    math::from_fixed((prob_fixed * 10000) / math::precision())
+    ((prob_fixed * 10000) / math::precision()) as u64
 }
 
 /// Get probability for binary market (YES outcome)
