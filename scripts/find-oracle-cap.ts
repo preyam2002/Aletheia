@@ -28,7 +28,7 @@ const PACKAGE_ID = rootEnv.PACKAGE_ID || process.env.PACKAGE_ID || "0x24380152d4
 const RPC_URL = rootEnv.SUI_RPC_URL || process.env.SUI_RPC_URL || getFullnodeUrl("testnet");
 const suiClient = new SuiClient({ url: RPC_URL });
 
-const oracleType = `${PACKAGE_ID}::lmsr_simple::OracleCapability`;
+const oracleType = `${PACKAGE_ID}::oracle::OracleCapability`;
 
 async function findOracleCapFromPackage() {
   console.log(`🔍 Searching for OracleCapability from package ${PACKAGE_ID}...\n`);

@@ -123,7 +123,7 @@ async function findOracleCapId(packageId: string | null): Promise<string | null>
     return null;
   }
 
-  const oracleType = `${packageId}::lmsr_simple::OracleCapability`;
+  const oracleType = `${packageId}::oracle::OracleCapability`;
   console.log(`   📡 Searching for objects of type: ${oracleType}`);
 
   const oracleCaps: string[] = [];

@@ -28,7 +28,7 @@ const PACKAGE_ID = rootEnv.PACKAGE_ID || process.env.PACKAGE_ID || "";
 const RPC_URL = rootEnv.SUI_RPC_URL || process.env.SUI_RPC_URL || getFullnodeUrl("testnet");
 const suiClient = new SuiClient({ url: RPC_URL });
 
-const treasuryType = `${PACKAGE_ID}::lmsr_simple::ProtocolTreasury`;
+const treasuryType = `${PACKAGE_ID}::protocol_treasury::ProtocolTreasury`;
 
 async function findTreasuryFromPackage() {
   if (!PACKAGE_ID) {
