@@ -7,11 +7,13 @@
 //! - Position tracking
 //! - Market resolution (oracle)
 //! - Signed state updates
+//! - AWS Nitro attestation
 
+mod attestation;
+mod handlers;
 mod lmsr;
 mod market;
 mod seal;
-mod handlers;
 mod sui_client;
 mod types;
 
