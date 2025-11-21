@@ -14,13 +14,14 @@ function isValidWalrusBlobId(blobId: string): boolean {
     return false;
   }
 
-  // Skip test identifiers used in e2e tests
+  // Skip test identifiers used in e2e tests and quick markets
   if (
     blobId.startsWith("e2e_test_") ||
     blobId.startsWith("e2e_early_test_") ||
     blobId.startsWith("early_test_cid_") ||
     blobId.startsWith("mock_blob_") ||
-    blobId.startsWith("test-market-no-walrus-")
+    blobId.startsWith("test-market-no-walrus-") ||
+    blobId.startsWith("quick-market-")
   ) {
     return false;
   }

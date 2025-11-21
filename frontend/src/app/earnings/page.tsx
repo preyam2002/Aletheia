@@ -101,7 +101,7 @@ export default function EarningsPage() {
   return (
     <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
         <div className="max-w-7xl mx-auto">
-          <div className="mb-6">
+          <div className="mb-6 text-center">
             <h1 className="text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
               My Earnings
             </h1>
@@ -109,7 +109,9 @@ export default function EarningsPage() {
               Track your wins and losses
             </p>
           </div>
-          <WalletButton />
+          <div className="flex justify-center mb-6">
+            <WalletButton />
+          </div>
 
         {loading ? (
           <LoadingState message="Loading your earnings data..." size="lg" />

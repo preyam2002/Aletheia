@@ -236,10 +236,28 @@ async function buildPositionsFromTrades(address: string) {
     const position = positionMap.get(key);
     if (!position) continue;
 
-    // All trades are purchases (buys) - selling would be a separate trade with opposite side
-    position.totalCost += trade.cost;
-    position.shares += trade.quantity;
-    position.avgEntryPrice = position.totalCost / position.shares;
+    // Handle buy vs sell trades
+    if (trade.isSell) {
+      // For sell trades, subtract shares and reduce totalCost proportionally
+      // Using FIFO: reduce shares and cost proportionally
+      if (position.shares > 0) {
+        const sharesRatio = Math.min(1, trade.quantity / position.shares);
+        position.shares = Math.max(0, position.shares - trade.quantity);
+        position.totalCost = Math.max(0, position.totalCost * (1 - sharesRatio));
+        if (position.shares > 0) {
+          position.avgEntryPrice = position.totalCost / position.shares;
+        } else {
+          position.avgEntryPrice = 0;
+        }
+      }
+    } else {
+      // For buy trades, add shares and cost
+      position.totalCost += trade.cost;
+      position.shares += trade.quantity;
+      if (position.shares > 0) {
+        position.avgEntryPrice = position.totalCost / position.shares;
+      }
+    }
     position.lastUpdated = new Date(trade.timestamp);
   }
 

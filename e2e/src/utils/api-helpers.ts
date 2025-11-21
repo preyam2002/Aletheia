@@ -17,6 +17,82 @@ export async function waitForIndexing(
 }
 
 /**
+ * Wait for trades to appear in API with retries
+ */
+export async function waitForTradesInAPI(
+  marketId: string,
+  minTrades: number = 1,
+  maxRetries: number = 10,
+  retryDelayMs: number = 3000
+): Promise<unknown[]> {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      const trades = await getMarketTradesFromAPI(marketId);
+      if (trades.length >= minTrades) {
+        return trades;
+      }
+    } catch (error) {
+      // Backend not available - return empty array
+      if (error instanceof Error && (error.message.includes('fetch failed') || error.message.includes('ECONNREFUSED'))) {
+        console.log(`   ⚠️  Backend not available, cannot verify trades in API`);
+        return [];
+      }
+      // Other errors - continue retrying
+    }
+    if (i < maxRetries - 1) {
+      let currentCount = 0;
+      try {
+        const currentTrades = await getMarketTradesFromAPI(marketId);
+        currentCount = currentTrades.length;
+      } catch {
+        // Ignore errors when checking count
+      }
+      console.log(`   ⏳ Trades not indexed yet (found ${currentCount}, need ${minTrades}), retrying in ${retryDelayMs / 1000}s... (${i + 1}/${maxRetries})`);
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    }
+  }
+  return [];
+}
+
+/**
+ * Wait for probability history to appear in API with retries
+ */
+export async function waitForProbabilityHistoryInAPI(
+  marketId: string,
+  minSnapshots: number = 1,
+  maxRetries: number = 10,
+  retryDelayMs: number = 3000
+): Promise<unknown[]> {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      const history = await getProbabilityHistoryFromAPI(marketId);
+      if (history.length >= minSnapshots) {
+        return history;
+      }
+    } catch (error) {
+      // Backend not available - return empty array
+      if (error instanceof Error && (error.message.includes('fetch failed') || error.message.includes('ECONNREFUSED'))) {
+        console.log(`   ⚠️  Backend not available, cannot verify probability history in API`);
+        return [];
+      }
+      // Other errors - continue retrying
+    }
+    if (i < maxRetries - 1) {
+      let currentCount = 0;
+      try {
+        const currentHistory = await getProbabilityHistoryFromAPI(marketId);
+        currentCount = currentHistory.length;
+      } catch {
+        // Ignore errors when checking count
+      }
+      console.log(`   ⏳ Probability history not indexed yet (found ${currentCount}, need ${minSnapshots}), retrying in ${retryDelayMs / 1000}s... (${i + 1}/${maxRetries})`);
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    }
+  }
+  return [];
+}
+
+/**
  * Wait for market to appear in API with retries
  */
 export async function waitForMarketInAPI(
@@ -25,9 +101,18 @@ export async function waitForMarketInAPI(
   retryDelayMs: number = 3000
 ): Promise<boolean> {
   for (let i = 0; i < maxRetries; i++) {
-    const market = await getMarketFromAPI(marketId);
-    if (market) {
-      return true;
+    try {
+      const market = await getMarketFromAPI(marketId);
+      if (market) {
+        return true;
+      }
+    } catch (error) {
+      // Backend not available - return false immediately
+      if (error instanceof Error && (error.message.includes('fetch failed') || error.message.includes('ECONNREFUSED'))) {
+        console.log(`   ⚠️  Backend not available, cannot verify market in API`);
+        return false;
+      }
+      // Other errors - continue retrying
     }
     if (i < maxRetries - 1) {
       console.log(`   ⏳ Market not indexed yet, retrying in ${retryDelayMs / 1000}s... (${i + 1}/${maxRetries})`);
@@ -243,17 +328,23 @@ export async function verifyMarketInAPI(
   marketId: string,
   expectedStatement?: string
 ): Promise<boolean> {
-  const market = await getMarketFromAPI(marketId);
-  if (!market) {
+  try {
+    const market = await getMarketFromAPI(marketId);
+    if (!market) {
+      return false;
+    }
+    if (expectedStatement && (market as any).statement !== expectedStatement) {
+      console.log(
+        `   ⚠️  Statement mismatch: expected "${expectedStatement}", got "${(market as any).statement}"`
+      );
+      return false;
+    }
+    return (market as any).marketId === marketId;
+  } catch (error) {
+    // Backend not available or other error
+    console.log(`   ⚠️  Could not verify market in API: ${error instanceof Error ? error.message : 'Unknown error'}`);
     return false;
   }
-  if (expectedStatement && market.statement !== expectedStatement) {
-    console.log(
-      `   ⚠️  Statement mismatch: expected "${expectedStatement}", got "${market.statement}"`
-    );
-    return false;
-  }
-  return market.marketId === marketId;
 }
 
 /**

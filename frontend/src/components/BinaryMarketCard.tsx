@@ -12,7 +12,7 @@ import { PACKAGE_ID } from "@/lib/suiClient";
 import { Market } from "@/hooks/useMarkets";
 import { useToast } from "@/hooks/useToast";
 import { extractTransactionError } from "@/lib/utils";
-import { calculateTotalCost, getTreasuryId, formatSuiAmount } from "@/lib/fees";
+import { calculateTotalCost, getTreasuryId, formatSuiAmount, mistToSui } from "@/lib/fees";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -26,6 +26,7 @@ import { ExternalLink, Share2, Star } from "lucide-react";
 import { MARKET_CATEGORIES } from "@/lib/categories";
 import { useFavoriteMarkets } from "@/hooks/useFavoriteMarkets";
 import { PrivacyMode, getPrivacyBadge, formatTrader } from "@/lib/privacy";
+import SealedTradeForm from "./SealedTradeForm";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
@@ -44,14 +45,21 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
   const [buyAmount, setBuyAmount] = useState("");
   const [buyingSide, setBuyingSide] = useState<boolean>(true); // true = YES
   const [isBuying, setIsBuying] = useState(false);
+  const [sellAmount, setSellAmount] = useState("");
+  const [sellingSide, setSellingSide] = useState<boolean>(true); // true = YES
+  const [isSelling, setIsSelling] = useState(false);
   const [isRequestingResolution, setIsRequestingResolution] = useState(false);
   const [isRedeeming, setIsRedeeming] = useState(false);
   const [userWinningShares, setUserWinningShares] = useState<number | null>(
     null
   );
+  const [userYesShares, setUserYesShares] = useState<number>(0);
+  const [userNoShares, setUserNoShares] = useState<number>(0);
+  const [isLoadingPosition, setIsLoadingPosition] = useState(false);
   const [isCheckingShares, setIsCheckingShares] = useState(false);
   const [sharesError, setSharesError] = useState<string | null>(null);
   const [sharesRefetchTrigger, setSharesRefetchTrigger] = useState(0);
+  const [positionRefetchTrigger, setPositionRefetchTrigger] = useState(0);
   const [showEarlyResolution, setShowEarlyResolution] = useState(false);
 
   const isFavorited = isFavorite(market.id);
@@ -91,6 +99,64 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
   const isClosed = Date.now() > market.closeTime;
   const canRequestResolution =
     isClosed && !market.isResolved && Date.now() >= market.resolveTime;
+
+  // Fetch user positions for active markets (for selling)
+  useEffect(() => {
+    if (!account || market.isResolved) {
+      setUserYesShares(0);
+      setUserNoShares(0);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function fetchUserPosition() {
+      if (!account) return;
+
+      setIsLoadingPosition(true);
+      try {
+        const response = await fetch(
+          `${API_URL}/api/portfolio/${market.id}?address=${account.address}`
+        );
+
+        if (!response.ok) {
+          if (response.status === 404) {
+            // User has no positions
+            setUserYesShares(0);
+            setUserNoShares(0);
+            return;
+          }
+          throw new Error("Failed to fetch user position");
+        }
+
+        const data = await response.json();
+        const positions = data.positions || [];
+
+        if (cancelled) return;
+
+        const yesPosition = positions.find((pos: any) => pos.position === "YES");
+        const noPosition = positions.find((pos: any) => pos.position === "NO");
+
+        // Shares are stored in MIST (raw blockchain values)
+        setUserYesShares(yesPosition?.shares || 0);
+        setUserNoShares(noPosition?.shares || 0);
+      } catch (error) {
+        console.error("Error fetching user position:", error);
+        setUserYesShares(0);
+        setUserNoShares(0);
+      } finally {
+        if (!cancelled) {
+          setIsLoadingPosition(false);
+        }
+      }
+    }
+
+    fetchUserPosition();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [account, market.id, market.isResolved, positionRefetchTrigger]);
 
   // Fetch user shares when market is resolved
   useEffect(() => {
@@ -262,6 +328,9 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
           );
           setBuyAmount("");
 
+          // Trigger position refetch
+          setPositionRefetchTrigger((prev) => prev + 1);
+
           // Poll for updated probability with retries
           // The event indexer polls every 5 seconds, so we need to wait and retry
           let retries = 0;
@@ -312,6 +381,11 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
 
           // Start polling after initial delay
           setTimeout(pollForUpdate, 2000);
+
+          // Refetch positions after successful purchase
+          setTimeout(() => {
+            setPositionRefetchTrigger((prev) => prev + 1);
+          }, 3000);
         },
         onError: (error) => {
           console.error("Error buying shares:", error);
@@ -320,6 +394,161 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
         },
         onSettled: () => {
           setIsBuying(false);
+        },
+      }
+    );
+  };
+
+  const handleSell = () => {
+    if (!account || !sellAmount) {
+      showToast("Please connect wallet and enter amount", "error");
+      return;
+    }
+
+    const amount = parseFloat(sellAmount);
+    if (amount <= 0) {
+      showToast("Please enter a valid amount", "error");
+      return;
+    }
+
+    // Convert amount to MIST
+    const amountMist = Math.floor(amount * 1_000_000_000);
+
+    // Check if user has enough shares
+    const userShares = sellingSide ? userYesShares : userNoShares;
+    if (userShares < amountMist) {
+      showToast(
+        `Insufficient ${sellingSide ? "YES" : "NO"} shares. You have ${formatSuiAmount(mistToSui(userShares))} shares.`,
+        "error"
+      );
+      return;
+    }
+
+    const treasuryId = getTreasuryId();
+    if (!treasuryId) {
+      showToast("Treasury not configured. Please contact support.", "error");
+      return;
+    }
+
+    setIsSelling(true);
+
+    const tx = new Transaction();
+    tx.setGasBudget(20_000_000); // 0.02 SUI
+
+    if (sellingSide) {
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_market::sell_yes`,
+        arguments: [
+          tx.object(market.id),
+          tx.object(treasuryId),
+          tx.pure.u64(amountMist),
+        ],
+      });
+    } else {
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_market::sell_no`,
+        arguments: [
+          tx.object(market.id),
+          tx.object(treasuryId),
+          tx.pure.u64(amountMist),
+        ],
+      });
+    }
+
+    signAndExecute(
+      { transaction: tx },
+      {
+        onSuccess: () => {
+          showToast(
+            `${sellingSide ? "YES" : "NO"} shares sold!`,
+            "success"
+          );
+          setSellAmount("");
+
+          // Optimistic update - immediately subtract sold shares from UI
+          // This gives instant feedback while we wait for the indexer to update
+          if (sellingSide) {
+            setUserYesShares((prev) => {
+              const newValue = Math.max(0, prev - amountMist);
+              return newValue;
+            });
+          } else {
+            setUserNoShares((prev) => {
+              const newValue = Math.max(0, prev - amountMist);
+              return newValue;
+            });
+          }
+
+          // Poll for updated positions with retries
+          // The event indexer polls every 5 seconds, so we need to wait and retry
+          let retries = 0;
+          const maxRetries = 6; // 6 * 1.5s = 9 seconds max wait
+          const retryDelay = 1500; // 1.5 seconds between retries
+
+          const pollForPositionUpdate = async () => {
+            try {
+              if (!account) return;
+
+              const response = await fetch(
+                `${API_URL}/api/portfolio/${market.id}?address=${account.address}`
+              );
+
+              if (response.ok) {
+                const data = await response.json();
+                const positions = data.positions || [];
+
+                const yesPosition = positions.find((pos: any) => pos.position === "YES");
+                const noPosition = positions.find((pos: any) => pos.position === "NO");
+
+                const newYesShares = yesPosition?.shares || 0;
+                const newNoShares = noPosition?.shares || 0;
+
+                // Always update with the latest values from the API
+                // The optimistic update was just for immediate UI feedback
+                setUserYesShares(newYesShares);
+                setUserNoShares(newNoShares);
+                
+                // If we've gotten a response, consider it successful
+                // The values might match our optimistic update, which is fine
+                if (retries >= 1) {
+                  // We've waited at least one retry cycle, refresh market data
+                  onRefresh?.();
+                  return; // Success, stop polling
+                }
+              }
+
+              // If no change yet and we have retries left, try again
+              if (retries < maxRetries) {
+                retries++;
+                setTimeout(pollForPositionUpdate, retryDelay);
+              } else {
+                // Max retries reached, refresh anyway
+                setPositionRefetchTrigger((prev) => prev + 1);
+                onRefresh?.();
+              }
+            } catch (error) {
+              console.error("Error polling for position update:", error);
+              // On error, still try to refresh after a delay
+              if (retries < maxRetries) {
+                retries++;
+                setTimeout(pollForPositionUpdate, retryDelay);
+              } else {
+                setPositionRefetchTrigger((prev) => prev + 1);
+                onRefresh?.();
+              }
+            }
+          };
+
+          // Start polling after initial delay
+          setTimeout(pollForPositionUpdate, 2000);
+        },
+        onError: (error) => {
+          console.error("Error selling shares:", error);
+          const errorMessage = extractTransactionError(error);
+          showToast(errorMessage, "error");
+        },
+        onSettled: () => {
+          setIsSelling(false);
         },
       }
     );
@@ -466,6 +695,11 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
     encryptedFields: [],
   };
 
+  // Check if this is a sealed market (requires SEAL encryption for trading)
+  const isSealedMarket = 
+    (privacyMode === PrivacyMode.PRIVATE || privacyMode === PrivacyMode.TEE_COMPUTE) &&
+    market.sealEnabled;
+
   // Format creator display based on privacy settings
   const creatorDisplay = formatTrader(
     market.creator,
@@ -499,7 +733,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
       className="cursor-pointer h-full"
     >
       <Card
-        className="hover:border-primary/30 transition-all duration-300 overflow-hidden relative group h-full flex flex-col"
+        className="glassmorphic hover:border-primary/30 transition-all duration-300 overflow-visible relative group h-full flex flex-col !bg-background/60"
         onClick={handleCardClick}
       >
         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
@@ -532,10 +766,10 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
               b={market.liquidityParam}
             </Badge>
           </div>
-          <h3 className="text-lg font-semibold mb-2">{market.statement}</h3>
-          <div className="text-xs text-muted-foreground flex items-center justify-between">
-            <span>Created by {creatorDisplay}</span>
-            <span className="text-xs">{totalShares} total shares</span>
+          <h3 className="text-base sm:text-lg font-semibold mb-2 break-words">{market.statement}</h3>
+          <div className="text-xs text-muted-foreground flex flex-col xs:flex-row items-start xs:items-center justify-between gap-1">
+            <span className="truncate max-w-full">Created by {creatorDisplay}</span>
+            <span className="text-xs flex-shrink-0">{totalShares} total shares</span>
           </div>
         </CardHeader>
         <CardContent className="relative z-10 flex-1 flex flex-col">
@@ -637,11 +871,11 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
           ) : (
             <>
               <div className="mb-4">
-                <div className="flex justify-between items-center mb-2">
-                  <span className="text-sm text-muted-foreground">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-2 gap-2">
+                  <span className="text-xs sm:text-sm text-muted-foreground">
                     Current Probabilities
                   </span>
-                  <div className="flex gap-1">
+                  <div className="flex flex-wrap gap-1">
                     <Button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -649,7 +883,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                       }}
                       variant="ghost"
                       size="sm"
-                      className={`h-auto p-1 text-xs ${
+                      className={`h-auto p-1.5 sm:p-1 text-xs ${
                         isFavorited
                           ? "text-yellow-500 hover:text-yellow-400"
                           : "hover:text-gray-300"
@@ -661,11 +895,11 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                       }
                     >
                       <Star
-                        className={`w-3 h-3 mr-1 ${
+                        className={`w-3 h-3 sm:mr-1 ${
                           isFavorited ? "fill-current" : ""
                         }`}
                       />
-                      {isFavorited ? "Saved" : "Save"}
+                      <span className="hidden sm:inline ml-1">{isFavorited ? "Saved" : "Save"}</span>
                     </Button>
                     <Button
                       onClick={(e) => {
@@ -674,10 +908,10 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                       }}
                       variant="ghost"
                       size="sm"
-                      className="h-auto p-1 text-xs hover:text-gray-300"
+                      className="h-auto p-1.5 sm:p-1 text-xs hover:text-gray-300"
                     >
-                      <Share2 className="w-3 h-3 mr-1" />
-                      Share
+                      <Share2 className="w-3 h-3 sm:mr-1" />
+                      <span className="hidden sm:inline ml-1">Share</span>
                     </Button>
                     <Button
                       onClick={(e) => {
@@ -686,16 +920,16 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                       }}
                       variant="ghost"
                       size="sm"
-                      className="h-auto p-1 text-xs hover:text-gray-300"
+                      className="h-auto p-1.5 sm:p-1 text-xs hover:text-gray-300"
                     >
-                      <ExternalLink className="w-3 h-3 mr-1" />
-                      View Graph
+                      <ExternalLink className="w-3 h-3 sm:mr-1" />
+                      <span className="hidden sm:inline ml-1">View Graph</span>
                     </Button>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 mb-3">
-                  <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50">
+                  <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50 rounded-lg">
                     <p className="text-xs text-foreground mb-1">YES</p>
                     <p className="text-2xl font-bold">
                       {probabilityYes.toFixed(1)}%
@@ -706,7 +940,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                     <Progress value={probabilityYes} className="mt-2 h-1" />
                   </Card>
 
-                  <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50">
+                  <Card className="text-center p-3 bg-gray-800/50 border-gray-700/50 rounded-lg">
                     <p className="text-xs text-foreground mb-1">NO</p>
                     <p className="text-2xl font-bold">
                       {probabilityNo.toFixed(1)}%
@@ -718,6 +952,46 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                   </Card>
                 </div>
               </div>
+
+              {/* User Positions for Active Markets */}
+              {account && !market.isResolved && (
+                <div className="mb-4">
+                  {isLoadingPosition ? (
+                    <Card className="p-3 bg-gray-800/50 border-gray-700/50 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <Spinner size="sm" />
+                        <p className="text-xs text-muted-foreground">
+                          Loading your positions...
+                        </p>
+                      </div>
+                    </Card>
+                  ) : (userYesShares > 0 || userNoShares > 0) ? (
+                    <Card className="p-3 bg-gray-800/50 border-gray-700/50 rounded-lg">
+                      <p className="text-xs text-muted-foreground mb-2">
+                        Your Positions
+                      </p>
+                      <div className="grid grid-cols-2 gap-3 text-sm">
+                        {userYesShares > 0 && (
+                          <div className="flex items-center justify-between p-2 bg-green-500/10 border border-green-500/30 rounded">
+                            <span className="text-muted-foreground">YES:</span>
+                            <span className="font-semibold text-green-400">
+                              {formatSuiAmount(mistToSui(userYesShares))} SUI
+                            </span>
+                          </div>
+                        )}
+                        {userNoShares > 0 && (
+                          <div className="flex items-center justify-between p-2 bg-red-500/10 border border-red-500/30 rounded">
+                            <span className="text-muted-foreground">NO:</span>
+                            <span className="font-semibold text-red-400">
+                              {formatSuiAmount(mistToSui(userNoShares))} SUI
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </Card>
+                  ) : null}
+                </div>
+              )}
 
               {!isClosed && !market.isResolved && (
                 <div className="mb-4">
@@ -747,53 +1021,125 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
 
               {!isClosed && (
                 <div className="space-y-3">
-                  <div className="flex gap-2">
-                    <Button
-                      onClick={() => setBuyingSide(true)}
-                      variant={buyingSide ? "default" : "secondary"}
-                      className={`flex-1 min-h-12 text-base ${
-                        buyingSide ? "bg-gray-700 hover:bg-gray-600" : ""
-                      }`}
-                    >
-                      YES
-                    </Button>
-                    <Button
-                      onClick={() => setBuyingSide(false)}
-                      variant={!buyingSide ? "default" : "secondary"}
-                      className={`flex-1 min-h-12 text-base ${
-                        !buyingSide ? "bg-gray-700 hover:bg-gray-600" : ""
-                      }`}
-                    >
-                      NO
-                    </Button>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <Input
-                      type="number"
-                      value={buyAmount}
-                      onChange={(e) => setBuyAmount(e.target.value)}
-                      placeholder="Amount in SUI"
-                      className="flex-1 min-h-12 text-base"
-                      step="0.1"
-                      min="0"
-                      disabled={isBuying}
+                  {isSealedMarket ? (
+                    // Use SealedTradeForm for sealed markets
+                    <SealedTradeForm
+                      marketId={market.id}
+                      currentProbability={probabilityYes}
+                      liquidityParam={market.liquidityParam}
                     />
-                    <Button
-                      onClick={handleBuy}
-                      disabled={!account || !buyAmount || isBuying}
-                      className="min-h-12 px-6"
-                    >
-                      {isBuying ? (
-                        <span className="flex items-center gap-2">
-                          <Spinner size="sm" />
-                          Buying...
-                        </span>
-                      ) : (
-                        "Buy"
+                  ) : (
+                    // Regular trading form for non-sealed markets
+                    <>
+                      {/* Buy Section */}
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-2">Buy Shares</p>
+                        <div className="flex gap-2 mb-2">
+                          <Button
+                            onClick={() => setBuyingSide(true)}
+                            variant={buyingSide ? "default" : "secondary"}
+                            className={`flex-1 min-h-12 text-base ${
+                              buyingSide ? "bg-gray-700 hover:bg-gray-600" : ""
+                            }`}
+                          >
+                            YES
+                          </Button>
+                          <Button
+                            onClick={() => setBuyingSide(false)}
+                            variant={!buyingSide ? "default" : "secondary"}
+                            className={`flex-1 min-h-12 text-base ${
+                              !buyingSide ? "bg-gray-700 hover:bg-gray-600" : ""
+                            }`}
+                          >
+                            NO
+                          </Button>
+                        </div>
+
+                        <div className="flex gap-2">
+                          <Input
+                            type="number"
+                            value={buyAmount}
+                            onChange={(e) => setBuyAmount(e.target.value)}
+                            placeholder="Amount in SUI"
+                            className="flex-1 min-h-12 text-base"
+                            step="0.1"
+                            min="0"
+                            disabled={isBuying}
+                          />
+                          <Button
+                            onClick={handleBuy}
+                            disabled={!account || !buyAmount || isBuying}
+                            className="min-h-12 px-6"
+                          >
+                            {isBuying ? (
+                              <span className="flex items-center gap-2">
+                                <Spinner size="sm" />
+                                Buying...
+                              </span>
+                            ) : (
+                              "Buy"
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Sell Section */}
+                      {account && (userYesShares > 0 || userNoShares > 0) && (
+                        <div>
+                          <p className="text-xs text-muted-foreground mb-2">Sell Shares</p>
+                          <div className="flex gap-2 mb-2">
+                            <Button
+                              onClick={() => setSellingSide(true)}
+                              variant={sellingSide ? "default" : "secondary"}
+                              disabled={userYesShares === 0}
+                              className={`flex-1 min-h-12 text-base ${
+                                sellingSide ? "bg-red-600 hover:bg-red-700" : ""
+                              }`}
+                            >
+                              YES ({formatSuiAmount(mistToSui(userYesShares))})
+                            </Button>
+                            <Button
+                              onClick={() => setSellingSide(false)}
+                              variant={!sellingSide ? "default" : "secondary"}
+                              disabled={userNoShares === 0}
+                              className={`flex-1 min-h-12 text-base ${
+                                !sellingSide ? "bg-red-600 hover:bg-red-700" : ""
+                              }`}
+                            >
+                              NO ({formatSuiAmount(mistToSui(userNoShares))})
+                            </Button>
+                          </div>
+
+                          <div className="flex gap-2">
+                            <Input
+                              type="number"
+                              value={sellAmount}
+                              onChange={(e) => setSellAmount(e.target.value)}
+                              placeholder="Amount in SUI"
+                              className="flex-1 min-h-12 text-base"
+                              step="0.1"
+                              min="0"
+                              disabled={isSelling}
+                            />
+                            <Button
+                              onClick={handleSell}
+                              disabled={!account || !sellAmount || isSelling}
+                              className="min-h-12 px-6 bg-red-600 hover:bg-red-700"
+                            >
+                              {isSelling ? (
+                                <span className="flex items-center gap-2">
+                                  <Spinner size="sm" />
+                                  Selling...
+                                </span>
+                              ) : (
+                                "Sell"
+                              )}
+                            </Button>
+                          </div>
+                        </div>
                       )}
-                    </Button>
-                  </div>
+                    </>
+                  )}
                 </div>
               )}
 

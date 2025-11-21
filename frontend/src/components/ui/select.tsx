@@ -19,7 +19,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-11 w-full items-center justify-between whitespace-nowrap border-2 border-foreground/90 bg-background px-4 py-2 text-sm font-bold data-[placeholder]:text-muted-foreground focus:outline-none focus:bg-foreground/90 focus:text-background disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 transition-all rounded-sm",
+      "flex h-11 w-full items-center justify-between whitespace-nowrap border-2 border-foreground/90 bg-background px-4 py-2 text-sm font-bold data-[placeholder]:text-muted-foreground focus:outline-none focus:bg-foreground/90 focus:text-background disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 transition-all rounded-lg",
       className
     )}
     {...props}
@@ -39,7 +39,7 @@ const SelectScrollUpButton = React.forwardRef<
   <SelectPrimitive.ScrollUpButton
     ref={ref}
     className={cn(
-      "flex cursor-default items-center justify-center py-1 border-b-[2px] border-foreground/90",
+      "flex cursor-default items-center justify-center py-1 border-b-2 border-foreground/90",
       className
     )}
     {...props}
@@ -56,7 +56,7 @@ const SelectScrollDownButton = React.forwardRef<
   <SelectPrimitive.ScrollDownButton
     ref={ref}
     className={cn(
-      "flex cursor-default items-center justify-center py-1 border-t-[2px] border-foreground/90",
+      "flex cursor-default items-center justify-center py-1 border-t-2 border-foreground/90",
       className
     )}
     {...props}
@@ -75,7 +75,7 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-50 max-h-[--radix-select-content-available-height] min-w-[8rem] overflow-y-auto overflow-x-hidden border-[3px] border-foreground/90 bg-background text-foreground rounded-sm",
+        "relative z-50 max-h-[--radix-select-content-available-height] min-w-[8rem] overflow-y-auto overflow-x-hidden border-2 border-foreground/90 bg-background text-foreground rounded-lg",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className
@@ -105,7 +105,7 @@ const SelectLabel = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Label
     ref={ref}
-    className={cn("px-4 py-2 text-xs font-bold border-b-[2px] border-foreground/90", className)}
+    className={cn("px-4 py-2 text-xs font-bold border-b-2 border-foreground/90", className)}
     {...props}
   />
 ))
@@ -118,7 +118,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-default select-none items-center border-b-[2px] border-foreground/90 last:border-b-0 py-3 pl-4 pr-10 text-sm font-bold outline-none focus:bg-foreground/90 focus:text-background data-[disabled]:pointer-events-none data-[disabled]:opacity-50 transition-all",
+      "relative flex w-full cursor-default select-none items-center border-b-2 border-foreground/90 last:border-b-0 py-3 pl-4 pr-10 text-sm font-bold outline-none focus:bg-foreground/90 focus:text-background data-[disabled]:pointer-events-none data-[disabled]:opacity-50 transition-all",
       className
     )}
     {...props}

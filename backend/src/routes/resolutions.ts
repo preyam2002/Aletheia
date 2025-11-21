@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { Resolution } from '../models/Resolution';
 import Market from '../models/Market';
 import Trade from '../models/Trade';
@@ -196,7 +197,28 @@ router.get('/:id', async (req, res) => {
   try {
     const { id } = req.params;
 
-    const resolution = await Resolution.findById(id).lean();
+    let resolution;
+    
+    // If id starts with "0x", it's a hex string (likely a marketId), not an ObjectId
+    // ObjectIds are 24 hex characters without "0x" prefix
+    if (id.startsWith('0x') || id.length !== 24) {
+      // Search by marketId for hex strings or non-ObjectId formats
+      resolution = await Resolution.findOne({ marketId: id }).lean();
+    } else {
+      // Try ObjectId first (24 hex characters, no "0x" prefix)
+      const isValidObjectId = mongoose.Types.ObjectId.isValid(id);
+      if (isValidObjectId) {
+        try {
+          resolution = await Resolution.findById(id).lean();
+        } catch (castError) {
+          // If casting fails, fall back to marketId search
+          resolution = await Resolution.findOne({ marketId: id }).lean();
+        }
+      } else {
+        // Not a valid ObjectId, try marketId
+        resolution = await Resolution.findOne({ marketId: id }).lean();
+      }
+    }
 
     if (!resolution) {
       return res.status(404).json({ error: 'Resolution not found' });

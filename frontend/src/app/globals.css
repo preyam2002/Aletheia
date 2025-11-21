@@ -154,6 +154,7 @@ span:lang(el),
       transform: translateX(-100%);
       opacity: 0;
     }
+
     100% {
       transform: translateX(0);
       opacity: 1;
@@ -161,9 +162,12 @@ span:lang(el),
   }
 
   @keyframes brutalist-pulse {
-    0%, 100% {
+
+    0%,
+    100% {
       transform: scale(1);
     }
+
     50% {
       transform: scale(1.02);
     }
@@ -175,6 +179,45 @@ span:lang(el),
 
   .animate-brutalist-pulse {
     animation: brutalist-pulse 2s ease-in-out infinite;
+  }
+
+  /* Glassmorphism Utilities */
+  .glassmorphic {
+    @apply bg-background/60 backdrop-blur-xl border border-white/10 shadow-xl;
+  }
+
+  .dark .glassmorphic {
+    @apply bg-black/40 border-white/10;
+  }
+
+  .glassmorphic-card {
+    @apply glassmorphic rounded-xl transition-all duration-300 hover:shadow-2xl hover:bg-background/80;
+  }
+
+  /* Mobile Responsive Utilities */
+  .mobile-break-words {
+    @apply break-words overflow-wrap-anywhere;
+  }
+
+  .mobile-text-sm {
+    @apply text-xs sm:text-sm;
+  }
+
+  .mobile-text-base {
+    @apply text-sm sm:text-base;
+  }
+
+  .mobile-px {
+    @apply px-3 sm:px-4 md:px-6;
+  }
+
+  .mobile-py {
+    @apply py-3 sm:py-4 md:py-6;
+  }
+
+  /* Touch-friendly sizing for mobile */
+  .touch-target {
+    @apply min-h-[44px] min-w-[44px];
   }
 }
 
@@ -235,7 +278,8 @@ span:lang(el),
     --chart-4: 0 0% 70%;
     --chart-5: 0 0% 90%;
 
-    --radius: 0.125rem;
+    --radius: 0.5rem;
+    /* Increased radius for prettier look */
 
     --brutalist-bg: hsl(35, 15%, 96%);
     --brutalist-fg: hsl(0, 0%, 0%);
@@ -289,7 +333,7 @@ span:lang(el),
     --chart-4: 0 0% 40%;
     --chart-5: 0 0% 20%;
 
-    --radius: 0.125rem;
+    --radius: 0.5rem;
 
     --brutalist-bg: hsl(0, 0%, 0%);
     --brutalist-fg: hsl(0, 0%, 100%);
@@ -308,6 +352,7 @@ span:lang(el),
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground;
   }
@@ -458,8 +503,7 @@ span:lang(el),
   margin-left: auto;
 }
 
-.rdp-nav_button_previous {
-}
+.rdp-nav_button_previous {}
 
 .rdp-head_cell {
   vertical-align: middle;
@@ -691,13 +735,11 @@ span:lang(el),
 
 /* Additional Brutalist Patterns */
 .brutalist-stripe {
-  background-image: repeating-linear-gradient(
-    45deg,
-    transparent,
-    transparent 10px,
-    currentColor 10px,
-    currentColor 11px
-  );
+  background-image: repeating-linear-gradient(45deg,
+      transparent,
+      transparent 10px,
+      currentColor 10px,
+      currentColor 11px);
   opacity: 0.1;
 }
 
@@ -715,7 +757,7 @@ span:lang(el),
 }
 
 .brutalist-border-stack {
-  box-shadow: 
+  box-shadow:
     4px 4px 0 0 currentColor,
     8px 8px 0 0 currentColor;
 }
@@ -842,7 +884,7 @@ select:focus-visible {
   .brutalist-title {
     font-size: clamp(1.5rem, 5vw, 3rem);
   }
-  
+
   .brutalist-container,
   .brutalist-container-invert {
     padding: 1rem;
@@ -851,11 +893,12 @@ select:focus-visible {
 
 /* Brutalist Print Styles */
 @media print {
+
   .brutalist-title,
   .brutalist-mono {
     font-family: monospace !important;
   }
-  
+
   .border-foreground {
     border-color: #000 !important;
   }
@@ -930,6 +973,7 @@ pre code {
   from {
     width: 0;
   }
+
   to {
     width: 100%;
   }
@@ -940,18 +984,23 @@ pre code {
   0% {
     transform: translate(0);
   }
+
   20% {
     transform: translate(-2px, 2px);
   }
+
   40% {
     transform: translate(-2px, -2px);
   }
+
   60% {
     transform: translate(2px, 2px);
   }
+
   80% {
     transform: translate(2px, -2px);
   }
+
   100% {
     transform: translate(0);
   }
@@ -963,6 +1012,7 @@ pre code {
     transform: translateX(-100%);
     opacity: 0;
   }
+
   to {
     transform: translateX(0);
     opacity: 1;
@@ -975,6 +1025,7 @@ pre code {
     transform: translateX(100%);
     opacity: 0;
   }
+
   to {
     transform: translateX(0);
     opacity: 1;
@@ -987,6 +1038,7 @@ pre code {
     transform: translateY(40px);
     opacity: 0;
   }
+
   to {
     transform: translateY(0);
     opacity: 1;
@@ -998,9 +1050,11 @@ pre code {
   0% {
     width: 0%;
   }
+
   50% {
     width: 100%;
   }
+
   100% {
     width: 0%;
   }
@@ -1008,9 +1062,12 @@ pre code {
 
 /* Pulse border */
 @keyframes pulseBorder {
-  0%, 100% {
+
+  0%,
+  100% {
     border-width: 2px;
   }
+
   50% {
     border-width: 8px;
   }
@@ -1018,9 +1075,12 @@ pre code {
 
 /* Flash */
 @keyframes flash {
-  0%, 100% {
+
+  0%,
+  100% {
     opacity: 1;
   }
+
   50% {
     opacity: 0;
   }

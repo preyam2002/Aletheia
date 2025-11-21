@@ -22,7 +22,6 @@ import {
   Scale,
   UserSearch,
   Rss,
-  Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -33,12 +32,11 @@ import { useAdmin } from "@/contexts/AdminContext";
 
 const navigation = [
   { name: "Markets", href: "/", icon: Home },
-  { name: "Create Market", href: "/create-market", icon: PlusCircle, adminOnly: true },
   {
-    name: "Sealed Markets",
-    href: "/sealed-markets",
-    icon: Lock,
-    badge: "Private",
+    name: "Create Market",
+    href: "/create-market",
+    icon: PlusCircle,
+    adminOnly: true,
   },
   { name: "Discover", href: "/discover", icon: Search },
   { name: "Activity Feed", href: "/feed", icon: Rss },
@@ -65,7 +63,7 @@ export function Sidebar() {
   const { isAdmin } = useAdmin();
 
   // Filter navigation based on admin status
-  const filteredNavigation = navigation.filter(item => {
+  const filteredNavigation = navigation.filter((item) => {
     // If item requires admin access, only show to admins
     if (item.adminOnly) {
       return isAdmin;
@@ -78,16 +76,16 @@ export function Sidebar() {
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed left-0 top-0 h-full bg-background border-r-[3px] border-foreground/90 z-40",
+          "fixed left-0 top-0 h-full bg-background z-40",
           "w-20 lg:w-64"
         )}
       >
         <div className="flex flex-col h-full">
           {/* Logo Header */}
-          <div className="p-4 border-b-[3px] border-foreground/90">
+          <div className="p-4 border-b-2 border-foreground/90">
             <div className="flex gap-3 items-center justify-center xl:justify-start">
-              <div className="h-12 w-12 xl:h-16 xl:w-16 flex-shrink-0 flex items-center justify-center overflow-visible">
-                <EyeOfHorusIcon className="h-12 w-12 xl:h-16 xl:w-16 block" />
+              <div className="h-12 w-12 flex-shrink-0 flex items-center justify-center overflow-visible">
+                <EyeOfHorusIcon className="h-12 w-12 block" />
               </div>
               <div className="flex-col justify-center hidden lg:flex">
                 <h2 className="text-lg font-bold text-foreground/90 leading-none m-0 p-0">
@@ -110,7 +108,7 @@ export function Sidebar() {
                   href={item.href}
                   title={item.name}
                   className={cn(
-                    "flex items-center gap-3 border-b-[2px] border-foreground/90 transition-all duration-150 text-xs font-bold",
+                    "flex items-center gap-3 border-b-2 border-foreground/90 transition-all duration-150 text-xs font-bold",
                     "px-0 justify-center lg:px-6 lg:justify-start",
                     "py-4",
                     isActive
@@ -145,7 +143,7 @@ export function Sidebar() {
           </nav>
 
           {/* Footer Info */}
-          <div className="p-4 lg:p-6 border-t-[3px] border-foreground/90 space-y-4">
+          <div className="p-4 lg:p-6 space-y-4">
             {/* Theme Toggle */}
             <div className="flex justify-center">
               <ThemeToggle />

@@ -77,6 +77,46 @@ async function findOracleRegistry(): Promise<string> {
 async function registerOracle(registryId: string): Promise<string> {
   console.log("📝 Step 1: Registering oracle in reputation system...");
 
+  // Check if already registered
+  try {
+    // Get registry object to find the Table ID
+    const registryObj = await suiClient.getObject({
+      id: registryId,
+      options: { showContent: true },
+    });
+
+    if (registryObj.data?.content?.dataType === "moveObject") {
+      const registryFields = registryObj.data.content.fields as any;
+      // Table<K,V> has 'id' field which is UID
+      const tableId = registryFields.oracles?.fields?.id?.id;
+
+      if (tableId) {
+        console.log(
+          `   Checking if oracle ${testAddress} is registered in Table ${tableId}...`
+        );
+        const dynamicField = await suiClient.getDynamicFieldObject({
+          parentId: tableId,
+          name: {
+            type: "address",
+            value: testAddress,
+          },
+        });
+
+        if (dynamicField.data?.content?.dataType === "moveObject") {
+          const fields = dynamicField.data.content.fields as any;
+          // Table value is the ID struct
+          if (fields.value) {
+            console.log(`   ✅ Oracle already registered: ${fields.value}`);
+            return fields.value;
+          }
+        }
+      }
+    }
+  } catch (e) {
+    console.log("   ℹ️ Oracle not found in registry (or error checking):", e);
+    // Not registered or error fetching, proceed to register
+  }
+
   const tx = new Transaction();
   registerOracleTx(tx, PACKAGE_ID, registryId);
 

@@ -3,6 +3,7 @@ import Market from "../models/Market";
 import Trade from "../models/Trade";
 import ProbabilitySnapshot from "../models/ProbabilitySnapshot";
 import Comment from "../models/Comment";
+import { Position } from "../models/Position";
 import { getWebSocketService } from "./WebSocketService";
 import { getMarketCategory } from "../lib/walrus";
 import { updateMarketStats, updateUserStatsOnTrade } from "./analyticsService";
@@ -338,60 +339,179 @@ export async function handleSharesPurchasedEvents(
   events: SuiEvent[],
   _client: SuiClient
 ): Promise<void> {
-  for (const event of events) {
+  console.log(
+    `📋 [EVENT HANDLER] Processing ${events.length} SharesPurchased event(s)...`
+  );
+
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i];
+    const eventStart = Date.now();
+    console.log(
+      `\n[${i + 1}/${events.length}] Processing SharesPurchased event...`
+    );
+    console.log(`   Event ID: ${event.id?.eventSeq || "N/A"}`);
+    console.log(`   Transaction: ${event.id?.txDigest || "N/A"}`);
+    console.log(`   Timestamp: ${event.timestampMs || "N/A"}`);
+
     try {
+      if (!event.parsedJson) {
+        console.error(`   ❌ Event has no parsedJson field`);
+        console.error(`   Event structure: ${JSON.stringify(event, null, 2)}`);
+        continue;
+      }
+
       const parsedEvent = event.parsedJson as SharesPurchasedEvent;
+      console.log(`   📊 Parsed event data:`);
+      console.log(`      - market_id: ${parsedEvent.market_id}`);
+      console.log(`      - buyer: ${parsedEvent.buyer}`);
+      console.log(
+        `      - outcome_index: ${
+          parsedEvent.outcome_index
+        } (type: ${typeof parsedEvent.outcome_index})`
+      );
+      console.log(
+        `      - quantity: ${
+          parsedEvent.quantity
+        } (type: ${typeof parsedEvent.quantity})`
+      );
+      console.log(
+        `      - cost: ${parsedEvent.cost} (type: ${typeof parsedEvent.cost})`
+      );
+      console.log(
+        `      - fee: ${parsedEvent.fee} (type: ${typeof parsedEvent.fee})`
+      );
+      console.log(
+        `      - new_probability: ${
+          parsedEvent.new_probability
+        } (type: ${typeof parsedEvent.new_probability})`
+      );
 
       // Check if trade already exists
+      console.log(`   🔍 Checking if trade already exists...`);
+      const checkStart = Date.now();
       const existingTrade = await Trade.findOne({
         marketId: parsedEvent.market_id,
         txDigest: event.id.txDigest,
       });
+      const checkTime = Date.now() - checkStart;
+      console.log(`   ✅ Check completed in ${checkTime}ms`);
+
       if (existingTrade) {
-        console.log(`⏭️  Trade already indexed: ${event.id.txDigest}`);
+        console.log(`   ⏭️  Trade already indexed: ${event.id.txDigest}`);
         continue;
       }
 
       // Create trade record
+      console.log(`   📝 Creating trade record...`);
       const timestamp = parseInt(event.timestampMs || "0");
-      await new Trade({
+      const saveStart = Date.now();
+
+      // Convert string values to numbers if needed
+      const tradeData = {
         marketId: parsedEvent.market_id,
         trader: parsedEvent.buyer,
-        outcomeIndex: parsedEvent.outcome_index,
-        quantity: parsedEvent.quantity,
-        cost: parsedEvent.cost,
+        outcomeIndex:
+          typeof parsedEvent.outcome_index === "string"
+            ? parseInt(parsedEvent.outcome_index)
+            : parsedEvent.outcome_index,
+        quantity:
+          typeof parsedEvent.quantity === "string"
+            ? parseInt(parsedEvent.quantity)
+            : parsedEvent.quantity,
+        cost:
+          typeof parsedEvent.cost === "string"
+            ? parseInt(parsedEvent.cost)
+            : parsedEvent.cost,
         timestamp,
         txDigest: event.id.txDigest,
-        probabilityAfter: parsedEvent.new_probability,
+        probabilityAfter:
+          typeof parsedEvent.new_probability === "string"
+            ? parseInt(parsedEvent.new_probability)
+            : parsedEvent.new_probability,
         isSell: false,
-      }).save();
+      };
+
+      console.log(
+        `   📝 Trade data to save:`,
+        JSON.stringify(tradeData, null, 2)
+      );
+
+      await new Trade(tradeData).save();
+      const saveTime = Date.now() - saveStart;
+      console.log(`   ✅ Trade saved in ${saveTime}ms`);
 
       // Update analytics
-      await updateMarketStats(
-        parsedEvent.market_id,
-        parsedEvent.buyer,
-        parsedEvent.outcome_index === 0, // Convert outcome_index to boolean for analytics
-        parsedEvent.cost,
-        timestamp
-      );
-
-      await updateUserStatsOnTrade(
-        parsedEvent.buyer,
-        parsedEvent.market_id,
-        parsedEvent.cost
-      );
+      console.log(`   📊 Updating market stats...`);
+      const analyticsStart = Date.now();
+      try {
+        await updateMarketStats(
+          parsedEvent.market_id,
+          parsedEvent.buyer,
+          typeof parsedEvent.outcome_index === "string"
+            ? parseInt(parsedEvent.outcome_index) === 0
+            : parsedEvent.outcome_index === 0,
+          typeof parsedEvent.cost === "string"
+            ? parseInt(parsedEvent.cost)
+            : parsedEvent.cost,
+          timestamp
+        );
+        await updateUserStatsOnTrade(
+          parsedEvent.buyer,
+          parsedEvent.market_id,
+          typeof parsedEvent.cost === "string"
+            ? parseInt(parsedEvent.cost)
+            : parsedEvent.cost
+        );
+        const analyticsTime = Date.now() - analyticsStart;
+        console.log(`   ✅ Analytics updated in ${analyticsTime}ms`);
+      } catch (analyticsError) {
+        const analyticsTime = Date.now() - analyticsStart;
+        console.error(`   ❌ Analytics update failed after ${analyticsTime}ms`);
+        console.error(
+          `   Error: ${
+            analyticsError instanceof Error
+              ? analyticsError.message
+              : String(analyticsError)
+          }`
+        );
+        // Don't throw - analytics failure shouldn't stop trade indexing
+      }
 
       // Create probability snapshot
+      console.log(`   📊 Creating probability snapshot...`);
+      const snapshotStart = Date.now();
       // Note: qYes and qNo are set to 0 as outcome_shares VecMap extraction requires parsing
       const qYes = 0;
       const qNo = 0;
-      await new ProbabilitySnapshot({
-        marketId: parsedEvent.market_id,
-        timestamp: parseInt(event.timestampMs || "0"),
-        probabilityYes: parsedEvent.new_probability,
-        qYes,
-        qNo,
-      }).save();
+      const probValue =
+        typeof parsedEvent.new_probability === "string"
+          ? parseInt(parsedEvent.new_probability)
+          : parsedEvent.new_probability;
+
+      try {
+        await new ProbabilitySnapshot({
+          marketId: parsedEvent.market_id,
+          timestamp: parseInt(event.timestampMs || "0"),
+          probabilityYes: probValue,
+          qYes,
+          qNo,
+        }).save();
+        const snapshotTime = Date.now() - snapshotStart;
+        console.log(`   ✅ Probability snapshot created in ${snapshotTime}ms`);
+      } catch (snapshotError) {
+        const snapshotTime = Date.now() - snapshotStart;
+        console.error(
+          `   ❌ Probability snapshot creation failed after ${snapshotTime}ms`
+        );
+        console.error(
+          `   Error: ${
+            snapshotError instanceof Error
+              ? snapshotError.message
+              : String(snapshotError)
+          }`
+        );
+        // Don't throw - snapshot failure shouldn't stop trade indexing
+      }
 
       // Broadcast trade and probability update via WebSocket
       const wsService = getWebSocketService();
@@ -423,16 +543,29 @@ export async function handleSharesPurchasedEvents(
         );
       }
 
+      const eventTime = Date.now() - eventStart;
       console.log(
-        "✅ Trade indexed: Outcome",
-        parsedEvent.outcome_index,
-        "quantity:",
-        parsedEvent.quantity
+        `✅ Trade indexed in ${eventTime}ms: Outcome ${parsedEvent.outcome_index}, quantity: ${parsedEvent.quantity}`
       );
     } catch (error) {
-      console.error("Error handling SharesPurchased event:", error);
+      const eventTime = Date.now() - eventStart;
+      console.error(
+        `❌ Error handling SharesPurchased event (took ${eventTime}ms):`
+      );
+      if (error instanceof Error) {
+        console.error(`   Error message: ${error.message}`);
+        console.error(`   Error stack: ${error.stack}`);
+      } else {
+        console.error(`   Error: ${JSON.stringify(error)}`);
+      }
+      console.error(`   Event data: ${JSON.stringify(event, null, 2)}`);
+      // Continue processing other events even if one fails
     }
   }
+
+  console.log(
+    `✅ [EVENT HANDLER] Finished processing ${events.length} SharesPurchased event(s)`
+  );
 }
 
 export async function handleSharesSoldEvents(
@@ -466,6 +599,101 @@ export async function handleSharesSoldEvents(
         probabilityAfter: parsedEvent.new_probability,
         isSell: true,
       }).save();
+
+      // Update Position record - decrease shares for the sold outcome
+      const positionSide = parsedEvent.outcome_index === 0 ? "YES" : "NO";
+      const market = await Market.findOne({ marketId: parsedEvent.market_id });
+
+      if (market) {
+        const existingPosition = await Position.findOne({
+          trader: parsedEvent.seller,
+          marketId: parsedEvent.market_id,
+          position: positionSide,
+        });
+
+        if (existingPosition) {
+          // Calculate new shares (subtract sold quantity)
+          const newShares = Math.max(
+            0,
+            existingPosition.shares - parsedEvent.quantity
+          );
+
+          if (newShares > 0) {
+            // Update position with reduced shares
+            // Keep avgEntryPrice and totalCost the same (FIFO - we're selling from the position)
+            existingPosition.shares = newShares;
+            existingPosition.lastUpdated = new Date(timestamp);
+            await existingPosition.save();
+          } else {
+            // Position fully closed, remove it
+            await Position.deleteOne({
+              trader: parsedEvent.seller,
+              marketId: parsedEvent.market_id,
+              position: positionSide,
+            });
+          }
+        } else {
+          console.warn(
+            `⚠️  Position not found for sell: ${parsedEvent.seller} on market ${parsedEvent.market_id} ${positionSide}`
+          );
+        }
+      }
+
+      // Update analytics
+      await updateMarketStats(
+        parsedEvent.market_id,
+        parsedEvent.seller,
+        parsedEvent.outcome_index === 0, // Convert outcome_index to boolean for analytics
+        parsedEvent.refund, // Use refund amount for volume tracking
+        timestamp
+      );
+
+      await updateUserStatsOnTrade(
+        parsedEvent.seller,
+        parsedEvent.market_id,
+        parsedEvent.refund
+      );
+
+      // Create probability snapshot
+      const qYes = 0;
+      const qNo = 0;
+      await new ProbabilitySnapshot({
+        marketId: parsedEvent.market_id,
+        timestamp: parseInt(event.timestampMs || "0"),
+        probabilityYes: parsedEvent.new_probability,
+        qYes,
+        qNo,
+      }).save();
+
+      // Broadcast trade and probability update via WebSocket
+      const wsService = getWebSocketService();
+      if (wsService) {
+        // Get market info for activity feed
+        const marketInfo = await Market.findOne({
+          marketId: parsedEvent.market_id,
+        });
+        const statement = marketInfo?.statement || "Unknown market";
+        const outcomes = marketInfo?.outcomes || ["YES", "NO"];
+        const outcomeName =
+          outcomes[parsedEvent.outcome_index] ||
+          `Outcome ${parsedEvent.outcome_index}`;
+
+        wsService.broadcastTrade(
+          parsedEvent.market_id,
+          parsedEvent.seller,
+          outcomeName.toLowerCase(),
+          parsedEvent.refund,
+          parsedEvent.new_probability,
+          statement
+        );
+
+        wsService.broadcastProbabilityUpdate(
+          parsedEvent.market_id,
+          parsedEvent.new_probability,
+          qYes,
+          qNo
+        );
+      }
 
       console.log(
         "✅ Sell trade indexed: Outcome",

@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   LineChart,
   Line,
@@ -34,8 +35,13 @@ import {
 import { useProbabilityHistory } from "@/hooks/useProbabilityHistory";
 import { CommentSection } from "@/components/CommentSection";
 import { AIMarketAdvice } from "@/components/AIMarketAdvice";
-import { MarketChart } from "@/components/MarketChart";
 import { ShareMarketCard } from "@/components/ShareMarketCard";
+
+// Dynamically import MarketChart with SSR disabled to avoid window is not defined errors
+const MarketChart = dynamic(
+  () => import("@/components/MarketChart").then((mod) => ({ default: mod.MarketChart })),
+  { ssr: false }
+);
 import { MarketResolution } from "@/components/MarketResolution";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -465,24 +471,24 @@ export default function GraphPage() {
 
   if (loading) {
     return (
-      <>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.back()}
-            className="mb-4"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
-          </Button>
-          <LoadingState message="Loading market data..." size="lg" />
-      </>
+      <div className="flex flex-col items-center justify-center min-h-[60vh]">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => router.back()}
+          className="mb-4"
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back
+        </Button>
+        <LoadingState message="Loading market data..." size="lg" />
+      </div>
     );
   }
 
   if (error) {
     return (
-      <>
+      <div className="flex flex-col items-center justify-center min-h-[60vh]">
         <Button
           variant="ghost"
           size="sm"
@@ -498,34 +504,33 @@ export default function GraphPage() {
           onRetry={fetchMarket}
           type={error.includes("network") ? "network" : "error"}
         />
-      </>
+      </div>
     );
   }
 
   if (!market) {
     return (
-      <>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.back()}
-            className="mb-4"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
-          </Button>
-            <ErrorState
-              title="Market Not Found"
-              message="The requested market could not be found."
-              type="error"
-            />
-      </>
+      <div className="flex flex-col items-center justify-center min-h-[60vh]">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => router.back()}
+          className="mb-4"
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back
+        </Button>
+        <ErrorState
+          title="Market Not Found"
+          message="The requested market could not be found."
+          type="error"
+        />
+      </div>
     );
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-      <div className="max-w-7xl mx-auto">
+    <>
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -1163,7 +1168,6 @@ export default function GraphPage() {
             </CardContent>
           </Card>
         </motion.div>
-      </div>
-    </div>
+    </>
   );
 }

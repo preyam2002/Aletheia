@@ -41,10 +41,11 @@ export function WalletButton() {
           onClick={() => setShowWalletModal(true)}
           variant="outline"
           size="sm"
-          className="gap-2"
+          className="gap-1 sm:gap-2"
         >
           <Wallet className="h-4 w-4" />
-          CONNECT WALLET
+          <span className="hidden xs:inline">CONNECT</span>
+          <span className="hidden sm:inline">WALLET</span>
         </Button>
 
         {/* Wallet Selection Modal */}
@@ -105,13 +106,13 @@ export function WalletButton() {
         onClick={() => setShowAccountMenu(!showAccountMenu)}
         variant="outline"
         size="sm"
-        className="gap-2"
+        className="gap-1 sm:gap-2 min-w-0"
       >
-        <Wallet className="h-4 w-4" />
-        <span className="brutalist-mono text-xs">
+        <Wallet className="h-4 w-4 flex-shrink-0" />
+        <span className="brutalist-mono text-xs truncate">
           {formatAddress(currentAccount.address)}
         </span>
-        <ChevronDown className="h-3 w-3" />
+        <ChevronDown className="h-3 w-3 flex-shrink-0" />
       </Button>
 
       {/* Account Menu Dropdown */}
@@ -124,7 +125,7 @@ export function WalletButton() {
           />
 
           {/* Menu */}
-          <Card className="absolute right-0 top-full mt-2 w-64 z-50">
+          <Card className="absolute right-0 top-full mt-2 w-64 sm:w-72 max-w-[calc(100vw-2rem)] z-50">
             <CardContent className="p-0">
               {/* Current Account */}
               <div className="border-b-4 border-foreground p-4">

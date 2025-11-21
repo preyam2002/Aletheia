@@ -252,9 +252,12 @@ export class EventIndexer {
     console.log("📡 [EVENT INDEXER] Starting event indexer...");
     console.log(`   Package ID: ${this.packageId}`);
     console.log(`   Polling interval: ${this.pollingIntervalMs}ms`);
-    console.log(`   Event types to track:`);
+    console.log(`   Max retries: ${this.maxRetries}`);
+    console.log(`   Retry delay: ${this.retryDelayMs}ms`);
+    console.log(`   Event types to track: ${this.eventTrackers.length}`);
     this.eventTrackers.forEach((tracker, index) => {
       console.log(`     ${index + 1}. ${tracker.type}`);
+      console.log(`        Filter: ${JSON.stringify(tracker.filter)}`);
     });
 
     this.isRunning = true;
@@ -263,10 +266,13 @@ export class EventIndexer {
     // Start polling for each event type
     console.log("   🔄 Starting event jobs for each event type...");
     for (const tracker of this.eventTrackers) {
+      console.log(`   🚀 Launching job for: ${tracker.type}`);
       this.runEventJob(tracker);
     }
 
     console.log("✅ [EVENT INDEXER] Event indexer started successfully");
+    console.log(`   📊 Monitoring ${this.eventTrackers.length} event type(s)`);
+    console.log(`   ⏰ Polling every ${this.pollingIntervalMs}ms`);
   }
 
   private isNetworkError(error: unknown): boolean {
@@ -292,6 +298,15 @@ export class EventIndexer {
     const jobStart = Date.now();
 
     try {
+      // Log query attempt
+      console.log(`🔍 [EVENT INDEXER] Querying events for: ${tracker.type}`);
+      console.log(`   Filter: ${JSON.stringify(tracker.filter)}`);
+      console.log(
+        `   Cursor: ${
+          cursor ? JSON.stringify(cursor) : "null (starting from beginning)"
+        }`
+      );
+
       const queryStart = Date.now();
       const { data, hasNextPage, nextCursor } = await this.client.queryEvents({
         query: tracker.filter,
@@ -300,34 +315,88 @@ export class EventIndexer {
       });
       const queryTime = Date.now() - queryStart;
 
-      // Only log when events are found
+      // Always log query results
+      console.log(`   ✅ Query completed in ${queryTime}ms`);
+      console.log(`   Events found: ${data.length}`);
+      console.log(`   Has next page: ${hasNextPage}`);
+      console.log(
+        `   Next cursor: ${nextCursor ? JSON.stringify(nextCursor) : "null"}`
+      );
+
       if (data.length > 0) {
-        console.log(
-          `🔍 [EVENT INDEXER] Executing event job for: ${tracker.type}`
-        );
-        console.log(
-          `   Cursor: ${
-            cursor ? JSON.stringify(cursor) : "null (starting from beginning)"
-          }`
-        );
-        console.log(`   ✅ Query completed in ${queryTime}ms`);
-        console.log(`   Events found: ${data.length}`);
-        console.log(`   Has next page: ${hasNextPage}`);
-        console.log(
-          `   Next cursor: ${nextCursor ? JSON.stringify(nextCursor) : "null"}`
-        );
         console.log(`   📋 Processing ${data.length} event(s)...`);
+
+        // Log sample event structure for debugging
+        if (data.length > 0) {
+          const sampleEvent = data[0];
+          console.log(`   📋 Sample event structure:`);
+          console.log(`      - Event ID: ${sampleEvent.id?.eventSeq || "N/A"}`);
+          console.log(
+            `      - TX Digest: ${sampleEvent.id?.txDigest || "N/A"}`
+          );
+          console.log(`      - Timestamp: ${sampleEvent.timestampMs || "N/A"}`);
+          console.log(`      - Type: ${sampleEvent.type || "N/A"}`);
+          if (sampleEvent.parsedJson) {
+            console.log(
+              `      - Parsed JSON keys: ${Object.keys(
+                sampleEvent.parsedJson
+              ).join(", ")}`
+            );
+            // Log first few fields of parsed JSON (truncate long values)
+            const parsed = sampleEvent.parsedJson as Record<string, unknown>;
+            const sampleFields = Object.entries(parsed)
+              .slice(0, 5)
+              .map(([key, value]) => {
+                const valStr = String(value);
+                return `${key}: ${
+                  valStr.length > 50 ? valStr.substring(0, 50) + "..." : valStr
+                }`;
+              })
+              .join(", ");
+            console.log(`      - Sample fields: ${sampleFields}`);
+          }
+        }
+
         const handlerStart = Date.now();
-        await tracker.handler(data, this.client);
-        const handlerTime = Date.now() - handlerStart;
-        console.log(`   ✅ Handler completed in ${handlerTime}ms`);
+        try {
+          await tracker.handler(data, this.client);
+          const handlerTime = Date.now() - handlerStart;
+          console.log(`   ✅ Handler completed in ${handlerTime}ms`);
+        } catch (handlerError) {
+          const handlerTime = Date.now() - handlerStart;
+          console.error(`   ❌ Handler failed after ${handlerTime}ms`);
+          console.error(
+            `   Error: ${
+              handlerError instanceof Error
+                ? handlerError.message
+                : String(handlerError)
+            }`
+          );
+          if (handlerError instanceof Error && handlerError.stack) {
+            console.error(`   Stack: ${handlerError.stack}`);
+          }
+          throw handlerError; // Re-throw to be caught by outer try-catch
+        }
 
         if (nextCursor) {
           console.log(`   💾 Saving cursor to database...`);
           const saveStart = Date.now();
-          await this.cursorClient.saveLatestCursor(tracker.type, nextCursor);
-          const saveTime = Date.now() - saveStart;
-          console.log(`   ✅ Cursor saved in ${saveTime}ms`);
+          try {
+            await this.cursorClient.saveLatestCursor(tracker.type, nextCursor);
+            const saveTime = Date.now() - saveStart;
+            console.log(`   ✅ Cursor saved in ${saveTime}ms`);
+          } catch (cursorError) {
+            const saveTime = Date.now() - saveStart;
+            console.error(`   ❌ Cursor save failed after ${saveTime}ms`);
+            console.error(
+              `   Error: ${
+                cursorError instanceof Error
+                  ? cursorError.message
+                  : String(cursorError)
+              }`
+            );
+            // Don't throw - cursor save failure shouldn't stop processing
+          }
         }
 
         const jobTime = Date.now() - jobStart;
@@ -336,6 +405,10 @@ export class EventIndexer {
           cursor: nextCursor,
           hasNextPage: hasNextPage || false,
         };
+      } else {
+        // Log when no events found (but less verbosely)
+        const jobTime = Date.now() - jobStart;
+        console.log(`   ℹ️  No new events found (query took ${jobTime}ms)`);
       }
 
       // No events found - return silently
@@ -402,15 +475,27 @@ export class EventIndexer {
     }
 
     try {
+      console.log(`🔄 [EVENT INDEXER] Starting event job for: ${tracker.type}`);
+      const cursorStart = Date.now();
       const cursor = await this.cursorClient.getLatestCursor(tracker.type);
+      const cursorTime = Date.now() - cursorStart;
+      console.log(
+        `   📍 Retrieved cursor in ${cursorTime}ms: ${
+          cursor ? JSON.stringify(cursor) : "null (no previous cursor)"
+        }`
+      );
+
       const result = await this.executeEventJob(tracker, cursor);
 
       // Schedule next poll
       const delay = result.hasNextPage ? 0 : this.pollingIntervalMs;
-      // Only log scheduling when there are more pages to process immediately
       if (result.hasNextPage) {
         console.log(
           `   ⏰ Scheduling next poll in ${delay}ms (immediate - more pages)`
+        );
+      } else {
+        console.log(
+          `   ⏰ Scheduling next poll in ${delay}ms (normal interval)`
         );
       }
       global.setTimeout(() => {

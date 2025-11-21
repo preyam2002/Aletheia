@@ -5,6 +5,8 @@
  * This helper provides simplified functions for testing.
  */
 
+import type { SuiClient } from "@mysten/sui/client";
+
 /**
  * Upload data to Walrus (simplified for testing)
  */
@@ -110,6 +112,15 @@ function hexToBytes(hex: string): Uint8Array {
     bytes[i / 2] = parseInt(cleanHex.substr(i, 2), 16);
   }
   return bytes;
+}
+
+/**
+ * Helper: Convert Uint8Array to hex string
+ */
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 /**
@@ -244,8 +255,6 @@ async function requestKeyFromServer(
  * Note: For binary markets, outcomeIndex 0 = NO, 1 = YES
  *       For multi-outcome, outcomeIndex is the index of the outcome
  */
-import type { SuiClient } from "@mysten/sui/client";
-
 export async function createEncryptedTradeData(
   outcomeIndex: number,
   quantity: number,
@@ -260,24 +269,37 @@ export async function createEncryptedTradeData(
   try {
     // Import SEAL SDK
     const seal = await import("@mysten/seal");
-    const { AesGcm256, getAllowlistedKeyServers, retrieveKeyServers } = seal;
+    const { SealClient, DemType } = seal;
 
     // Get network (map devnet to testnet for SEAL)
     const network = process.env.SUI_NETWORK || "testnet";
     const sealNetwork = network === "mainnet" ? "mainnet" : "testnet";
 
-    // Get SEAL key servers
-    const keyServerObjectIds = getAllowlistedKeyServers(
-      sealNetwork as "mainnet" | "testnet"
-    );
-    const keyServers = await retrieveKeyServers({
-      objectIds: keyServerObjectIds,
-      client: suiClient,
-    });
+    // Define trusted Testnet Key Servers (matches sealed-lmsr.e2e.test.ts)
+    const TESTNET_KEY_SERVERS = [
+      "0x73d05d62c18d9374e3ea529e8e0ed6161da1a141a94d3f76ae3fe4e99356db75",
+      "0xf5d14a81a982144ae441cd7d64b09027f116a468bd36e7eca494f750591623c8",
+    ];
 
-    if (keyServers.length === 0) {
-      throw new Error("No SEAL key servers available");
+    // Use testnet servers (SEAL doesn't support devnet yet)
+    const keyServerIds =
+      sealNetwork === "mainnet"
+        ? [] // TODO: Add mainnet key servers when available
+        : TESTNET_KEY_SERVERS;
+
+    if (keyServerIds.length === 0) {
+      throw new Error(`No SEAL key servers configured for ${sealNetwork}`);
     }
+
+    // Create SealClient with key server configurations
+    const sealClient = new SealClient({
+      suiClient,
+      serverConfigs: keyServerIds.map((id) => ({
+        objectId: id,
+        weight: 1,
+      })),
+      verifyKeyServers: true,
+    });
 
     // Generate unique encryption ID
     const encryptionId = new Uint8Array(32);
@@ -302,23 +324,24 @@ export async function createEncryptedTradeData(
     const quantityBigInt = BigInt(quantity);
     amountView.setBigUint64(0, quantityBigInt, true); // true = little-endian
 
-    // Get package ID bytes
+    // Get package ID bytes (for return value)
     const packageIdBytes = hexToBytes(packageId);
 
     // Create AAD (additional authenticated data)
     const aad = new TextEncoder().encode(`aletheia:sealed_trade`);
 
-    // Create encryption input
-    const encryptionInput = new AesGcm256(tradeBytes, aad);
+    // Convert encryption ID to hex string (SealClient expects string)
+    const encryptionIdHex = bytesToHex(encryptionId);
 
-    // Encrypt with threshold (e.g., 2 out of 3 key servers)
-    const threshold = 2;
-    const result = await seal.encrypt({
-      keyServers: keyServers.slice(0, Math.min(3, keyServers.length)),
-      threshold: Math.min(threshold, keyServers.length),
-      packageId: packageIdBytes,
-      id: encryptionId,
-      encryptionInput,
+    // Encrypt with threshold (e.g., 2 out of 2 key servers)
+    const threshold = Math.min(2, keyServerIds.length);
+    const result = await sealClient.encrypt({
+      demType: DemType.AesGcm256,
+      threshold,
+      packageId: packageId, // Already a hex string
+      id: encryptionIdHex, // Convert to hex string
+      data: tradeBytes,
+      aad,
     });
 
     return {

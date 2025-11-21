@@ -51,7 +51,7 @@ export function MarketList({ leftAction }: MarketListProps) {
   if (loading) {
     return (
       <div>
-        <Card>
+        <Card className="glassmorphic">
           <CardContent className="text-center py-12">
             <div className="flex flex-col items-center gap-4">
               <Spinner size="lg" />
@@ -68,7 +68,7 @@ export function MarketList({ leftAction }: MarketListProps) {
   if (error) {
     return (
       <div>
-        <Card className="border-foreground">
+        <Card className="glassmorphic border-foreground">
           <CardContent className="text-center py-12">
             <p className="text-sm font-semibold mb-4 text-foreground/90">{error}</p>
             <Button onClick={refetch} variant="outline">
@@ -82,8 +82,8 @@ export function MarketList({ leftAction }: MarketListProps) {
 
   return (
     <div>
-      <div className="flex flex-col md:flex-row justify-center items-center mb-6 gap-4 pb-6 border-b-[3px] border-foreground/90">
-        {leftAction && <div>{leftAction}</div>}
+      <div className="flex flex-col sm:flex-row justify-center items-stretch sm:items-center mb-6 gap-4 pb-6 border-b-2 border-foreground/90">
+        {leftAction && <div className="w-full sm:w-auto">{leftAction}</div>}
         <Button
           onClick={async () => {
             setIsRefreshing(true);
@@ -93,9 +93,10 @@ export function MarketList({ leftAction }: MarketListProps) {
           variant="outline"
           size="sm"
           disabled={isRefreshing || loading}
+          className="w-full sm:w-auto"
         >
           {isRefreshing || loading ? (
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-2 justify-center">
               <Spinner size="sm" />
               REFRESHING...
             </span>
@@ -123,24 +124,38 @@ export function MarketList({ leftAction }: MarketListProps) {
           value={filter}
           onValueChange={(value) => setFilter(value as FilterType)}
         >
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="all">ALL ({markets.length})</TabsTrigger>
-            <TabsTrigger value="active">
-              ACTIVE (
-              {
-                markets.filter((m) => !m.isResolved && Date.now() < m.closeTime)
-                  .length
-              }
-              )
+          <TabsList className="grid w-full grid-cols-3 gap-1">
+            <TabsTrigger value="all" className="text-xs sm:text-sm">
+              <span className="hidden sm:inline">ALL ({markets.length})</span>
+              <span className="sm:hidden">ALL ({markets.length})</span>
             </TabsTrigger>
-            <TabsTrigger value="resolved">
-              RESOLVED ({markets.filter((m) => m.isResolved).length})
+            <TabsTrigger value="active" className="text-xs sm:text-sm">
+              <span className="hidden sm:inline">
+                ACTIVE (
+                {
+                  markets.filter((m) => !m.isResolved && Date.now() < m.closeTime)
+                    .length
+                }
+                )
+              </span>
+              <span className="sm:hidden">
+                ACT (
+                {
+                  markets.filter((m) => !m.isResolved && Date.now() < m.closeTime)
+                    .length
+                }
+                )
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="resolved" className="text-xs sm:text-sm">
+              <span className="hidden sm:inline">RESOLVED ({markets.filter((m) => m.isResolved).length})</span>
+              <span className="sm:hidden">RES ({markets.filter((m) => m.isResolved).length})</span>
             </TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 auto-rows-fr">
+      <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 auto-rows-fr">
         {filteredMarkets.map((market) => {
           // Render appropriate card based on market type
           const marketType = (market as any).marketType || "binary";
@@ -197,7 +212,7 @@ export function MarketList({ leftAction }: MarketListProps) {
       </div>
 
       {filteredMarkets.length === 0 && markets.length > 0 && (
-        <Card>
+        <Card className="glassmorphic">
           <CardContent className="text-center py-12">
             <p className="text-sm font-bold mb-4 text-foreground/90">
               No markets match your filters.
@@ -217,7 +232,7 @@ export function MarketList({ leftAction }: MarketListProps) {
       )}
 
       {markets.length === 0 && (
-        <Card>
+        <Card className="glassmorphic">
           <CardContent className="text-center py-12">
             <p className="text-muted-foreground mb-2">
               No markets yet. Create the first one!

@@ -11,7 +11,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
     <div
       ref={ref}
       className={cn(
-        "border-[3px] border-foreground/90 bg-secondary text-card-foreground transition-all duration-150 rounded-sm",
+        "border-2 border-foreground/90 bg-secondary text-card-foreground transition-all duration-150 rounded-lg",
         clickable && "cursor-pointer hover:bg-foreground/90 hover:text-background",
         className
       )}
@@ -27,7 +27,7 @@ const CardHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex flex-col space-y-2 p-6 border-b-[3px] border-foreground/90", className)}
+    className={cn("flex flex-col space-y-2 p-6 border-b-2 border-foreground/90", className)}
     {...props}
   />
 ))
@@ -71,7 +71,7 @@ const CardFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex items-center p-6 border-t-[3px] border-foreground/90", className)}
+    className={cn("flex items-center p-6 border-t-2 border-foreground/90", className)}
     {...props}
   />
 ))

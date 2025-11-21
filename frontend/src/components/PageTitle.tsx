@@ -17,7 +17,6 @@ interface PageTitleProps {
 // Route to title mapping
 const routeTitles: Record<string, { title: string; subtitle?: string }> = {
   '/': { title: 'Markets', subtitle: 'Explore prediction markets' },
-  '/sealed-markets': { title: 'SEALED MARKETS', subtitle: 'Privacy-preserving prediction markets with SEAL on-chain encryption' },
   '/traders': { title: 'Traders', subtitle: 'Top traders and their performance' },
   '/discover': { title: 'Discover', subtitle: 'Find new markets' },
   '/feed': { title: 'Activity Feed', subtitle: 'Recent market activity' },

@@ -70,7 +70,7 @@ export function MultiOutcomeMarketCard({
         transition={{ duration: 0.2 }}
         className="h-full"
       >
-        <Card className="hover:border-primary/50 transition-all cursor-pointer h-full flex flex-col">
+        <Card className="glassmorphic hover:border-primary/50 transition-all cursor-pointer h-full flex flex-col !bg-background/60">
           <CardHeader className="pb-3">
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1">

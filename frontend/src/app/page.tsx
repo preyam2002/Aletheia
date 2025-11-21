@@ -13,9 +13,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Sparkles, Users, Activity } from "lucide-react";
-import { useCurrentAccount } from "@mysten/dapp-kit";
+import { useCurrentAccount, useSignAndExecuteTransaction } from "@mysten/dapp-kit";
+import { Transaction } from "@mysten/sui/transactions";
+import { PACKAGE_ID } from "@/lib/suiClient";
 import { Badge } from "@/components/ui/badge";
 import { useAdmin } from "@/contexts/AdminContext";
+import { useToast } from "@/hooks/useToast";
+import { Spinner } from "@/components/ui/spinner";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
 
@@ -28,7 +32,10 @@ interface RecommendedMarket {
 export default function Home() {
   const account = useCurrentAccount();
   const { isAdmin } = useAdmin();
+  const { mutate: signAndExecute } = useSignAndExecuteTransaction();
+  const { showToast } = useToast();
   const [recommendedMarkets, setRecommendedMarkets] = useState<RecommendedMarket[]>([]);
+  const [isCreatingQuickMarket, setIsCreatingQuickMarket] = useState(false);
 
   useEffect(() => {
     if (account?.address) {
@@ -50,6 +57,68 @@ export default function Home() {
     }
   };
 
+  const createQuickMarket = async () => {
+    if (!account) {
+      showToast("Please connect your wallet first", "error");
+      return;
+    }
+
+    setIsCreatingQuickMarket(true);
+
+    try {
+      // Default values: b=1, sui=1
+      const now = Date.now();
+      const closeTime = now + 24 * 60 * 60 * 1000; // 1 day from now
+      const resolveTime = closeTime + 24 * 60 * 60 * 1000; // 2 days from now
+      const testStatement = `Quick Market ${new Date().toLocaleString()}`;
+      const testWalrusCid = "quick-market-" + Date.now();
+      const liquidityParam = Math.floor(1 * 1_000_000_000); // b = 1 SUI = 1,000,000,000 MIST
+      const fundingSUI = 1_000_000_000; // 1 SUI
+
+      const tx = new Transaction();
+      const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(fundingSUI)]);
+
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
+        arguments: [
+          tx.pure.string(testStatement),
+          tx.pure.u64(closeTime),
+          tx.pure.u64(resolveTime),
+          tx.pure.string(testWalrusCid),
+          tx.pure.u64(liquidityParam),
+          fundingCoin,
+        ],
+      });
+
+      // Set gas budget
+      tx.setGasBudget(10_000_000); // 0.01 SUI
+
+      signAndExecute(
+        { transaction: tx },
+        {
+          onSuccess: (result) => {
+            console.log("Quick market created:", result);
+            showToast("Quick market created successfully! 🎉", "success");
+            setIsCreatingQuickMarket(false);
+            // Refresh the page or markets list after a short delay
+            setTimeout(() => {
+              window.location.reload();
+            }, 2000);
+          },
+          onError: (error) => {
+            console.error("Error creating quick market:", error);
+            showToast("Error creating quick market: " + error.message, "error");
+            setIsCreatingQuickMarket(false);
+          },
+        }
+      );
+    } catch (error: any) {
+      console.error("Error in quick market creation:", error);
+      showToast("Failed to create quick market: " + error.message, "error");
+      setIsCreatingQuickMarket(false);
+    }
+  };
+
   return (
     <>
         {/* Recommended Markets Section */}
@@ -60,44 +129,44 @@ export default function Home() {
             transition={{ duration: 0.5, delay: 0.5 }}
             className="mb-8"
           >
-            <Card className="glassmorphic border-primary/20">
+            <Card className="glassmorphic border-primary/20 !bg-background/60">
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-primary" />
-                    <CardTitle>Recommended For You</CardTitle>
-                    <Badge variant="secondary" className="ml-2">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Sparkles className="h-5 w-5 text-primary flex-shrink-0" />
+                    <CardTitle className="text-base sm:text-lg">Recommended For You</CardTitle>
+                    <Badge variant="secondary" className="ml-0 sm:ml-2">
                       {recommendedMarkets.length} markets
                     </Badge>
                   </div>
-                  <Link href="/feed">
-                    <Button variant="ghost" size="sm">
+                  <Link href="/feed" className="w-full sm:w-auto">
+                    <Button variant="ghost" size="sm" className="w-full sm:w-auto">
                       View All →
                     </Button>
                   </Link>
                 </div>
-                <CardDescription>
+                <CardDescription className="text-xs sm:text-sm mt-2">
                   Markets where traders you follow are actively trading
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                   {recommendedMarkets.map((market) => (
                     <Link key={market.marketId} href={`/market/${market.marketId}`}>
-                      <Card className="glassmorphic hover:border-primary/50 transition-all cursor-pointer h-full">
+                      <Card className="glassmorphic hover:border-primary/50 transition-all cursor-pointer h-full !bg-background/60">
                         <CardContent className="p-4">
                           <div className="space-y-3">
-                            <div className="flex items-start justify-between">
-                              <Badge variant="outline" className="text-xs">
+                            <div className="flex items-start justify-between gap-2">
+                              <Badge variant="outline" className="text-xs flex-shrink-0">
                                 Hot
                               </Badge>
                               <div className="flex gap-2 text-xs text-muted-foreground">
                                 <span className="flex items-center gap-1">
-                                  <Users className="h-3 w-3" />
+                                  <Users className="h-3 w-3 flex-shrink-0" />
                                   {market.traderCount}
                                 </span>
                                 <span className="flex items-center gap-1">
-                                  <Activity className="h-3 w-3" />
+                                  <Activity className="h-3 w-3 flex-shrink-0" />
                                   {market.tradeCount}
                                 </span>
                               </div>
@@ -105,7 +174,7 @@ export default function Home() {
                             <p className="text-sm font-medium font-mono truncate">
                               {market.marketId.slice(0, 12)}...{market.marketId.slice(-8)}
                             </p>
-                            <div className="text-xs text-muted-foreground">
+                            <div className="text-xs text-muted-foreground break-words">
                               {market.traderCount} {market.traderCount === 1 ? 'trader' : 'traders'} you follow
                               {market.tradeCount > 1 && ` · ${market.tradeCount} recent trades`}
                             </div>
@@ -127,13 +196,36 @@ export default function Home() {
         >
           <MarketList
             leftAction={
-              isAdmin ? (
-                <Link href="/create-market">
-                  <Button size="lg">
-                    CREATE NEW MARKET
-                  </Button>
-                </Link>
-              ) : undefined
+              <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center w-full sm:w-auto">
+                <Button
+                  onClick={createQuickMarket}
+                  disabled={!account || isCreatingQuickMarket}
+                  size="lg"
+                  variant="outline"
+                  className="w-full sm:w-auto text-xs sm:text-sm"
+                >
+                  {isCreatingQuickMarket ? (
+                    <span className="flex items-center gap-2 justify-center">
+                      <Spinner size="sm" />
+                      <span className="hidden xs:inline">Creating...</span>
+                      <span className="xs:hidden">...</span>
+                    </span>
+                  ) : (
+                    <>
+                      <span className="hidden sm:inline">⚡ QUICK MARKET (b=1, sui=1)</span>
+                      <span className="sm:hidden">⚡ QUICK MARKET</span>
+                    </>
+                  )}
+                </Button>
+                {isAdmin && (
+                  <Link href="/create-market" className="w-full sm:w-auto">
+                    <Button size="lg" className="w-full sm:w-auto text-xs sm:text-sm">
+                      <span className="hidden sm:inline">CREATE NEW MARKET</span>
+                      <span className="sm:hidden">CREATE MARKET</span>
+                    </Button>
+                  </Link>
+                )}
+              </div>
             }
           />
         </motion.div>

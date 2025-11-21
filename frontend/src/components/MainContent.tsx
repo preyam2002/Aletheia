@@ -50,12 +50,12 @@ export function MainContent({
         'min-h-screen',
         // Sidebar spacing on desktop
         'lg:ml-64',
-        // Header spacing (header is h-16 lg:h-20, so pt-16 lg:pt-20) + extra gap
-        'pt-20 lg:pt-24',
+        // Header spacing (header is h-14 sm:h-16 lg:h-20, so adjust accordingly)
+        'pt-16 sm:pt-20 lg:pt-24',
         // Bottom nav spacing on mobile (h-16) + extra padding
-        'pb-24 lg:pb-12',
-        // Horizontal padding
-        'p-4 md:p-8',
+        'pb-20 sm:pb-24 lg:pb-12',
+        // Horizontal padding - reduced on mobile
+        'px-3 py-4 sm:px-4 sm:py-6 md:px-8 md:py-8',
         className
       )}
     >

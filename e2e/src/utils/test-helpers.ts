@@ -2,7 +2,7 @@
  * Shared test utilities for E2E tests
  */
 
-import { SuiClient } from "@mysten/sui/client";
+import { SuiClient, SuiTransactionBlockResponse } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 
@@ -44,19 +44,14 @@ export async function getMarket(client: SuiClient, marketId: string) {
 /**
  * Extract market ID from transaction result
  */
-interface TransactionResult {
-  objectChanges?: Array<{ type: string; objectType?: string; objectId?: string }>;
-  effects?: { created?: Array<{ reference?: { objectId: string }; owner?: string | { Shared?: unknown } }> };
-}
-
-export function extractMarketId(result: TransactionResult): string {
+export function extractMarketId(result: SuiTransactionBlockResponse): string {
   const createdObjects =
     result.objectChanges?.filter(
       (change) =>
-        change.type === "created" && change.objectType?.includes("Market")
+        change.type === "created" && change.objectType.includes("Market")
     ) || [];
 
-  if (createdObjects.length > 0 && createdObjects[0].objectId) {
+  if (createdObjects.length > 0 && "objectId" in createdObjects[0]) {
     return createdObjects[0].objectId;
   }
 
@@ -65,8 +60,9 @@ export function extractMarketId(result: TransactionResult): string {
   const marketObject = effectsCreated.find(
     (obj) =>
       obj.reference?.objectId &&
-      (obj.owner === "Shared" ||
-        (typeof obj.owner === "object" && obj.owner !== null && "Shared" in obj.owner))
+      typeof obj.owner === "object" &&
+      obj.owner !== null &&
+      "Shared" in obj.owner
   );
   return marketObject?.reference?.objectId || "";
 }
@@ -83,10 +79,42 @@ export function createTestKeypair(seed: number): Ed25519Keypair {
 /**
  * Split coin for payment
  */
-export function splitPaymentCoin(
-  tx: Transaction,
-  amount: bigint
-): Transaction {
+export function splitPaymentCoin(tx: Transaction, amount: bigint) {
   return tx.splitCoins(tx.gas, [tx.pure.u64(amount)]);
+}
+
+/**
+ * Query events directly from the chain to verify they were emitted
+ */
+export async function queryEventsFromChain(
+  client: SuiClient,
+  eventType: string,
+  marketId?: string,
+  limit: number = 100
+): Promise<unknown[]> {
+  try {
+    const result = await client.queryEvents({
+      query: {
+        MoveEventType: eventType,
+      },
+      limit,
+      order: "descending",
+    });
+
+    const events = result.data;
+    
+    // If marketId is provided, filter by market_id
+    if (marketId) {
+      return events.filter((event: any) => {
+        const parsed = event.parsedJson;
+        return parsed?.market_id === marketId;
+      });
+    }
+    
+    return events;
+  } catch (error) {
+    console.error(`Error querying events: ${error}`);
+    return [];
+  }
 }
 

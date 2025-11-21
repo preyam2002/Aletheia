@@ -121,7 +121,7 @@ if [ -z "$SEALED_TREASURY_ID" ]; then
 else
     echo -e "${YELLOW}Note: Trade execution requires proper SEAL encryption.${NC}"
     echo -e "${YELLOW}This script does not implement SEAL encryption.${NC}"
-    echo -e "${YELLOW}Use the frontend (http://localhost:3000/sealed-markets) to execute trades with SEAL encryption.${NC}"
+    echo -e "${YELLOW}Use the frontend (http://localhost:3000) to execute trades with SEAL encryption. Sealed markets will show the SEAL trade form automatically.${NC}"
 fi
 
 echo -e "${GREEN}✓ Trade execution section completed${NC}"
@@ -173,13 +173,13 @@ echo -e "${BLUE}======================================${NC}"
 echo ""
 
 echo "Market ID: $MARKET_ID"
-echo "View in browser: http://localhost:3000/sealed-markets"
+echo "View in browser: http://localhost:3000 (sealed markets will show SEAL trade form automatically)"
 echo ""
 
 echo -e "${GREEN}Test completed successfully!${NC}"
 echo ""
 echo "Next steps:"
-echo "1. Open http://localhost:3000/sealed-markets in browser"
+echo "1. Open http://localhost:3000 in browser (sealed markets will show SEAL trade form automatically)"
 echo "2. Find your test market"
 echo "3. Execute real trades with SEAL encryption"
 echo "4. Verify privacy in Sui Explorer"
