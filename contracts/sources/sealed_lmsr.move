@@ -1,5 +1,6 @@
 /// Sealed LMSR Prediction Market with SEAL On-Chain Decryption
 /// Provides privacy-preserving prediction markets where all trades are encrypted
+/// Supports both binary (YES/NO) and multi-outcome (N outcomes) markets
 /// Uses SEAL (Sui Encrypted Archive Layer) for threshold encryption
 /// Based on SEAL voting pattern: https://github.com/MystenLabs/seal/blob/main/move/patterns/sources/voting.move
 module aletheia::sealed_lmsr;
@@ -15,6 +16,7 @@ use sui::event;
 use sui::group_ops::{Self, Element};
 use sui::sui::SUI;
 use sui::table::{Self, Table};
+use sui::vec_map::{Self, VecMap};
 
 // Error codes
 const EMarketClosed: u64 = 1;
@@ -32,6 +34,8 @@ const EInvalidKeyServerCount: u64 = 12;
 const EDecryptionFailed: u64 = 13;
 const EInvalidTradeData: u64 = 14;
 const EInvalidThreshold: u64 = 15;
+const EInvalidOutcome: u64 = 16;
+const EInvalidOutcomeCount: u64 = 17;
 
 // Market parameter limits (in MIST)
 const MIN_LIQUIDITY_PARAM: u64 = 1_000_000;
@@ -52,9 +56,14 @@ public struct EncryptedObject has store, copy, drop {
 // Uses shared ProtocolTreasury and OracleCapability modules
 
 /// Sealed LMSR Market - all trades are encrypted
+/// Supports N outcomes for maximum flexibility with privacy
+/// For binary markets: outcomes = ["YES", "NO"] (N=2)
+/// For multi-outcome: outcomes = ["Option 1", "Option 2", ..., "Option N"] (N>=3)
 public struct SealedLMSRMarket has key {
     id: UID,
     statement: String,
+    outcomes: vector<String>, // List of outcome names
+    outcome_count: u64,
     creator: address,
     created_at: u64,
     close_time: u64,
@@ -63,12 +72,10 @@ public struct SealedLMSRMarket has key {
 
     // LMSR parameters
     liquidity_param: u64,
-    q_yes: u64,
-    q_no: u64,
+    outcome_shares: VecMap<u64, u64>, // outcome_index -> total_shares_sold
 
-    // User balances (private - only accessible on resolution)
-    yes_shares: Table<address, u64>,
-    no_shares: Table<address, u64>,
+    // User positions (private - only accessible on resolution)
+    user_positions: Table<address, VecMap<u64, u64>>,
 
     // SUI balance
     balance: Balance<SUI>,
@@ -82,13 +89,15 @@ public struct SealedLMSRMarket has key {
 
     // Resolution
     is_resolved: bool,
-    outcome: Option<bool>,
+    winning_outcome: Option<u64>, // Index of winning outcome
 }
 
 // Events - only emit aggregate data, never individual trade details
 public struct SealedMarketCreated has copy, drop {
     market_id: ID,
     statement: String,
+    outcomes: vector<String>,
+    outcome_count: u64,
     liquidity_param: u64,
     max_loss: u64,
     key_server_count: u8,
@@ -97,11 +106,11 @@ public struct SealedMarketCreated has copy, drop {
 
 public struct SealedTradeExecuted has copy, drop {
     market_id: ID,
-    new_yes_probability: u64, // Only probability change visible
-    total_volume: u64, // Only aggregate volume
+    outcome_probabilities: vector<u64>, // All outcome probabilities (for transparency)
+    total_volume: u64,
     timestamp: u64,
     // NO buyer address
-    // NO side (YES/NO)
+    // NO outcome_index
     // NO quantity
     // NO individual price
 }
@@ -110,8 +119,9 @@ public struct SealedTradeExecuted has copy, drop {
 
 public struct SealedMarketResolved has copy, drop {
     market_id: ID,
-    outcome: bool,
-    final_yes_probability: u64,
+    winning_outcome: u64,
+    winning_outcome_name: String,
+    final_probabilities: vector<u64>,
 }
 
 /// Initialize module - nothing needed, treasury and oracle are managed separately
@@ -120,8 +130,12 @@ fun init(_ctx: &mut TxContext) {
 }
 
 /// Create a sealed LMSR market with SEAL encryption
+/// Supports N outcomes (2-10) with full privacy
+/// For binary: outcomes = ["YES", "NO"]
+/// For multi: outcomes = ["Option 1", "Option 2", "Option 3", ...]
 public fun create_sealed_market(
     statement: String,
+    outcomes: vector<String>,
     close_time: u64,
     resolve_time: u64,
     walrus_cid: String,
@@ -132,17 +146,28 @@ public fun create_sealed_market(
     threshold: u8,
     ctx: &mut TxContext,
 ) {
+    let outcome_count = outcomes.length();
+
     // Validate parameters
+    assert!(outcome_count >= 2 && outcome_count <= 10, EInvalidOutcomeCount);
     assert!(liquidity_param >= MIN_LIQUIDITY_PARAM, EInvalidLiquidityParam);
     assert!(liquidity_param <= MAX_LIQUIDITY_PARAM, EInvalidLiquidityParam);
     assert!(key_servers.length() == public_keys.length(), EInvalidKeyServerCount);
     assert!((threshold as u64) <= key_servers.length(), EInvalidThreshold);
     assert!(threshold > 0, EInvalidThreshold);
 
-    // Calculate initial cost
-    let initial_cost = calculate_cost(liquidity_param, 0, 0);
+    // Calculate initial cost: C(0,0,...,0) = b * ln(N)
+    let initial_cost = calculate_initial_cost(liquidity_param, outcome_count);
     let funding_amount = coin::value(&initial_funding);
     assert!(funding_amount >= initial_cost, EInsufficientFunding);
+
+    // Initialize outcome shares (all start at 0)
+    let mut outcome_shares = vec_map::empty<u64, u64>();
+    let mut i = 0;
+    while (i < outcome_count) {
+        vec_map::insert(&mut outcome_shares, i, 0);
+        i = i + 1;
+    };
 
     let market_uid = object::new(ctx);
     let market_id = object::uid_to_inner(&market_uid);
@@ -150,16 +175,16 @@ public fun create_sealed_market(
     let market = SealedLMSRMarket {
         id: market_uid,
         statement,
+        outcomes,
+        outcome_count,
         creator: ctx.sender(),
         created_at: ctx.epoch_timestamp_ms(),
         close_time,
         resolve_time,
         walrus_cid,
         liquidity_param,
-        q_yes: 0,
-        q_no: 0,
-        yes_shares: table::new(ctx),
-        no_shares: table::new(ctx),
+        outcome_shares,
+        user_positions: table::new(ctx),
         balance: coin::into_balance(initial_funding),
         initial_cost,
         total_fees_paid: 0,
@@ -167,12 +192,14 @@ public fun create_sealed_market(
         public_keys,
         threshold,
         is_resolved: false,
-        outcome: option::none(),
+        winning_outcome: option::none(),
     };
 
     event::emit(SealedMarketCreated {
         market_id,
         statement: market.statement,
+        outcomes: market.outcomes,
+        outcome_count: market.outcome_count,
         liquidity_param,
         max_loss: initial_cost,
         key_server_count: (key_servers.length() as u8),
@@ -183,8 +210,8 @@ public fun create_sealed_market(
 }
 
 /// Execute a sealed trade with on-chain SEAL decryption
-/// encrypted_trade contains: { side: u8, quantity: u64 }
-/// side: 1 = YES, 0 = NO
+/// encrypted_trade contains: { outcome_index: u8, quantity: u64 }
+/// outcome_index: 0-9 for multi-outcome markets
 public fun execute_sealed_trade(
     market: &mut SealedLMSRMarket,
     treasury: &mut ProtocolTreasury,
@@ -209,11 +236,11 @@ public fun execute_sealed_trade(
         object::uid_to_address(&market.id),
     );
 
-    // Parse decrypted trade: [side, quantity_bytes...]
-    assert!(decrypted_bytes.length() >= 9, EInvalidTradeData); // 1 byte side + 8 bytes u64
+    // Parse decrypted trade: [outcome_index, quantity_bytes...]
+    assert!(decrypted_bytes.length() >= 9, EInvalidTradeData); // 1 byte index + 8 bytes u64
 
-    let side = *decrypted_bytes.borrow(0);
-    let is_yes = (side == 1);
+    let outcome_index = (*decrypted_bytes.borrow(0) as u64);
+    assert!(outcome_index < market.outcome_count, EInvalidOutcome);
 
     // Parse quantity (8 bytes, little-endian u64)
     let quantity = parse_u64_le(&decrypted_bytes, 1);
@@ -226,16 +253,8 @@ public fun execute_sealed_trade(
     };
     assert!(quantity >= min_trade, ETradeTooSmall);
 
-    // Calculate LMSR price (same as normal LMSR)
-    let (q_yes_new, q_no_new) = if (is_yes) {
-        (market.q_yes + quantity, market.q_no)
-    } else {
-        (market.q_yes, market.q_no + quantity)
-    };
-
-    let current_cost = calculate_cost(market.liquidity_param, market.q_yes, market.q_no);
-    let new_cost = calculate_cost(market.liquidity_param, q_yes_new, q_no_new);
-    let price = if (new_cost > current_cost) { new_cost - current_cost } else { 1 };
+    // Calculate LMSR price
+    let price = calculate_cost_for_shares(market, outcome_index, quantity);
 
     // Calculate fee
     let fee = protocol_treasury::calculate_fee(price);
@@ -260,33 +279,32 @@ public fun execute_sealed_trade(
     );
     market.total_fees_paid = market.total_fees_paid + fee;
 
-    // Update market state
-    market.q_yes = q_yes_new;
-    market.q_no = q_no_new;
+    // Update outcome shares
+    let current_shares = *vec_map::get(&market.outcome_shares, &outcome_index);
+    vec_map::remove(&mut market.outcome_shares, &outcome_index);
+    vec_map::insert(&mut market.outcome_shares, outcome_index, current_shares + quantity);
 
-    // Update user shares
-    let trader = ctx.sender();
-    if (is_yes) {
-        if (!table::contains(&market.yes_shares, trader)) {
-            table::add(&mut market.yes_shares, trader, 0);
-        };
-        let shares = table::borrow_mut(&mut market.yes_shares, trader);
-        *shares = *shares + quantity;
-    } else {
-        if (!table::contains(&market.no_shares, trader)) {
-            table::add(&mut market.no_shares, trader, 0);
-        };
-        let shares = table::borrow_mut(&mut market.no_shares, trader);
-        *shares = *shares + quantity;
+    // Update user position
+    if (!table::contains(&market.user_positions, trader)) {
+        table::add(&mut market.user_positions, trader, vec_map::empty());
     };
 
-    // Calculate new probability
-    let new_probability = calculate_probability(market.q_yes, market.q_no);
+    let user_pos = table::borrow_mut(&mut market.user_positions, trader);
+    if (vec_map::contains(user_pos, &outcome_index)) {
+        let current_user_shares = *vec_map::get(user_pos, &outcome_index);
+        vec_map::remove(user_pos, &outcome_index);
+        vec_map::insert(user_pos, outcome_index, current_user_shares + quantity);
+    } else {
+        vec_map::insert(user_pos, outcome_index, quantity);
+    };
+
+    // Calculate all outcome probabilities
+    let probabilities = calculate_all_probabilities(market);
 
     // Emit event with ONLY aggregate data
     event::emit(SealedTradeExecuted {
         market_id: object::uid_to_inner(&market.id),
-        new_yes_probability: new_probability,
+        outcome_probabilities: probabilities,
         total_volume: total_cost,
         timestamp: ctx.epoch_timestamp_ms(),
     });
@@ -298,21 +316,24 @@ public fun execute_sealed_trade(
 public fun resolve_sealed_market(
     _oracle_cap: &OracleCapability,
     market: &mut SealedLMSRMarket,
-    outcome: bool,
+    winning_outcome: u64,
     ctx: &mut TxContext,
 ) {
     assert!(ctx.epoch_timestamp_ms() >= market.resolve_time, EMarketNotResolved);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
+    assert!(winning_outcome < market.outcome_count, EInvalidOutcome);
 
     market.is_resolved = true;
-    market.outcome = option::some(outcome);
+    market.winning_outcome = option::some(winning_outcome);
 
-    let final_probability = calculate_probability(market.q_yes, market.q_no);
+    let final_probabilities = calculate_all_probabilities(market);
+    let winning_name = *market.outcomes.borrow(winning_outcome);
 
     event::emit(SealedMarketResolved {
         market_id: object::uid_to_inner(&market.id),
-        outcome,
-        final_yes_probability: final_probability,
+        winning_outcome,
+        winning_outcome_name: winning_name,
+        final_probabilities,
     });
 }
 
@@ -324,37 +345,23 @@ public fun claim_winnings(
     assert!(market.is_resolved, EMarketNotResolved);
 
     let claimer = ctx.sender();
-    let outcome = *option::borrow(&market.outcome);
+    assert!(table::contains(&market.user_positions, claimer), ENotWinner);
 
-    let winning_shares = if (outcome) {
-        // YES won
-        if (table::contains(&market.yes_shares, claimer)) {
-            *table::borrow(&market.yes_shares, claimer)
-        } else {
-            0
-        }
-    } else {
-        // NO won
-        if (table::contains(&market.no_shares, claimer)) {
-            *table::borrow(&market.no_shares, claimer)
-        } else {
-            0
-        }
+    let winning_outcome = *option::borrow(&market.winning_outcome);
+    let user_pos = table::borrow(&market.user_positions, claimer);
+
+    if (!vec_map::contains(user_pos, &winning_outcome)) {
+        abort ENotWinner
     };
 
+    let winning_shares = *vec_map::get(user_pos, &winning_outcome);
     assert!(winning_shares > 0, ENotWinner);
 
     // Payout: 1 SUI per winning share
     let payout = balance::split(&mut market.balance, winning_shares);
 
-    // Clear shares
-    if (outcome) {
-        let shares = table::borrow_mut(&mut market.yes_shares, claimer);
-        *shares = 0;
-    } else {
-        let shares = table::borrow_mut(&mut market.no_shares, claimer);
-        *shares = 0;
-    };
+    // Clear user position
+    table::remove(&mut market.user_positions, claimer);
 
     coin::from_balance(payout, ctx)
 }
@@ -448,64 +455,226 @@ fun parse_u64_le(bytes: &vector<u8>, offset: u64): u64 {
 
 // ========== LMSR Math Functions ==========
 
-fun calculate_cost(b_mist: u64, q_yes_mist: u64, q_no_mist: u64): u64 {
+/// Calculate initial cost: C(0,0,...,0) = b * ln(N)
+fun calculate_initial_cost(b_mist: u64, n: u64): u64 {
     let b_fixed = math::to_fixed_from_mist(b_mist);
-    let q_yes_fixed = math::to_fixed_from_mist(q_yes_mist);
-    let q_no_fixed = math::to_fixed_from_mist(q_no_mist);
-
-    let q_yes_over_b = math::fp_div(q_yes_fixed, b_fixed);
-    let q_no_over_b = math::fp_div(q_no_fixed, b_fixed);
-
-    let exp_yes = math::exp(q_yes_over_b);
-    let exp_no = math::exp(q_no_over_b);
-    let sum = exp_yes + exp_no;
-
-    let ln_sum = math::ln(sum);
-    let cost_fixed = math::fp_mul(b_fixed, ln_sum);
-
+    let n_fixed = math::to_fixed((n as u128));
+    let ln_n = math::ln(n_fixed);
+    let cost_fixed = math::fp_mul(b_fixed, ln_n);
     math::from_fixed_to_mist(cost_fixed)
 }
 
-fun calculate_probability(q_yes: u64, q_no: u64): u64 {
-    if (q_yes == 0 && q_no == 0) {
-        return 5000 // 50% in basis points
+/// Calculate LMSR cost: C(q) = b * ln(sum(e^(q_i/b)))
+fun calculate_lmsr_cost(market: &SealedLMSRMarket): u64 {
+    calculate_lmsr_cost_with_shares(market, &market.outcome_shares)
+}
+
+fun calculate_lmsr_cost_with_shares(
+    market: &SealedLMSRMarket,
+    shares: &VecMap<u64, u64>,
+): u64 {
+    let b_fixed = math::to_fixed_from_mist(market.liquidity_param);
+    let mut sum_exp = 0u128;
+    let mut i = 0;
+
+    while (i < market.outcome_count) {
+        let q_i = *vec_map::get(shares, &i);
+        let q_i_fixed = math::to_fixed_from_mist(q_i);
+        let q_i_over_b = math::fp_div(q_i_fixed, b_fixed);
+        let exp_val = math::exp(q_i_over_b);
+        sum_exp = sum_exp + exp_val;
+        i = i + 1;
     };
 
-    let q_yes_fixed = math::to_fixed_from_mist(q_yes);
-    let q_no_fixed = math::to_fixed_from_mist(q_no);
+    let ln_sum = math::ln(sum_exp);
+    let result_fixed = math::fp_mul(b_fixed, ln_sum);
+    math::from_fixed_to_mist(result_fixed)
+}
 
-    let exp_yes = math::exp(q_yes_fixed);
-    let exp_no = math::exp(q_no_fixed);
-    let sum = exp_yes + exp_no;
+/// Calculate cost to buy shares of a specific outcome
+fun calculate_cost_for_shares(
+    market: &SealedLMSRMarket,
+    outcome_index: u64,
+    shares: u64,
+): u64 {
+    let current_cost = calculate_lmsr_cost(market);
 
-    let prob_fixed = math::fp_div(exp_yes, sum);
-    let prob_u64 = math::from_fixed_to_mist(prob_fixed);
+    // Calculate cost after buying
+    let new_shares = *vec_map::get(&market.outcome_shares, &outcome_index) + shares;
+    let mut mut_outcome_shares = market.outcome_shares;
+    vec_map::remove(&mut mut_outcome_shares, &outcome_index);
+    vec_map::insert(&mut mut_outcome_shares, outcome_index, new_shares);
 
-    // Convert to basis points (0-10000)
-    let prob_bps = (prob_u64 * 10000) / 1_000_000_000;
-    prob_bps
+    let new_cost = calculate_lmsr_cost_with_shares(market, &mut_outcome_shares);
+
+    if (new_cost > current_cost) {
+        new_cost - current_cost
+    } else {
+        1
+    }
+}
+
+/// Calculate probability for an outcome: P(i) = e^(q_i/b) / sum(e^(q_j/b))
+fun calculate_probability(market: &SealedLMSRMarket, outcome_index: u64): u64 {
+    let b_fixed = math::to_fixed_from_mist(market.liquidity_param);
+    let q_i = *vec_map::get(&market.outcome_shares, &outcome_index);
+    let q_i_fixed = math::to_fixed_from_mist(q_i);
+    let q_i_over_b = math::fp_div(q_i_fixed, b_fixed);
+    let exp_qi = math::exp(q_i_over_b);
+
+    let mut sum_exp = 0u128;
+    let mut i = 0;
+    while (i < market.outcome_count) {
+        let q_j = *vec_map::get(&market.outcome_shares, &i);
+        let q_j_fixed = math::to_fixed_from_mist(q_j);
+        let q_j_over_b = math::fp_div(q_j_fixed, b_fixed);
+        let exp_qj = math::exp(q_j_over_b);
+        sum_exp = sum_exp + exp_qj;
+        i = i + 1;
+    };
+
+    // Return as basis points (0-10000)
+    let prob_fixed = math::fp_div(exp_qi, sum_exp);
+    math::from_fixed((prob_fixed * 10000) / math::precision())
+}
+
+/// Calculate all outcome probabilities
+fun calculate_all_probabilities(market: &SealedLMSRMarket): vector<u64> {
+    let mut probabilities = vector::empty<u64>();
+    let mut i = 0;
+    while (i < market.outcome_count) {
+        let prob = calculate_probability(market, i);
+        vector::push_back(&mut probabilities, prob);
+        i = i + 1;
+    };
+    probabilities
 }
 
 // ========== View Functions ==========
 
-public fun get_market_state(market: &SealedLMSRMarket): (u64, u64, u64, bool) {
-    (market.q_yes, market.q_no, calculate_probability(market.q_yes, market.q_no), market.is_resolved)
+/// Get all outcome probabilities
+public fun get_probabilities(market: &SealedLMSRMarket): vector<u64> {
+    calculate_all_probabilities(market)
 }
 
-public fun get_user_shares(market: &SealedLMSRMarket, user: address): (u64, u64) {
-    let yes = if (table::contains(&market.yes_shares, user)) {
-        *table::borrow(&market.yes_shares, user)
-    } else {
-        0
+/// Get probability for specific outcome
+public fun get_probability(market: &SealedLMSRMarket, outcome_index: u64): u64 {
+    calculate_probability(market, outcome_index)
+}
+
+/// Get user shares for specific outcome
+public fun get_user_shares(
+    market: &SealedLMSRMarket,
+    user: address,
+    outcome_index: u64,
+): u64 {
+    if (!table::contains(&market.user_positions, user)) {
+        return 0
     };
 
-    let no = if (table::contains(&market.no_shares, user)) {
-        *table::borrow(&market.no_shares, user)
+    let user_pos = table::borrow(&market.user_positions, user);
+    if (vec_map::contains(user_pos, &outcome_index)) {
+        *vec_map::get(user_pos, &outcome_index)
     } else {
         0
-    };
+    }
+}
 
-    (yes, no)
+/// Get all user shares across outcomes
+public fun get_all_user_shares(market: &SealedLMSRMarket, user: address): vector<u64> {
+    let mut shares = vector::empty<u64>();
+    let mut i = 0;
+    while (i < market.outcome_count) {
+        let user_shares = get_user_shares(market, user, i);
+        vector::push_back(&mut shares, user_shares);
+        i = i + 1;
+    };
+    shares
+}
+
+/// Check if market is resolved
+public fun is_resolved(market: &SealedLMSRMarket): bool {
+    market.is_resolved
+}
+
+/// Get outcome count
+public fun get_outcome_count(market: &SealedLMSRMarket): u64 {
+    market.outcome_count
+}
+
+/// Get outcome names
+public fun get_outcomes(market: &SealedLMSRMarket): vector<String> {
+    market.outcomes
+}
+
+// ========== Convenience Functions for Binary Markets ==========
+
+/// Create a binary (YES/NO) sealed market
+public fun create_binary_sealed_market(
+    statement: String,
+    close_time: u64,
+    resolve_time: u64,
+    walrus_cid: String,
+    liquidity_param: u64,
+    initial_funding: Coin<SUI>,
+    key_servers: vector<address>,
+    public_keys: vector<vector<u8>>,
+    threshold: u8,
+    ctx: &mut TxContext,
+) {
+    let outcomes = vector[
+        std::string::utf8(b"YES"),
+        std::string::utf8(b"NO"),
+    ];
+    create_sealed_market(
+        statement,
+        outcomes,
+        close_time,
+        resolve_time,
+        walrus_cid,
+        liquidity_param,
+        initial_funding,
+        key_servers,
+        public_keys,
+        threshold,
+        ctx,
+    );
+}
+
+/// Get YES probability for binary market
+public fun get_yes_probability(market: &SealedLMSRMarket): u64 {
+    assert!(market.outcome_count == 2, EInvalidOutcome);
+    calculate_probability(market, 0)
+}
+
+/// Get NO probability for binary market
+public fun get_no_probability(market: &SealedLMSRMarket): u64 {
+    assert!(market.outcome_count == 2, EInvalidOutcome);
+    calculate_probability(market, 1)
+}
+
+/// Get user YES shares for binary market
+public fun get_user_yes_shares(market: &SealedLMSRMarket, user: address): u64 {
+    assert!(market.outcome_count == 2, EInvalidOutcome);
+    get_user_shares(market, user, 0)
+}
+
+/// Get user NO shares for binary market
+public fun get_user_no_shares(market: &SealedLMSRMarket, user: address): u64 {
+    assert!(market.outcome_count == 2, EInvalidOutcome);
+    get_user_shares(market, user, 1)
+}
+
+/// Resolve binary sealed market with boolean outcome
+public fun resolve_binary_sealed_market(
+    oracle_cap: &OracleCapability,
+    market: &mut SealedLMSRMarket,
+    outcome: bool, // true = YES wins, false = NO wins
+    ctx: &mut TxContext,
+) {
+    assert!(market.outcome_count == 2, EInvalidOutcome);
+    let winning_index = if (outcome) { 0 } else { 1 };
+    resolve_sealed_market(oracle_cap, market, winning_index, ctx);
 }
 
 #[test_only]
