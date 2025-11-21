@@ -194,23 +194,23 @@ span:lang(el),
 
 @layer base {
   :root {
-    /* Brutalist Light Mode - Soft warm white background, Black text */
-    --background: 30 8% 94%;
+    /* Brutalist Light Mode - Cream background, Black text */
+    --background: 35 15% 96%;
     --foreground: 0 0% 0%;
 
-    --card: 30 8% 94%;
+    --card: 35 15% 96%;
     --card-foreground: 0 0% 0%;
 
-    --popover: 30 8% 94%;
+    --popover: 35 15% 96%;
     --popover-foreground: 0 0% 0%;
 
     --primary: 0 0% 0%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 0 0% 95%;
+    --secondary: 35 12% 95%;
     --secondary-foreground: 0 0% 0%;
 
-    --muted: 0 0% 90%;
+    --muted: 35 10% 92%;
     --muted-foreground: 0 0% 40%;
 
     --accent: 0 0% 0%;
@@ -237,7 +237,7 @@ span:lang(el),
 
     --radius: 0.125rem;
 
-    --brutalist-bg: hsl(30, 8%, 94%);
+    --brutalist-bg: hsl(35, 15%, 96%);
     --brutalist-fg: hsl(0, 0%, 0%);
 
     /* Level 4 Styling Variables - Centralized for easy modification */

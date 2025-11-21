@@ -5,10 +5,10 @@ module aletheia::admin_tests;
 use sui::test_scenario::{Self as ts, Scenario};
 use aletheia::admin::{Self, AdminRegistry};
 
-const SUPER_ADMIN: address = @0xSUPER;
-const ADMIN1: address = @0xADMIN1;
-const ADMIN2: address = @0xADMIN2;
-const USER: address = @0xUSER;
+const SUPER_ADMIN: address = @0x1;
+const ADMIN1: address = @0x2;
+const ADMIN2: address = @0x3;
+const USER: address = @0x4;
 
 /// Test: Initialize admin registry
 #[test]

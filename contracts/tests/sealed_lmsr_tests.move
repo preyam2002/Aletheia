@@ -29,9 +29,9 @@ fun test_create_sealed_market() {
 
         // Key servers setup
         let mut key_servers = vector::empty();
-        vector::push_back(&mut key_servers, @0xKEY1);
-        vector::push_back(&mut key_servers, @0xKEY2);
-        vector::push_back(&mut key_servers, @0xKEY3);
+        vector::push_back(&mut key_servers, @0x10);
+        vector::push_back(&mut key_servers, @0x11);
+        vector::push_back(&mut key_servers, @0x12);
 
         // Mock public keys (48 bytes each for BLS12-381 G1)
         let mut public_keys = vector::empty();
@@ -91,7 +91,7 @@ fun test_sealed_market_state() {
     ts::next_tx(&mut scenario, ADMIN);
     {
         let liquidity_param = 100_000_000_000;
-        let key_servers = vector[@0xKEY1];
+        let key_servers = vector[@0x10];
         let public_keys = vector[vector[1u8, 2u8, 3u8]];
 
         let funding = coin::mint_for_testing<SUI>(200_000_000_000, ts::ctx(&mut scenario));

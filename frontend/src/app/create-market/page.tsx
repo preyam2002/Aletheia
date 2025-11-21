@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AlertCircle, Binary, Target, Shield } from "lucide-react";
+import { AlertCircle, Binary, Target, Shield, TrendingUp } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { UnifiedMarketForm } from "@/components/UnifiedMarketForm";
 import { useAdmin } from "@/contexts/AdminContext";
