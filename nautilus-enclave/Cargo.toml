@@ -1,0 +1,46 @@
+[package]
+name = "aletheia-enclave"
+version = "0.1.0"
+edition = "2021"
+description = "Nautilus TEE enclave for private LMSR prediction markets"
+
+[dependencies]
+# Web framework
+axum = { version = "0.7", features = ["macros"] }
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.5", features = ["cors"] }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+bcs = "0.1"
+
+# Cryptography
+ed25519-dalek = { version = "2", features = ["serde", "rand_core"] }
+rand = "0.8"
+sha2 = "0.10"
+
+# Sui SDK
+sui-sdk = { git = "https://github.com/MystenLabs/sui.git", branch = "main" }
+sui-types = { git = "https://github.com/MystenLabs/sui.git", branch = "main" }
+
+# HTTP client for SEAL
+reqwest = { version = "0.11", features = ["json"] }
+
+# Async
+async-trait = "0.1"
+futures = "0.3"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Error handling
+anyhow = "1"
+thiserror = "1"
+
+# Environment
+dotenvy = "0.15"
+
+[dev-dependencies]
+tokio-test = "0.4"
