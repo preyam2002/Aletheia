@@ -91,6 +91,7 @@ export default function GraphPage() {
   const [sellingSide, setSellingSide] = useState<boolean>(true); // true = YES
   const [isBuying, setIsBuying] = useState(false);
   const [isSelling, setIsSelling] = useState(false);
+  const [isRedeeming, setIsRedeeming] = useState(false);
 
   // User position state
   const [userYesShares, setUserYesShares] = useState<number>(0);
@@ -106,6 +107,7 @@ export default function GraphPage() {
   const [userOutcomeShares, setUserOutcomeShares] = useState<{
     [key: number]: { shares: number; totalCost: number };
   }>({});
+  const [userWinningShares, setUserWinningShares] = useState<number>(0);
 
   const isFavorited = marketId ? isFavorite(marketId) : false;
 
@@ -346,6 +348,42 @@ export default function GraphPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [market?.id, isMultiOutcomeMarket, account]);
+
+  // Check for winning shares when market is resolved
+  useEffect(() => {
+    if (!market || !account || !isResolved) {
+      setUserWinningShares(0);
+      return;
+    }
+
+    if (isMultiOutcomeMarket && market.winningOutcomeIndex !== undefined) {
+      // Multi-outcome market - check if user has shares in winning outcome
+      const winningShares = userOutcomeShares[market.winningOutcomeIndex];
+      if (winningShares && winningShares.shares > 0) {
+        // Convert to MIST for consistency
+        setUserWinningShares(Math.floor(winningShares.shares * 1_000_000_000));
+      } else {
+        setUserWinningShares(0);
+      }
+    } else if (isBinaryMarket && market.outcome !== undefined) {
+      // Binary market - check YES or NO shares
+      const winningShares = market.outcome ? userYesShares : userNoShares;
+      if (winningShares > 0) {
+        setUserWinningShares(Math.floor(winningShares * 1_000_000_000));
+      } else {
+        setUserWinningShares(0);
+      }
+    }
+  }, [
+    market,
+    account,
+    isResolved,
+    isMultiOutcomeMarket,
+    isBinaryMarket,
+    userOutcomeShares,
+    userYesShares,
+    userNoShares,
+  ]);
 
   // Calculate current probabilities - handle both binary and multi-outcome markets
   let currentYes = 50;
@@ -646,6 +684,58 @@ export default function GraphPage() {
     showToast(
       isFavorited ? "Removed from favorites" : "Added to favorites",
       "success"
+    );
+  };
+
+  const handleRedeem = () => {
+    if (!account) {
+      showToast("Please connect your wallet", "error");
+      return;
+    }
+
+    if (!isResolved) {
+      showToast("Market must be resolved before redeeming", "error");
+      return;
+    }
+
+    if (userWinningShares === 0) {
+      showToast("You have no winning shares to redeem", "error");
+      return;
+    }
+
+    setIsRedeeming(true);
+
+    const tx = new Transaction();
+    tx.setGasBudget(20_000_000); // 0.02 SUI
+
+    tx.moveCall({
+      target: `${PACKAGE_ID}::lmsr_market::redeem`,
+      arguments: [tx.object(marketId)],
+    });
+
+    signAndExecute(
+      { transaction: tx },
+      {
+        onSuccess: () => {
+          const sharesSui = (userWinningShares / 1_000_000_000).toFixed(4);
+          showToast(`Successfully redeemed ${sharesSui} SUI!`, "success");
+          setUserWinningShares(0);
+          // Refresh data
+          fetchMarket();
+          if (isMultiOutcomeMarket) {
+            fetchMultiOutcomeUserPositions();
+          } else {
+            fetchUserPosition();
+          }
+        },
+        onError: (error) => {
+          console.error("Error redeeming shares:", error);
+          showTransactionError(error, "Transaction Failed - Redeem Shares");
+        },
+        onSettled: () => {
+          setIsRedeeming(false);
+        },
+      }
     );
   };
 
@@ -1593,6 +1683,61 @@ export default function GraphPage() {
         </motion.div>
       )}
 
+      {/* Redeem Winning Shares */}
+      {isResolved && account && userWinningShares > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.3 }}
+          className="mb-6"
+        >
+          <Card className="shadow-xl2xl transition-shadow duration-300 border-green-500/30">
+            <CardHeader>
+              <CardTitle className="text-xl md:text-2xl font-bold flex items-center gap-2">
+                <Target className="w-6 h-6 text-green-500" />
+                Redeem Winning Shares
+              </CardTitle>
+              <p className="text-sm text-muted-foreground mt-1">
+                {isMultiOutcomeMarket
+                  ? `Congratulations! You can redeem your winning shares for ${market.outcomes?.[market.winningOutcomeIndex || 0] || "the winning outcome"}.`
+                  : `Congratulations! You can redeem your ${market.outcome ? "YES" : "NO"} shares.`}
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between p-4 bg-green-500/10 rounded-lg border border-green-500/20">
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-1">
+                      Winning Shares
+                    </p>
+                    <p className="text-2xl font-bold text-green-600">
+                      {(userWinningShares / 1_000_000_000).toFixed(4)} SUI
+                    </p>
+                  </div>
+                  <Button
+                    onClick={handleRedeem}
+                    disabled={isRedeeming}
+                    className="bg-green-600 hover:bg-green-700 min-h-12 px-6"
+                  >
+                    {isRedeeming ? (
+                      <span className="flex items-center gap-2">
+                        <Spinner size="sm" />
+                        Redeeming...
+                      </span>
+                    ) : (
+                      `Redeem ${(userWinningShares / 1_000_000_000).toFixed(4)} SUI`
+                    )}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground text-center">
+                  Winning shares are redeemable 1:1 for SUI
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
       {/* Market Resolution - Commented out for now */}
       {/* {isClosed && !isResolved && (
           <motion.div
@@ -1634,7 +1779,11 @@ export default function GraphPage() {
         <AIMarketAdvice
           marketId={marketId}
           statement={market.statement}
-          currentProbability={market.probabilityYes}
+          currentProbability={
+            isMultiOutcomeMarket && outcomeProbabilities.length > 0
+              ? Math.max(...outcomeProbabilities) // Use highest probability for multi-outcome
+              : market.probabilityYes || 5000
+          }
         />
       </motion.div>
 
