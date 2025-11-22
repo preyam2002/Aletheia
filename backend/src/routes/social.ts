@@ -311,7 +311,7 @@ router.get('/recommended-markets/:address', async (req, res) => {
 
     // Count trades per market
     const marketCounts: { [key: string]: { count: number; traders: Set<string> } } = {};
-    recentTrades.forEach((trade: ITrade) => {
+    recentTrades.forEach((trade) => {
       if (trade.marketId) {
         if (!marketCounts[trade.marketId]) {
           marketCounts[trade.marketId] = { count: 0, traders: new Set() };

@@ -21,13 +21,15 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { Plus, X, AlertCircle, Lock, Shield } from "lucide-react";
+import { Plus, X, AlertCircle, Shield } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { MediaUploadWithMetadata } from "./MediaUploadWithMetadata";
 import { type MediaMetadata, formatMetadataForDisplay } from "@/lib/mediaMetadata";
 import { encryptEvidence } from "@/lib/seal";
 import { suiClient } from "@/lib/suiClient";
 import { useSuiClient } from "@mysten/dapp-kit";
+import { MARKET_CATEGORIES } from "@/lib/categories";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export function UnifiedMarketForm() {
   const account = useCurrentAccount();
@@ -36,15 +38,29 @@ export function UnifiedMarketForm() {
   const { isAdmin } = useAdmin();
   const suiClientInstance = useSuiClient();
 
+  // Calculate default dates: close in 10 minutes, resolve in 15 minutes
+  const getDefaultDates = () => {
+    const now = new Date();
+    const closeDate = new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes from now
+    const resolveDate = new Date(now.getTime() + 15 * 60 * 1000); // 15 minutes from now
+    return {
+      closeTime: closeDate.toISOString(),
+      resolveTime: resolveDate.toISOString(),
+    };
+  };
+
   const [marketType, setMarketType] = useState<"text" | "media">("text");
-  const [isSealed, setIsSealed] = useState(false);
-  const [formData, setFormData] = useState({
-    statement: "",
-    closeTime: "",
-    resolveTime: "",
-    evidence: "",
-    liquidityParam: "1000",
-    initialFunding: "700",
+  const [formData, setFormData] = useState(() => {
+    const dates = getDefaultDates();
+    return {
+      statement: "",
+      category: "other", // Default category
+      closeTime: dates.closeTime,
+      resolveTime: dates.resolveTime,
+      evidence: "",
+      liquidityParam: "1", // Default b=1
+      initialFunding: "1", // Default sui=1
+    };
   });
 
   // Outcomes for multi-outcome markets (empty for binary YES/NO)
@@ -74,16 +90,18 @@ export function UnifiedMarketForm() {
       const durationDays = duration ? parseInt(duration) : 30;
       const closeDate = new Date();
       closeDate.setDate(closeDate.getDate() + durationDays);
+      closeDate.setHours(23, 59, 0, 0); // Default to end of day
 
       const resolveDate = new Date(closeDate);
       resolveDate.setDate(resolveDate.getDate() + 7);
+      resolveDate.setHours(23, 59, 0, 0); // Default to end of day
 
       setFormData(prev => ({
         ...prev,
         statement: statement,
         evidence: description || "",
-        closeTime: closeDate.toISOString().split('T')[0],
-        resolveTime: resolveDate.toISOString().split('T')[0],
+        closeTime: closeDate.toISOString(),
+        resolveTime: resolveDate.toISOString(),
       }));
 
       showToast("Form pre-filled from AI suggestion", "success");
@@ -132,20 +150,18 @@ export function UnifiedMarketForm() {
         return;
       }
 
-      // Convert dates to milliseconds
+      // Convert datetime strings to milliseconds
       const closeDate = new Date(formData.closeTime);
       const resolveDate = new Date(formData.resolveTime);
 
       if (isNaN(closeDate.getTime()) || isNaN(resolveDate.getTime())) {
-        showToast("Invalid date selected. Please select valid dates", "error");
+        showToast("Invalid date/time selected. Please select valid dates and times", "error");
         setIsSubmitting(false);
         return;
       }
 
-      closeDate.setHours(23, 59, 59, 999);
+      // Use the selected datetime directly (no need to override hours)
       const closeTime = closeDate.getTime();
-
-      resolveDate.setHours(23, 59, 59, 999);
       const resolveTime = resolveDate.getTime();
 
       if (isNaN(closeTime) || isNaN(resolveTime)) {
@@ -218,6 +234,7 @@ export function UnifiedMarketForm() {
 
         evidenceData = JSON.stringify({
           statement: formData.statement,
+          category: formData.category,
           marketType: isMultiOutcome ? "MULTI_OUTCOME_MEDIA" : "MEDIA_VERIFICATION",
           mediaType: mediaFile.type,
           mediaBlobId: mediaBlobId,
@@ -231,6 +248,7 @@ export function UnifiedMarketForm() {
         // Regular text market
         evidenceData = JSON.stringify({
           statement: formData.statement,
+          category: formData.category,
           evidence: formData.evidence,
           outcomes: isMultiOutcome ? filledOutcomes : undefined,
           creator: account.address,
@@ -254,14 +272,32 @@ export function UnifiedMarketForm() {
       const tx = new Transaction();
 
       // Split SUI for initial funding
-      const liquidityParam = parseInt(formData.liquidityParam, 10);
+      const liquidityParamInput = parseFloat(formData.liquidityParam);
       const initialFundingAmount = parseFloat(formData.initialFunding);
 
-      if (isNaN(liquidityParam) || liquidityParam <= 0) {
+      const MIN_LIQUIDITY_INPUT = 0.001; // 0.001 SUI minimum
+      const MAX_LIQUIDITY_INPUT = 10_000; // 10,000 SUI maximum
+
+      if (isNaN(liquidityParamInput) || liquidityParamInput <= 0) {
         showToast("Invalid liquidity parameter. Please enter a valid number", "error");
         setIsSubmitting(false);
         return;
       }
+
+      if (liquidityParamInput < MIN_LIQUIDITY_INPUT) {
+        showToast(`Liquidity parameter must be at least ${MIN_LIQUIDITY_INPUT}`, "error");
+        setIsSubmitting(false);
+        return;
+      }
+
+      if (liquidityParamInput > MAX_LIQUIDITY_INPUT) {
+        showToast(`Liquidity parameter cannot exceed ${MAX_LIQUIDITY_INPUT}`, "error");
+        setIsSubmitting(false);
+        return;
+      }
+
+      // Convert to MIST (multiply by 1,000,000,000)
+      const liquidityParam = Math.floor(liquidityParamInput * 1_000_000_000);
 
       if (isNaN(initialFundingAmount) || initialFundingAmount <= 0) {
         showToast("Invalid initial funding amount. Please enter a valid number", "error");
@@ -282,112 +318,19 @@ export function UnifiedMarketForm() {
       // Set gas budget
       tx.setGasBudget(20_000_000); // 0.02 SUI
 
-      if (isMultiOutcome) {
-        // Create multi-outcome market
-        // Note: Requires AdminCap - will fail if user doesn't have it
-        tx.moveCall({
-          target: `${PACKAGE_ID}::multi_outcome_lmsr::create_market`,
-          arguments: [
-            tx.pure.string(formData.statement),
-            tx.pure.vector('string', filledOutcomes),
-            tx.pure.u64(closeTime),
-            tx.pure.u64(resolveTime),
-            tx.pure.string(walrusBlobId),
-            tx.pure.u64(liquidityParam),
-            tx.pure.string("general"),
-            fundingCoin,
-          ],
-        });
-      } else {
-        // Create binary market
-        if (isSealed) {
-          // Create sealed binary market with SEAL encryption
-          try {
-            setCurrentStep("Fetching SEAL key servers...");
-            const { getAllowlistedKeyServers, retrieveKeyServers } = await import('@mysten/seal');
-            
-            const network = process.env.NEXT_PUBLIC_SUI_NETWORK || 'testnet';
-            const sealNetwork = network === 'mainnet' ? 'mainnet' : 'testnet';
-            
-            const keyServerObjectIds = getAllowlistedKeyServers(sealNetwork as any);
-            const keyServers = await retrieveKeyServers({
-              objectIds: keyServerObjectIds,
-              client: suiClientInstance,
-            });
-
-            if (keyServers.length === 0) {
-              throw new Error('No SEAL key servers available');
-            }
-
-            // Extract key server addresses and public keys
-            const keyServerAddresses: string[] = [];
-            const publicKeys: Uint8Array[] = [];
-            const serversToUse = Math.min(3, keyServers.length);
-            const threshold = Math.min(parseInt(formData.liquidityParam) > 0 ? 2 : 1, serversToUse);
-
-            for (let i = 0; i < serversToUse; i++) {
-              const objectIdBytes = keyServerObjectIds[i];
-              const objectIdHex = Array.from(objectIdBytes)
-                .map(b => b.toString(16).padStart(2, '0'))
-                .join('');
-              keyServerAddresses.push('0x' + objectIdHex);
-
-              const server = keyServers[i];
-              let publicKey: Uint8Array | undefined;
-              
-              if ('publicKey' in server && server.publicKey instanceof Uint8Array) {
-                publicKey = server.publicKey;
-              } else if ('public_key' in server && server.public_key instanceof Uint8Array) {
-                publicKey = server.public_key;
-              } else if ('key' in server && server.key instanceof Uint8Array) {
-                publicKey = server.key;
-              }
-
-              if (!publicKey || publicKey.length !== 48) {
-                throw new Error(`Failed to extract valid public key from key server at index ${i}`);
-              }
-
-              publicKeys.push(publicKey);
-            }
-
-            // Use sealed_lmsr package if available, otherwise fall back to main package
-            const SEALED_PACKAGE_ID = process.env.NEXT_PUBLIC_SEALED_LMSR_PACKAGE_ID || PACKAGE_ID;
-            
-            tx.moveCall({
-              target: `${SEALED_PACKAGE_ID}::sealed_lmsr::create_binary_sealed_market`,
-              arguments: [
-                tx.pure.string(formData.statement),
-                tx.pure.u64(closeTime),
-                tx.pure.u64(resolveTime),
-                tx.pure.string(walrusBlobId),
-                tx.pure.u64(liquidityParam),
-                fundingCoin,
-                tx.pure.vector('address', keyServerAddresses),
-                tx.pure.vector('vector<u8>', publicKeys.map(pk => Array.from(pk))),
-                tx.pure.u8(threshold),
-              ],
-            });
-          } catch (error: any) {
-            console.error('Error setting up sealed market:', error);
-            showToast(`Failed to create sealed market: ${error.message || 'Unknown error'}`, "error");
-            setIsSubmitting(false);
-            return;
-          }
-        } else {
-          // Regular binary market
-          tx.moveCall({
-            target: `${PACKAGE_ID}::lmsr_simple::create_market`,
-            arguments: [
-              tx.pure.string(formData.statement),
-              tx.pure.u64(closeTime),
-              tx.pure.u64(resolveTime),
-              tx.pure.string(walrusBlobId),
-              tx.pure.u64(liquidityParam),
-              fundingCoin,
-            ],
-          });
-        }
-      }
+      // Create market using unified function
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_market::create_market`,
+        arguments: [
+          tx.pure.string(formData.statement),
+          tx.pure.vector('string', isMultiOutcome ? filledOutcomes : ["YES", "NO"]),
+          tx.pure.u64(closeTime),
+          tx.pure.u64(resolveTime),
+          tx.pure.string(walrusBlobId),
+          tx.pure.u64(liquidityParam),
+          fundingCoin,
+        ],
+      });
 
       setCurrentStep("Waiting for wallet approval...");
       setUploadProgress(80);
@@ -401,18 +344,19 @@ export function UnifiedMarketForm() {
             showToast(`${isMultiOutcome ? 'Multi-outcome' : 'Binary'} market created successfully!`, "success");
 
             // Reset form
+            const resetDates = getDefaultDates();
             setFormData({
               statement: "",
-              closeTime: "",
-              resolveTime: "",
+              category: "other",
+              closeTime: resetDates.closeTime,
+              resolveTime: resetDates.resolveTime,
               evidence: "",
-              liquidityParam: "1000",
-              initialFunding: "700",
+              liquidityParam: "1",
+              initialFunding: "1",
             });
             setOutcomes([]);
             setMediaFile(null);
             setMediaMetadata(null);
-            setIsSealed(false);
 
             setTimeout(() => {
               setIsSubmitting(false);
@@ -502,7 +446,7 @@ export function UnifiedMarketForm() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="evidence">Evidence / Context</Label>
+                <Label htmlFor="evidence">Rules</Label>
                 <Textarea
                   id="evidence"
                   value={formData.evidence}
@@ -514,6 +458,28 @@ export function UnifiedMarketForm() {
                   disabled={isSubmitting || !isAdmin}
                   rows={4}
                 />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="category">Category</Label>
+                <Select
+                  value={formData.category}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, category: value })
+                  }
+                  disabled={isSubmitting || !isAdmin}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MARKET_CATEGORIES.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.id}>
+                        {cat.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </TabsContent>
 
@@ -534,6 +500,28 @@ export function UnifiedMarketForm() {
                 <p className="text-xs text-muted-foreground">
                   What claim are you making about the authenticity of this media?
                 </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="media-category">Category</Label>
+                <Select
+                  value={formData.category}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, category: value })
+                  }
+                  disabled={isSubmitting || !isAdmin}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MARKET_CATEGORIES.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.id}>
+                        {cat.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <MediaUploadWithMetadata
@@ -613,11 +601,11 @@ export function UnifiedMarketForm() {
                 placeholder="1000"
                 required
                 disabled={isSubmitting || !isAdmin}
-                min="0"
-                step="0.001"
+                min="1"
+                step="1"
               />
               <p className="text-xs text-muted-foreground">
-                Higher = more liquidity, more subsidy needed
+                Min: 1 | Max: 10,000,000 (automatically converted to MIST)
               </p>
             </div>
 
@@ -644,22 +632,23 @@ export function UnifiedMarketForm() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="closeTime">Close Date (Trading Stops)</Label>
+              <Label htmlFor="closeTime">Close Date & Time (Trading Stops)</Label>
               <DatePicker
                 id="closeTime"
                 value={formData.closeTime}
                 onChange={(value) =>
                   setFormData({ ...formData, closeTime: value })
                 }
-                placeholder="Select close date"
+                placeholder="Select close date and time"
                 required
                 disabled={isSubmitting || !isAdmin}
+                showTimeSelect={true}
               />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="resolveTime">
-                Resolve Date (Oracle Resolves)
+                Resolve Date & Time (Oracle Resolves)
               </Label>
               <DatePicker
                 id="resolveTime"
@@ -667,37 +656,14 @@ export function UnifiedMarketForm() {
                 onChange={(value) =>
                   setFormData({ ...formData, resolveTime: value })
                 }
-                placeholder="Select resolve date"
+                placeholder="Select resolve date and time"
                 required
                 disabled={isSubmitting || !isAdmin}
+                showTimeSelect={true}
               />
             </div>
           </div>
 
-          {/* Sealed Market Option (only for binary markets) */}
-          {isBinary && (
-            <div className="flex items-center space-x-2 p-4 border rounded-lg">
-              <Checkbox
-                id="sealed"
-                checked={isSealed}
-                onCheckedChange={(checked) => setIsSealed(checked as boolean)}
-                disabled={isSubmitting || !isAdmin}
-              />
-              <div className="flex-1">
-                <label
-                  htmlFor="sealed"
-                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 flex items-center gap-2"
-                >
-                  <Lock className="h-4 w-4" />
-                  Create as Sealed Market (Private Trading)
-                  <Badge variant="secondary" className="text-[10px]">Coming Soon</Badge>
-                </label>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Encrypt trade details on-chain for privacy using SEAL
-                </p>
-              </div>
-            </div>
-          )}
 
           {isSubmitting && (
             <div className="space-y-2 mb-4">
@@ -717,7 +683,6 @@ export function UnifiedMarketForm() {
               <li>• Max Loss: ~{maxLoss} SUI</li>
               <li>• Initial Funding: {formData.initialFunding} SUI</li>
               {isBinary && <li>• Automatic price balancing (YES + NO = 100%)</li>}
-              {isSealed && <li>• Private trading with SEAL encryption</li>}
             </ul>
           </div>
 

@@ -179,6 +179,12 @@ export function MarketList({ leftAction }: MarketListProps) {
             );
           } else if (marketType === "multi-outcome") {
             // Multi-outcome market card
+            const outcomeCount = (market as any).outcomeCount || (market as any).outcomes?.length || 0;
+            // For now, use equal probability distribution as fallback
+            // TODO: Backend should store per-outcome probabilities
+            const equalProb = outcomeCount > 0 ? Math.round(10000 / outcomeCount) : 0;
+            const probabilities = Array(outcomeCount).fill(equalProb);
+            
             return (
               <MultiOutcomeMarketCard
                 key={market.id}
@@ -187,15 +193,13 @@ export function MarketList({ leftAction }: MarketListProps) {
                   statement: market.statement,
                   creator: market.creator,
                   outcomes: (market as any).outcomes || [],
-                  outcomeCount:
-                    (market as any).outcomeCount ||
-                    (market as any).outcomes?.length ||
-                    0,
+                  outcomeCount,
                   closeTime: market.closeTime,
                   isResolved: market.isResolved,
                   winningOutcomeIndex: (market as any).winningOutcomeIndex,
                   marketType: "multi-outcome",
                 }}
+                probabilities={probabilities}
               />
             );
           } else {

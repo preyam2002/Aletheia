@@ -1,7 +1,7 @@
 import express from 'express';
 import Trade from '../models/Trade';
 import Market from '../models/Market';
-import { SuiClient } from '@mysten/sui/client';
+import { Position } from '../models/Position';
 
 const router = express.Router();
 
@@ -9,17 +9,44 @@ const router = express.Router();
 router.get('/:address/earnings', async (req, res) => {
   try {
     const { address } = req.params;
-    const SUI_RPC_URL = process.env.SUI_RPC_URL || 'https://fullnode.testnet.sui.io:443';
-    const client = new SuiClient({ url: SUI_RPC_URL });
 
-    // Get all trades for this user
+    // Get all trades for this user to calculate total cost
     const trades = await Trade.find({ trader: address }).sort({ timestamp: 1 });
-
-    // Get all resolved markets
-    const resolvedMarkets = await Market.find({ isResolved: true }).sort({ createdAt: 1 });
-
-    // Calculate costs and potential earnings
+    
+    // Calculate total cost from all trades (in MIST - smallest SUI units)
     let totalCost = 0;
+    const marketCosts: Record<string, number> = {};
+    
+    for (const trade of trades) {
+      // For sell trades, cost is negative (refund), so we need to track net cost
+      if (trade.isSell) {
+        marketCosts[trade.marketId] = (marketCosts[trade.marketId] || 0) - trade.cost;
+        totalCost -= trade.cost; // Subtract refund from total cost
+      } else {
+        marketCosts[trade.marketId] = (marketCosts[trade.marketId] || 0) + trade.cost;
+        totalCost += trade.cost;
+      }
+    }
+
+    // Get all resolved positions for this user
+    const resolvedPositions = await Position.find({
+      trader: address,
+      marketStatus: 'resolved',
+    });
+
+    // Get all markets where user has positions (resolved or not)
+    const marketIds = new Set<string>();
+    resolvedPositions.forEach(p => marketIds.add(p.marketId));
+    trades.forEach(t => marketIds.add(t.marketId));
+    
+    const markets = await Market.find({
+      marketId: { $in: Array.from(marketIds) },
+    });
+
+    const marketMap = new Map<string, typeof markets[0]>();
+    markets.forEach(m => marketMap.set(m.marketId, m));
+
+    // Calculate earnings from resolved positions
     let totalEarnings = 0;
     const earningsHistory: Array<{
       timestamp: number;
@@ -31,123 +58,180 @@ router.get('/:address/earnings', async (req, res) => {
       cumulative: number;
     }> = [];
 
-    let cumulativeEarnings = 0;
+    // Group positions by market to handle multiple positions in same market
+    const marketResults = new Map<string, {
+      cost: number;
+      earnings: number;
+      net: number;
+      statement: string;
+      resolveTime: number;
+    }>();
 
-    // Process trades to calculate costs
-    const marketCosts: Record<string, number> = {};
-    const marketShares: Record<string, { yes: number; no: number }> = {};
-
-    for (const trade of trades) {
-      if (!marketCosts[trade.marketId]) {
-        marketCosts[trade.marketId] = 0;
-        marketShares[trade.marketId] = { yes: 0, no: 0 };
+    // Process resolved positions
+    for (const position of resolvedPositions) {
+      const market = marketMap.get(position.marketId);
+      if (!market || !market.isResolved) {
+        continue;
       }
-      marketCosts[trade.marketId] += trade.cost;
-      totalCost += trade.cost;
 
-      if (trade.outcomeIndex === 0) {
-        marketShares[trade.marketId].yes += trade.quantity;
+      // Derive outcome from winningOutcomeIndex if outcome is not set
+      const marketOutcome = market.outcome !== undefined 
+        ? market.outcome 
+        : (market.winningOutcomeIndex === 0 ? true : market.winningOutcomeIndex === 1 ? false : undefined);
+
+      if (marketOutcome === undefined || marketOutcome === null) {
+        // Market resolved but no clear outcome - assume no payout
+        // Use position.totalCost if available, otherwise fall back to trades
+        const isInMist = position.totalCost > 1000;
+        const conversionFactor = isInMist ? 1_000_000_000 : 1;
+        const costFromPosition = position.totalCost / conversionFactor;
+        const costFromTrades = (marketCosts[position.marketId] || 0) / 1_000_000_000;
+        const cost = costFromPosition > 0 ? costFromPosition : costFromTrades;
+        
+        if (!marketResults.has(position.marketId)) {
+          marketResults.set(position.marketId, {
+            cost,
+            earnings: 0,
+            net: -cost,
+            statement: position.statement || market.statement,
+            resolveTime: market.resolveTime || market.createdAt,
+          });
+        }
+        continue;
+      }
+
+      // Check if user's position matches outcome
+      const userWon =
+        (position.position === 'YES' && marketOutcome === true) ||
+        (position.position === 'NO' && marketOutcome === false);
+
+      // Determine if values are in MIST or SUI
+      // If totalCost is very large (> 1000), it's likely in MIST, otherwise in SUI
+      const isInMist = position.totalCost > 1000;
+      const conversionFactor = isInMist ? 1_000_000_000 : 1;
+
+      let earnings = 0;
+      if (userWon) {
+        // User won - they get their shares redeemed at face value (1 SUI per share)
+        // Convert shares to SUI if needed
+        const sharesInSui = position.shares / conversionFactor;
+        earnings = sharesInSui;
+      }
+
+      // Use position.totalCost as source of truth, convert to SUI if needed
+      const costInSui = position.totalCost / conversionFactor;
+
+      // Get or initialize market result
+      const existing = marketResults.get(position.marketId);
+      
+      if (existing) {
+        existing.earnings += earnings;
+        // Use position cost if available, otherwise keep existing cost from trades
+        if (costInSui > 0) {
+          existing.cost = Math.max(existing.cost, costInSui);
+        }
+        existing.net = existing.earnings - existing.cost;
       } else {
-        marketShares[trade.marketId].no += trade.quantity;
+        // Use position cost if available, otherwise fall back to trades
+        const costFromTrades = (marketCosts[position.marketId] || 0) / 1_000_000_000;
+        const finalCost = costInSui > 0 ? costInSui : costFromTrades;
+        
+        marketResults.set(position.marketId, {
+          cost: finalCost,
+          earnings,
+          net: earnings - finalCost,
+          statement: position.statement || market.statement,
+          resolveTime: market.resolveTime || market.createdAt,
+        });
       }
     }
 
-    // For resolved markets, calculate earnings
-    for (const market of resolvedMarkets) {
-      const cost = marketCosts[market.marketId] || 0;
-      if (cost === 0) continue; // User didn't trade in this market
-
-      let earnings = 0;
-      let userWinningShares = 0;
-      let totalWinningShares = 0;
-
-      try {
-        // Get market object from blockchain to calculate actual payout
-        const marketObject = await client.getObject({
-          id: market.marketId,
-          options: { showContent: true },
-        });
-
-        if (marketObject.data && 'content' in marketObject.data) {
-          const content = marketObject.data.content as {
-            fields: Record<string, unknown>;
-          };
-          const fields = content.fields;
-
-          const outcome = market.outcome !== undefined 
+    // Handle resolved markets where user has trades but no positions
+    // This can happen if positions weren't created or were deleted
+    const resolvedMarketIds = new Set(
+      Array.from(marketMap.values())
+        .filter(m => m.isResolved)
+        .map(m => m.marketId)
+    );
+    
+    for (const marketId of resolvedMarketIds) {
+      if (!marketResults.has(marketId) && marketCosts[marketId]) {
+        const market = marketMap.get(marketId);
+        if (market) {
+          // Calculate earnings from trades (fallback if no position exists)
+          const marketTrades = trades.filter(t => t.marketId === marketId);
+          const marketOutcome = market.outcome !== undefined 
             ? market.outcome 
             : (market.winningOutcomeIndex === 0 ? true : market.winningOutcomeIndex === 1 ? false : undefined);
-          const qYes = Number(fields.q_yes || 0);
-          const qNo = Number(fields.q_no || 0);
-
-          // Get user shares from our trade data
-          const shares = marketShares[market.marketId] || { yes: 0, no: 0 };
-
-          if (outcome === true) {
-            // YES won
-            userWinningShares = shares.yes;
-            totalWinningShares = qYes;
-          } else if (outcome === false) {
-            // NO won
-            userWinningShares = shares.no;
-            totalWinningShares = qNo;
+          
+          let earnings = 0;
+          if (marketOutcome !== undefined && marketOutcome !== null) {
+            // Sum up winning shares from trades
+            for (const trade of marketTrades) {
+              if (trade.isSell) continue; // Skip sell trades for earnings calculation
+              
+              const tradeWon = 
+                (trade.outcomeIndex === 0 && marketOutcome === true) ||
+                (trade.outcomeIndex === 1 && marketOutcome === false);
+              
+              if (tradeWon) {
+                // Convert quantity from MIST to SUI
+                earnings += trade.quantity / 1_000_000_000;
+              }
+            }
           }
-
-          // Calculate payout: 1:1 for winning shares (in smallest SUI units)
-          if (userWinningShares > 0 && totalWinningShares > 0) {
-            // Payout is 1:1, so earnings = userWinningShares
-            // But we need to get the actual balance to calculate proportion
-            // For now, use simple 1:1 calculation
-            earnings = userWinningShares;
+          
+          const cost = (marketCosts[marketId] || 0) / 1_000_000_000;
+          if (cost > 0 || earnings > 0) {
+            marketResults.set(marketId, {
+              cost,
+              earnings,
+              net: earnings - cost,
+              statement: market.statement,
+              resolveTime: market.resolveTime || market.createdAt,
+            });
           }
         }
-      } catch (error) {
-        console.error(`Error fetching market ${market.marketId}:`, error);
-        // Fallback: assume no earnings if we can't fetch market
-        earnings = 0;
       }
-
-      const net = earnings - cost;
-      cumulativeEarnings += net;
-      totalEarnings += earnings;
-
-      earningsHistory.push({
-        timestamp: market.resolveTime || market.createdAt,
-        marketId: market.marketId,
-        statement: market.statement,
-        cost,
-        earnings,
-        net,
-        cumulative: cumulativeEarnings,
-      });
     }
 
     // Add unresolved markets as costs only
-    const unresolvedMarkets = await Market.find({
-      isResolved: false,
-      marketId: { $in: Object.keys(marketCosts) },
-    });
+    for (const marketId of marketIds) {
+      if (!marketResults.has(marketId)) {
+        const market = marketMap.get(marketId);
+        if (market && !market.isResolved) {
+          const cost = (marketCosts[marketId] || 0) / 1_000_000_000; // Convert to SUI
+          if (cost > 0) {
+            marketResults.set(marketId, {
+              cost,
+              earnings: 0,
+              net: -cost,
+              statement: market.statement,
+              resolveTime: market.createdAt,
+            });
+          }
+        }
+      }
+    }
 
-    for (const market of unresolvedMarkets) {
-      const cost = marketCosts[market.marketId] || 0;
-      if (cost === 0) continue;
-
+    // Convert to earnings history array and calculate totals
+    for (const [marketId, result] of marketResults.entries()) {
+      totalEarnings += result.earnings;
       earningsHistory.push({
-        timestamp: market.createdAt,
-        marketId: market.marketId,
-        statement: market.statement,
-        cost,
-        earnings: 0,
-        net: -cost,
-        cumulative: cumulativeEarnings - cost,
+        timestamp: result.resolveTime,
+        marketId,
+        statement: result.statement,
+        cost: result.cost,
+        earnings: result.earnings,
+        net: result.net,
+        cumulative: 0, // Will be calculated after sorting
       });
-      cumulativeEarnings -= cost;
     }
 
     // Sort by timestamp
     earningsHistory.sort((a, b) => a.timestamp - b.timestamp);
 
-    // Recalculate cumulative with sorted order
+    // Calculate cumulative with sorted order
     let runningCumulative = 0;
     for (const entry of earningsHistory) {
       runningCumulative += entry.net;
@@ -157,15 +241,9 @@ router.get('/:address/earnings', async (req, res) => {
     res.json({
       address,
       totalCost: totalCost / 1_000_000_000, // Convert to SUI
-      totalEarnings: totalEarnings / 1_000_000_000, // Convert to SUI
-      netProfit: (totalEarnings - totalCost) / 1_000_000_000, // Convert to SUI
-      earningsHistory: earningsHistory.map((entry) => ({
-        ...entry,
-        cost: entry.cost / 1_000_000_000,
-        earnings: entry.earnings / 1_000_000_000,
-        net: entry.net / 1_000_000_000,
-        cumulative: entry.cumulative / 1_000_000_000,
-      })),
+      totalEarnings: totalEarnings, // Already in SUI
+      netProfit: totalEarnings - (totalCost / 1_000_000_000), // Convert cost to SUI
+      earningsHistory,
       totalTrades: trades.length,
     });
   } catch (error) {

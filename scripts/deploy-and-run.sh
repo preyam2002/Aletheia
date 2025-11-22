@@ -638,11 +638,19 @@ fi
 EXISTING_E2E_PRIVATE_KEY=$(get_env_var e2e/.env "SUI_TEST_PRIVATE_KEY")
 EXISTING_E2E_PRIVATE_KEY_2=$(get_env_var e2e/.env "SUI_TEST_PRIVATE_KEY_2")
 EXISTING_E2E_ADDRESS=$(get_env_var e2e/.env "SUI_TEST_ADDRESS")
+EXISTING_E2E_BACKEND_URL=$(get_env_var e2e/.env "BACKEND_URL")
+EXISTING_E2E_INDEXING_DELAY=$(get_env_var e2e/.env "INDEXING_DELAY_MS")
+
+# Get backend URL and indexing delay (use existing or defaults)
+E2E_BACKEND_URL=${EXISTING_E2E_BACKEND_URL:-"http://localhost:${BACKEND_PORT}"}
+E2E_INDEXING_DELAY=${EXISTING_E2E_INDEXING_DELAY:-"8000"}
 
 # Update deployment-related variables
 update_env_var e2e/.env "SUI_NETWORK" "$SUI_NETWORK"
 update_env_var e2e/.env "SUI_RPC_URL" "$SUI_RPC_URL"
 update_env_var e2e/.env "PACKAGE_ID" "$PACKAGE_ID"
+update_env_var e2e/.env "BACKEND_URL" "$E2E_BACKEND_URL"
+update_env_var e2e/.env "INDEXING_DELAY_MS" "$E2E_INDEXING_DELAY"
 if [ ! -z "$COMMENT_REGISTRY_ID" ] && [ "$COMMENT_REGISTRY_ID" != "null" ]; then
     update_env_var e2e/.env "COMMENT_REGISTRY_ID" "$COMMENT_REGISTRY_ID"
 fi

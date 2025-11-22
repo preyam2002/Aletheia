@@ -1287,24 +1287,31 @@ async function testBackendAPIs(marketId: string): Promise<void> {
     return;
   }
 
+  const marketTyped = market as {
+    statement?: string;
+    isResolved?: boolean;
+    marketId?: string;
+    marketType?: string;
+  };
+
   // Assert: Market should have required fields
-  if (!market.statement || typeof market.statement !== "string") {
+  if (!marketTyped.statement || typeof marketTyped.statement !== "string") {
     throw new Error("Market statement is missing or invalid in API response");
   }
-  if (typeof market.isResolved !== "boolean") {
+  if (typeof marketTyped.isResolved !== "boolean") {
     throw new Error(
       "Market isResolved field is missing or invalid in API response"
     );
   }
-  if (market.marketId !== marketId) {
+  if (marketTyped.marketId !== marketId) {
     throw new Error(
-      `Market ID mismatch: expected ${marketId}, got ${market.marketId}`
+      `Market ID mismatch: expected ${marketId}, got ${marketTyped.marketId}`
     );
   }
 
-  console.log(`   ✅ Market found: ${market.statement}`);
-  console.log(`   📊 Market type: ${market.marketType || "lmsr"}`);
-  console.log(`   📊 Is resolved: ${market.isResolved}`);
+  console.log(`   ✅ Market found: ${marketTyped.statement}`);
+  console.log(`   📊 Market type: ${marketTyped.marketType || "lmsr"}`);
+  console.log(`   📊 Is resolved: ${marketTyped.isResolved}`);
 
   // Test GET /api/markets/:marketId/trades
   console.log("\n   💰 Testing GET /api/markets/:marketId/trades...");
@@ -1325,12 +1332,8 @@ async function testBackendAPIs(marketId: string): Promise<void> {
 
     console.log(`   ✅ Found ${trades.length} trades`);
     if (trades.length > 0) {
-      console.log(
-        `   📊 Latest trade: ${trades[trades.length - 1].trader?.slice(
-          0,
-          10
-        )}...`
-      );
+      const latestTrade = trades[trades.length - 1] as { trader?: string };
+      console.log(`   📊 Latest trade: ${latestTrade.trader?.slice(0, 10)}...`);
     }
   } catch (error) {
     console.log(
@@ -1350,47 +1353,56 @@ async function testBackendAPIs(marketId: string): Promise<void> {
       throw new Error("Probability data not found in backend API");
     }
 
+    const probTyped = prob as {
+      probabilityYes?: number;
+      probabilityNo?: number;
+      qYes?: number;
+      qNo?: number;
+    };
+
     // Assert: Probabilities should be valid numbers
     if (
-      typeof prob.probabilityYes !== "number" ||
-      typeof prob.probabilityNo !== "number"
+      typeof probTyped.probabilityYes !== "number" ||
+      typeof probTyped.probabilityNo !== "number"
     ) {
       throw new Error("Probability values are not numbers");
     }
 
     // Assert: Probabilities should be between 0 and 100
     if (
-      prob.probabilityYes < 0 ||
-      prob.probabilityYes > 100 ||
-      prob.probabilityNo < 0 ||
-      prob.probabilityNo > 100
+      probTyped.probabilityYes < 0 ||
+      probTyped.probabilityYes > 100 ||
+      probTyped.probabilityNo < 0 ||
+      probTyped.probabilityNo > 100
     ) {
       throw new Error(
-        `Invalid probability values: YES=${prob.probabilityYes}%, NO=${prob.probabilityNo}%`
+        `Invalid probability values: YES=${probTyped.probabilityYes}%, NO=${probTyped.probabilityNo}%`
       );
     }
 
     // Assert: Probabilities should sum to approximately 100
-    const totalProb = prob.probabilityYes + prob.probabilityNo;
+    const totalProb = probTyped.probabilityYes + probTyped.probabilityNo;
     if (Math.abs(totalProb - 100) > 1) {
       throw new Error(
-        `Probabilities don't sum to 100: YES=${prob.probabilityYes}%, NO=${prob.probabilityNo}%, Total=${totalProb}%`
+        `Probabilities don't sum to 100: YES=${probTyped.probabilityYes}%, NO=${probTyped.probabilityNo}%, Total=${totalProb}%`
       );
     }
 
     // Assert: Share counts should be non-negative
-    if (prob.qYes < 0 || prob.qNo < 0) {
+    if ((probTyped.qYes || 0) < 0 || (probTyped.qNo || 0) < 0) {
       throw new Error(
-        `Invalid share counts: qYes=${prob.qYes}, qNo=${prob.qNo}`
+        `Invalid share counts: qYes=${probTyped.qYes}, qNo=${probTyped.qNo}`
       );
     }
 
     console.log(
-      `   ✅ Probability: YES=${prob.probabilityYes / 100}%, NO=${
-        prob.probabilityNo / 100
+      `   ✅ Probability: YES=${probTyped.probabilityYes! / 100}%, NO=${
+        probTyped.probabilityNo! / 100
       }%`
     );
-    console.log(`   📊 qYes: ${prob.qYes}, qNo: ${prob.qNo}`);
+    console.log(
+      `   📊 qYes: ${probTyped.qYes || 0}, qNo: ${probTyped.qNo || 0}`
+    );
   } catch (error) {
     console.log(
       `   ⚠️  Error: ${error instanceof Error ? error.message : "Unknown"}`
@@ -1402,8 +1414,8 @@ async function testBackendAPIs(marketId: string): Promise<void> {
   try {
     const allMarkets = await getAllMarketsFromAPI();
     console.log(`   ✅ Found ${allMarkets.length} total markets`);
-    const ourMarket = allMarkets.find(
-      (m: { marketId?: string }) => m.marketId === marketId
+    const ourMarket = (allMarkets as Array<{ marketId?: string }>).find(
+      (m) => m.marketId === marketId
     );
     if (ourMarket) {
       console.log(`   ✅ Our market is in the list`);

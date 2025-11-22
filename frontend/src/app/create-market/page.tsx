@@ -52,7 +52,7 @@ export default function CreateMarketPage() {
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
             <strong>Admin Only:</strong> Market creation is restricted to administrators. Start with a binary YES/NO market
-            or add custom outcomes for multi-outcome markets (2-10 options). Sealed markets provide privacy for traders.
+            or add custom outcomes for multi-outcome markets (2-10 options).
           </AlertDescription>
         </Alert>
 

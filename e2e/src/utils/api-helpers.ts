@@ -33,8 +33,14 @@ export async function waitForTradesInAPI(
       }
     } catch (error) {
       // Backend not available - return empty array
-      if (error instanceof Error && (error.message.includes('fetch failed') || error.message.includes('ECONNREFUSED'))) {
-        console.log(`   ⚠️  Backend not available, cannot verify trades in API`);
+      if (
+        error instanceof Error &&
+        (error.message.includes("fetch failed") ||
+          error.message.includes("ECONNREFUSED"))
+      ) {
+        console.log(
+          `   ⚠️  Backend not available, cannot verify trades in API`
+        );
         return [];
       }
       // Other errors - continue retrying
@@ -47,7 +53,11 @@ export async function waitForTradesInAPI(
       } catch {
         // Ignore errors when checking count
       }
-      console.log(`   ⏳ Trades not indexed yet (found ${currentCount}, need ${minTrades}), retrying in ${retryDelayMs / 1000}s... (${i + 1}/${maxRetries})`);
+      console.log(
+        `   ⏳ Trades not indexed yet (found ${currentCount}, need ${minTrades}), retrying in ${
+          retryDelayMs / 1000
+        }s... (${i + 1}/${maxRetries})`
+      );
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
     }
   }
@@ -71,8 +81,14 @@ export async function waitForProbabilityHistoryInAPI(
       }
     } catch (error) {
       // Backend not available - return empty array
-      if (error instanceof Error && (error.message.includes('fetch failed') || error.message.includes('ECONNREFUSED'))) {
-        console.log(`   ⚠️  Backend not available, cannot verify probability history in API`);
+      if (
+        error instanceof Error &&
+        (error.message.includes("fetch failed") ||
+          error.message.includes("ECONNREFUSED"))
+      ) {
+        console.log(
+          `   ⚠️  Backend not available, cannot verify probability history in API`
+        );
         return [];
       }
       // Other errors - continue retrying
@@ -85,7 +101,11 @@ export async function waitForProbabilityHistoryInAPI(
       } catch {
         // Ignore errors when checking count
       }
-      console.log(`   ⏳ Probability history not indexed yet (found ${currentCount}, need ${minSnapshots}), retrying in ${retryDelayMs / 1000}s... (${i + 1}/${maxRetries})`);
+      console.log(
+        `   ⏳ Probability history not indexed yet (found ${currentCount}, need ${minSnapshots}), retrying in ${
+          retryDelayMs / 1000
+        }s... (${i + 1}/${maxRetries})`
+      );
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
     }
   }
@@ -108,14 +128,24 @@ export async function waitForMarketInAPI(
       }
     } catch (error) {
       // Backend not available - return false immediately
-      if (error instanceof Error && (error.message.includes('fetch failed') || error.message.includes('ECONNREFUSED'))) {
-        console.log(`   ⚠️  Backend not available, cannot verify market in API`);
+      if (
+        error instanceof Error &&
+        (error.message.includes("fetch failed") ||
+          error.message.includes("ECONNREFUSED"))
+      ) {
+        console.log(
+          `   ⚠️  Backend not available, cannot verify market in API`
+        );
         return false;
       }
       // Other errors - continue retrying
     }
     if (i < maxRetries - 1) {
-      console.log(`   ⏳ Market not indexed yet, retrying in ${retryDelayMs / 1000}s... (${i + 1}/${maxRetries})`);
+      console.log(
+        `   ⏳ Market not indexed yet, retrying in ${
+          retryDelayMs / 1000
+        }s... (${i + 1}/${maxRetries})`
+      );
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
     }
   }
@@ -151,7 +181,9 @@ export async function getMarketFromAPI(marketId: string): Promise<unknown> {
 /**
  * Get all markets from API
  */
-export async function getAllMarketsFromAPI(category?: string): Promise<unknown[]> {
+export async function getAllMarketsFromAPI(
+  category?: string
+): Promise<unknown[]> {
   const url = category
     ? `${BACKEND_URL}/api/markets?category=${category}`
     : `${BACKEND_URL}/api/markets`;
@@ -159,25 +191,31 @@ export async function getAllMarketsFromAPI(category?: string): Promise<unknown[]
   if (!response.ok) {
     throw new Error(`Failed to fetch markets: ${response.statusText}`);
   }
-  return await response.json();
+  return (await response.json()) as unknown[];
 }
 
 /**
  * Get market trades from API
  */
-export async function getMarketTradesFromAPI(marketId: string): Promise<unknown[]> {
+export async function getMarketTradesFromAPI(
+  marketId: string
+): Promise<unknown[]> {
   const response = await fetch(`${BACKEND_URL}/api/markets/${marketId}/trades`);
   if (!response.ok) {
     throw new Error(`Failed to fetch trades: ${response.statusText}`);
   }
-  return await response.json();
+  return (await response.json()) as unknown[];
 }
 
 /**
  * Get current probability from API
  */
-export async function getCurrentProbabilityFromAPI(marketId: string): Promise<unknown> {
-  const response = await fetch(`${BACKEND_URL}/api/markets/${marketId}/probability/current`);
+export async function getCurrentProbabilityFromAPI(
+  marketId: string
+): Promise<unknown> {
+  const response = await fetch(
+    `${BACKEND_URL}/api/markets/${marketId}/probability/current`
+  );
   if (!response.ok) {
     if (response.status === 404) {
       return null;
@@ -198,9 +236,11 @@ export async function getProbabilityHistoryFromAPI(
     `${BACKEND_URL}/api/markets/${marketId}/probability?limit=${limit}`
   );
   if (!response.ok) {
-    throw new Error(`Failed to fetch probability history: ${response.statusText}`);
+    throw new Error(
+      `Failed to fetch probability history: ${response.statusText}`
+    );
   }
-  return await response.json();
+  return (await response.json()) as unknown[];
 }
 
 /**
@@ -211,7 +251,7 @@ export async function getSealedMarketsFromAPI(): Promise<unknown[]> {
   if (!response.ok) {
     throw new Error(`Failed to fetch sealed markets: ${response.statusText}`);
   }
-  return await response.json();
+  return (await response.json()) as unknown[];
 }
 
 /**
@@ -229,7 +269,9 @@ export async function getIndexerStatus(): Promise<unknown> {
  * Get portfolio for user
  */
 export async function getPortfolioFromAPI(address: string): Promise<unknown> {
-  const response = await fetch(`${BACKEND_URL}/api/portfolio?address=${address}`);
+  const response = await fetch(
+    `${BACKEND_URL}/api/portfolio?address=${address}`
+  );
   if (!response.ok) {
     throw new Error(`Failed to fetch portfolio: ${response.statusText}`);
   }
@@ -239,7 +281,9 @@ export async function getPortfolioFromAPI(address: string): Promise<unknown> {
 /**
  * Get user analytics/stats
  */
-export async function getUserAnalyticsFromAPI(address: string): Promise<unknown> {
+export async function getUserAnalyticsFromAPI(
+  address: string
+): Promise<unknown> {
   const response = await fetch(`${BACKEND_URL}/api/analytics/user/${address}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch user analytics: ${response.statusText}`);
@@ -260,7 +304,7 @@ export async function getLeaderboardFromAPI(
   if (!response.ok) {
     throw new Error(`Failed to fetch leaderboard: ${response.statusText}`);
   }
-  return await response.json();
+  return (await response.json()) as unknown[];
 }
 
 /**
@@ -288,18 +332,22 @@ export async function getOraclesFromAPI(): Promise<unknown> {
 /**
  * Get resolutions
  */
-export async function getResolutionsFromAPI(limit: number = 10): Promise<unknown[]> {
+export async function getResolutionsFromAPI(
+  limit: number = 10
+): Promise<unknown[]> {
   const response = await fetch(`${BACKEND_URL}/api/resolutions?limit=${limit}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch resolutions: ${response.statusText}`);
   }
-  return await response.json();
+  return (await response.json()) as unknown[];
 }
 
 /**
  * Get resolution for market
  */
-export async function getResolutionForMarketFromAPI(marketId: string): Promise<unknown> {
+export async function getResolutionForMarketFromAPI(
+  marketId: string
+): Promise<unknown> {
   const response = await fetch(`${BACKEND_URL}/api/resolutions/${marketId}`);
   if (!response.ok) {
     if (response.status === 404) {
@@ -313,10 +361,16 @@ export async function getResolutionForMarketFromAPI(marketId: string): Promise<u
 /**
  * Get early resolution requests for market
  */
-export async function getEarlyResolutionRequestsFromAPI(marketId: string): Promise<unknown> {
-  const response = await fetch(`${BACKEND_URL}/api/markets/${marketId}/early-resolution`);
+export async function getEarlyResolutionRequestsFromAPI(
+  marketId: string
+): Promise<unknown> {
+  const response = await fetch(
+    `${BACKEND_URL}/api/markets/${marketId}/early-resolution`
+  );
   if (!response.ok) {
-    throw new Error(`Failed to fetch early resolution requests: ${response.statusText}`);
+    throw new Error(
+      `Failed to fetch early resolution requests: ${response.statusText}`
+    );
   }
   return await response.json();
 }
@@ -335,14 +389,20 @@ export async function verifyMarketInAPI(
     }
     if (expectedStatement && (market as any).statement !== expectedStatement) {
       console.log(
-        `   ⚠️  Statement mismatch: expected "${expectedStatement}", got "${(market as any).statement}"`
+        `   ⚠️  Statement mismatch: expected "${expectedStatement}", got "${
+          (market as any).statement
+        }"`
       );
       return false;
     }
     return (market as any).marketId === marketId;
   } catch (error) {
     // Backend not available or other error
-    console.log(`   ⚠️  Could not verify market in API: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    console.log(
+      `   ⚠️  Could not verify market in API: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
+    );
     return false;
   }
 }
@@ -356,9 +416,12 @@ export async function verifyTradeInAPI(
   outcomeIndex?: number
 ): Promise<boolean> {
   const trades = await getMarketTradesFromAPI(marketId);
-  const trade = (trades as Array<{ trader?: string; outcomeIndex?: number }>).find(
+  const trade = (
+    trades as Array<{ trader?: string; outcomeIndex?: number }>
+  ).find(
     (t) =>
-      t.trader === trader && (outcomeIndex === undefined || t.outcomeIndex === outcomeIndex)
+      t.trader === trader &&
+      (outcomeIndex === undefined || t.outcomeIndex === outcomeIndex)
   );
   return !!trade;
 }
@@ -371,16 +434,23 @@ export async function verifyProbabilityInAPI(
   minProbabilityYes?: number,
   maxProbabilityYes?: number
 ): Promise<boolean> {
-  const prob = await getCurrentProbabilityFromAPI(marketId);
+  const prob = (await getCurrentProbabilityFromAPI(marketId)) as {
+    probabilityYes?: number;
+  } | null;
   if (!prob) {
     return false;
   }
-  if (minProbabilityYes !== undefined && prob.probabilityYes < minProbabilityYes) {
+  if (
+    minProbabilityYes !== undefined &&
+    (prob.probabilityYes || 0) < minProbabilityYes
+  ) {
     return false;
   }
-  if (maxProbabilityYes !== undefined && prob.probabilityYes > maxProbabilityYes) {
+  if (
+    maxProbabilityYes !== undefined &&
+    (prob.probabilityYes || 0) > maxProbabilityYes
+  ) {
     return false;
   }
   return true;
 }
-

@@ -33,14 +33,28 @@ export function BinaryMarketForm() {
   const { showError: showTransactionError } = useTransactionError();
   
 
+  // Calculate default dates: close in 10 minutes, resolve in 15 minutes
+  const getDefaultDates = () => {
+    const now = new Date();
+    const closeDate = new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes from now
+    const resolveDate = new Date(now.getTime() + 15 * 60 * 1000); // 15 minutes from now
+    return {
+      closeTime: closeDate.toISOString().split('T')[0],
+      resolveTime: resolveDate.toISOString().split('T')[0],
+    };
+  };
+
   const [marketType, setMarketType] = useState<"text" | "media">("text");
-  const [formData, setFormData] = useState({
-    statement: "",
-    closeTime: "",
-    resolveTime: "",
-    evidence: "",
-    liquidityParam: "1000", // Default b=1000
-    initialFunding: "700", // Default ~700 SUI for b=1000
+  const [formData, setFormData] = useState(() => {
+    const dates = getDefaultDates();
+    return {
+      statement: "",
+      closeTime: dates.closeTime,
+      resolveTime: dates.resolveTime,
+      evidence: "",
+      liquidityParam: "1", // Default b=1
+      initialFunding: "1", // Default sui=1
+    };
   });
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaMetadata, setMediaMetadata] = useState<MediaMetadata | null>(null);
@@ -367,7 +381,7 @@ export function BinaryMarketForm() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="evidence">Evidence / Context</Label>
+                <Label htmlFor="evidence">Rules</Label>
                 <Textarea
                   id="evidence"
                   value={formData.evidence}

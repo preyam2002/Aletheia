@@ -115,36 +115,21 @@ app.get("/api/indexer/status", async (req, res) => {
 let indexer: EventIndexer | null = null;
 
 // MongoDB connection
-console.log("\n🔧 [BACKEND] Initializing backend service...");
-console.log(`   MongoDB URI: ${MONGODB_URI}`);
-console.log(`   Sui RPC URL: ${SUI_RPC_URL}`);
-console.log(`   Package ID: ${PACKAGE_ID || "NOT SET"}`);
-console.log(`   Polling Interval: ${POLLING_INTERVAL_MS}ms`);
-console.log(`   Port: ${PORT}`);
-
 mongoose
   .connect(MONGODB_URI)
   .then(() => {
-    const connectTime = Date.now();
     console.log("✅ [BACKEND] MongoDB connected");
-    console.log(`   Connection time: ${Date.now() - connectTime}ms`);
 
     // Start HTTP server with WebSocket support
-    console.log("🚀 [BACKEND] Starting HTTP server...");
     httpServer.listen(PORT, () => {
-      console.log(`✅ [BACKEND] Backend API server running on port ${PORT}`);
-      console.log(`   Health check: http://localhost:${PORT}/health`);
-      console.log(`   Markets API: http://localhost:${PORT}/api/markets`);
-      console.log(`   WebSocket: ws://localhost:${PORT}`);
+      console.log(`✅ [BACKEND] Server running on port ${PORT}`);
     });
 
     // Initialize WebSocket service
-    console.log("🔌 [BACKEND] Initializing WebSocket service...");
     initializeWebSocketService(httpServer);
 
     // Start event indexer
     if (PACKAGE_ID) {
-      console.log("📡 [BACKEND] Starting event indexer...");
       const suiClient = new SuiClient({ url: SUI_RPC_URL });
       indexer = new EventIndexer(suiClient, PACKAGE_ID, POLLING_INTERVAL_MS);
       indexer.start();
@@ -167,12 +152,10 @@ mongoose
 
 // Graceful shutdown
 process.on("SIGINT", async () => {
-  console.log("\n🛑 [BACKEND] Shutting down gracefully...");
+  console.log("\n🛑 [BACKEND] Shutting down...");
   if (indexer) {
-    console.log("   Stopping event indexer...");
     indexer.stop();
   }
-  console.log("   Closing MongoDB connection...");
   await mongoose.connection.close();
   console.log("✅ [BACKEND] Shutdown complete");
   process.exit(0);

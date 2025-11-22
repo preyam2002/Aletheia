@@ -381,7 +381,7 @@ async function runMultiOutcomeTests() {
       console.log("🌐 Verifying 3-outcome market in API...");
       const market3Exists = await verifyMarketInAPI(market3Id);
       if (market3Exists) {
-        const market3 = await getMarketFromAPI(market3Id);
+        const market3 = await getMarketFromAPI(market3Id) as { statement?: string; outcomeCount?: number } | null;
         console.log(`   ✅ Market found: ${market3?.statement || "N/A"}`);
         console.log(`   📊 Outcome count: ${market3?.outcomeCount || "N/A"}`);
         const trades3 = await getMarketTradesFromAPI(market3Id);
@@ -392,7 +392,7 @@ async function runMultiOutcomeTests() {
       console.log("🌐 Verifying 5-outcome market in API...");
       const market5Exists = await verifyMarketInAPI(market5Id);
       if (market5Exists) {
-        const market5 = await getMarketFromAPI(market5Id);
+        const market5 = await getMarketFromAPI(market5Id) as { statement?: string; outcomeCount?: number } | null;
         console.log(`   ✅ Market found: ${market5?.statement || "N/A"}`);
         console.log(`   📊 Outcome count: ${market5?.outcomeCount || "N/A"}`);
         const trades5 = await getMarketTradesFromAPI(market5Id);

@@ -23,16 +23,36 @@ router.get('/', async (req, res) => {
       return res.status(400).json({ error: 'Wallet address required' });
     }
 
-    // Get all active positions for this user
+    console.log(`[Portfolio] Fetching portfolio for address: ${address}`);
+
+    // Get all positions for this user (not just active, to catch all positions)
     let positions = await Position.find({
       trader: address as string,
-      marketStatus: 'active',
       shares: { $gt: 0 }, // Only positions with shares
     }).sort({ lastUpdated: -1 }).lean();
 
+    console.log(`[Portfolio] Found ${positions.length} positions in database`);
+
+    // Convert positions from MIST to SUI if they appear to be in MIST (values > 1000)
+    // This handles legacy data that was stored in MIST
+    positions = positions.map(pos => {
+      // Check if values are in MIST (typically very large numbers)
+      if (pos.shares > 1000 || pos.totalCost > 1000) {
+        return {
+          ...pos,
+          shares: pos.shares / 1_000_000_000,
+          totalCost: pos.totalCost / 1_000_000_000,
+          avgEntryPrice: pos.avgEntryPrice / 1_000_000_000,
+        };
+      }
+      return pos;
+    }) as typeof positions;
+
     // If no positions exist, try to build them from trades
     if (positions.length === 0) {
+      console.log(`[Portfolio] No positions found, building from trades...`);
       positions = await buildPositionsFromTrades(address as string) as typeof positions;
+      console.log(`[Portfolio] Built ${positions.length} positions from trades`);
     }
 
     // Update positions with current market prices
@@ -52,14 +72,25 @@ router.get('/', async (req, res) => {
               ? latestProb.probabilityYes / 10000 // Convert from basis points
               : (10000 - latestProb.probabilityYes) / 10000;
 
-            const currentValue = position.shares * currentPrice;
-            const unrealizedPnL = currentValue - position.totalCost;
+            // Shares and totalCost are already in SUI (converted earlier if needed)
+            // Only convert if they appear to still be in MIST (values > 1000)
+            const sharesInSui = position.shares > 1000 
+              ? position.shares / 1_000_000_000 
+              : position.shares;
+            const totalCostInSui = position.totalCost > 1000
+              ? position.totalCost / 1_000_000_000
+              : position.totalCost;
+            const currentValue = sharesInSui * currentPrice;
+            const unrealizedPnL = currentValue - totalCostInSui;
 
             const now = Date.now();
             const isActive = !market.isResolved && now < market.closeTime;
 
             return {
               ...position,
+              shares: sharesInSui,
+              totalCost: totalCostInSui,
+              avgEntryPrice: sharesInSui > 0 ? totalCostInSui / sharesInSui : 0,
               currentPrice,
               currentValue,
               unrealizedPnL,
@@ -147,15 +178,35 @@ router.get('/:marketId', async (req, res) => {
       return res.status(400).json({ error: 'Wallet address required' });
     }
 
-    const positions = await Position.find({
+    // Try to find positions in database
+    let positions = await Position.find({
       trader: address as string,
       marketId,
     }).lean();
 
+    // If no positions found, try to build from trades for this market
     if (positions.length === 0) {
-      return res.status(404).json({ error: 'Position not found' });
+      const allPositions = await buildPositionsFromTrades(address as string);
+      const filtered = allPositions.filter(p => p.marketId === marketId);
+      // Convert PositionData to the expected type
+      positions = filtered as typeof positions;
     }
 
+    // Convert positions from MIST to SUI for consistency with main portfolio endpoint
+    positions = positions.map(pos => {
+      // Check if values are in MIST (typically very large numbers)
+      if (pos.shares > 1000 || pos.totalCost > 1000) {
+        return {
+          ...pos,
+          shares: pos.shares / 1_000_000_000,
+          totalCost: pos.totalCost / 1_000_000_000,
+          avgEntryPrice: pos.avgEntryPrice / 1_000_000_000,
+        };
+      }
+      return pos;
+    }) as typeof positions;
+
+    // Return empty array if no positions (instead of 404)
     res.json({ positions });
   } catch (error) {
     console.error('Error fetching position:', error);
@@ -236,13 +287,17 @@ async function buildPositionsFromTrades(address: string) {
     const position = positionMap.get(key);
     if (!position) continue;
 
+    // Convert from MIST to SUI (1 SUI = 1,000,000,000 MIST)
+    const tradeQuantityInSui = trade.quantity / 1_000_000_000;
+    const tradeCostInSui = trade.cost / 1_000_000_000;
+
     // Handle buy vs sell trades
     if (trade.isSell) {
       // For sell trades, subtract shares and reduce totalCost proportionally
       // Using FIFO: reduce shares and cost proportionally
       if (position.shares > 0) {
-        const sharesRatio = Math.min(1, trade.quantity / position.shares);
-        position.shares = Math.max(0, position.shares - trade.quantity);
+        const sharesRatio = Math.min(1, tradeQuantityInSui / position.shares);
+        position.shares = Math.max(0, position.shares - tradeQuantityInSui);
         position.totalCost = Math.max(0, position.totalCost * (1 - sharesRatio));
         if (position.shares > 0) {
           position.avgEntryPrice = position.totalCost / position.shares;
@@ -252,8 +307,8 @@ async function buildPositionsFromTrades(address: string) {
       }
     } else {
       // For buy trades, add shares and cost
-      position.totalCost += trade.cost;
-      position.shares += trade.quantity;
+      position.totalCost += tradeCostInSui;
+      position.shares += tradeQuantityInSui;
       if (position.shares > 0) {
         position.avgEntryPrice = position.totalCost / position.shares;
       }

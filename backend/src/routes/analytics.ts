@@ -19,7 +19,7 @@ router.get('/user/:address', async (req, res) => {
 
     if (!stats) {
       // Return default stats for new users
-      stats = {
+      const defaultStats = {
         userAddress: address,
         totalTrades: 0,
         totalVolume: 0,
@@ -31,10 +31,11 @@ router.get('/user/:address', async (req, res) => {
         averageReturn: 0,
         categoryBreakdown: [],
         lastUpdated: Date.now(),
-      } as unknown as IUserStats;
+      };
+      return res.json(defaultStats);
     }
 
-    res.json(stats);
+    res.json(stats.toObject ? stats.toObject() : stats);
   } catch (error) {
     console.error('Error fetching user stats:', error);
     res.status(500).json({ error: 'Failed to fetch user statistics' });

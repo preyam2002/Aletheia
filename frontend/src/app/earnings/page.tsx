@@ -99,31 +99,30 @@ export default function EarningsPage() {
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-8 lg:ml-64 pb-20 lg:pb-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="mb-6 text-center">
-            <h1 className="text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
-              My Earnings
-            </h1>
-            <p className="text-xl text-muted-foreground">
-              Track your wins and losses
-            </p>
-          </div>
-          <div className="flex justify-center mb-6">
-            <WalletButton />
-          </div>
+    <div>
+      <div className="mb-6 text-center">
+        <h1 className="text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
+          My Earnings
+        </h1>
+        <p className="text-xl text-muted-foreground">
+          Track your wins and losses
+        </p>
+      </div>
+      <div className="flex justify-center mb-6">
+        <WalletButton />
+      </div>
 
-        {loading ? (
-          <LoadingState message="Loading your earnings data..." size="lg" />
-        ) : error ? (
-          <ErrorState
-            title="Failed to Load Earnings"
-            message={error}
-            onRetry={() => window.location.reload()}
-            type={error.includes('network') ? 'network' : 'error'}
-          />
-        ) : earningsData ? (
-          <>
+      {loading ? (
+        <LoadingState message="Loading your earnings data..." size="lg" />
+      ) : error ? (
+        <ErrorState
+          title="Failed to Load Earnings"
+          message={error}
+          onRetry={() => window.location.reload()}
+          type={error.includes('network') ? 'network' : 'error'}
+        />
+      ) : earningsData ? (
+        <>
             {/* Summary Cards */}
             <div className="grid gap-6 md:grid-cols-3 mb-8">
               {[
@@ -194,7 +193,7 @@ export default function EarningsPage() {
                     Cumulative profit/loss from all markets
                   </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="w-full overflow-hidden">
                   <ResponsiveContainer width="100%" height={400}>
                     <LineChart data={earningsData.earningsHistory}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
@@ -334,8 +333,7 @@ export default function EarningsPage() {
             )}
           </>
         ) : null}
-        </div>
-      </div>
+    </div>
   );
 }
 

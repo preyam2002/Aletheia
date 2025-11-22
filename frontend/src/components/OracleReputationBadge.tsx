@@ -130,7 +130,7 @@ export function OracleReputationBadge({
               <Target className="h-3.5 w-3.5" />
               <span className="text-xs">Accuracy</span>
             </div>
-            <div className="font-data font-semibold">{displayAccuracy.toFixed(1)}%</div>
+            <div className="font-data font-semibold">{displayAccuracy.toFixed(3)}%</div>
             <Progress value={displayAccuracy} className="h-1" />
           </div>
 

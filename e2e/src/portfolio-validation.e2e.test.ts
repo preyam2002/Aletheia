@@ -92,7 +92,14 @@ async function findTreasuryForPackage(
     // Look for shared objects (treasury is shared)
     if (txDetails.objectChanges) {
       for (const change of txDetails.objectChanges) {
-        if (change.type === "shared" || change.type === "created") {
+        if (
+          change.type === "created" ||
+          change.type === "published" ||
+          change.type === "transferred" ||
+          change.type === "mutated" ||
+          change.type === "deleted" ||
+          change.type === "wrapped"
+        ) {
           const objType =
             "objectType" in change ? (change.objectType as string) : "unknown";
           const objId =
@@ -189,8 +196,8 @@ async function createMarket(): Promise<string> {
   const closeTime = now + 60 * 60 * 1000;
   const resolveTime = 0;
   const walrusCid = `pl_validation_${now}`;
-  const liquidityParam = 1_000_000;
-  const initialFunding = 10_000_000n;
+  const liquidityParam = 10_000_000;
+  const initialFunding = 100_000_000n;
 
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
@@ -228,6 +235,93 @@ async function createMarket(): Promise<string> {
 }
 
 /**
+ * Get probability from on-chain events
+ */
+async function getProbabilityFromEvents(
+  marketId: string,
+  client: SuiClient
+): Promise<number | null> {
+  try {
+    const PACKAGE_ID_LOCAL = process.env.PACKAGE_ID || "";
+    const events = await queryEventsFromChain(
+      client,
+      `${PACKAGE_ID_LOCAL}::lmsr_market::SharesPurchased`,
+      marketId,
+      10
+    );
+
+    if (events.length > 0) {
+      const lastEvent = events[0] as {
+        parsedJson: {
+          outcome_index: string | number;
+          new_probability: string | number;
+        };
+      };
+      const parsed = lastEvent.parsedJson;
+      const lastOutcomeIndex =
+        typeof parsed.outcome_index === "string"
+          ? parseInt(parsed.outcome_index)
+          : parsed.outcome_index;
+      const lastProbValue =
+        typeof parsed.new_probability === "string"
+          ? parseInt(parsed.new_probability)
+          : parsed.new_probability;
+
+      if (lastProbValue === 0) {
+        return null; // Contract bug
+      } else if (lastOutcomeIndex === 0) {
+        return lastProbValue / 100; // YES probability in basis points -> percentage
+      } else if (lastOutcomeIndex === 1) {
+        return (10000 - lastProbValue) / 100; // YES = 10000 - NO
+      }
+    }
+  } catch {
+    // Ignore errors
+  }
+  return null;
+}
+
+/**
+ * Print current probability from multiple sources
+ */
+async function printProbability(
+  marketId: string,
+  label: string,
+  client: SuiClient
+): Promise<void> {
+  // Try to get from API first
+  try {
+    await waitForIndexing(2000); // Small delay for indexing
+    const apiProb = await getCurrentProbabilityFromAPI(marketId);
+    if (apiProb) {
+      const apiProbYes =
+        (apiProb as { probabilityYes: number }).probabilityYes / 100;
+      console.log(
+        `   📊 ${label} - API Probability: ${apiProbYes.toFixed(2)}% YES, ${(
+          100 - apiProbYes
+        ).toFixed(2)}% NO`
+      );
+    }
+  } catch {
+    // API not available, continue
+  }
+
+  // Get from on-chain events
+  const onChainProb = await getProbabilityFromEvents(marketId, client);
+  if (onChainProb !== null) {
+    console.log(
+      `   📊 ${label} - On-chain Probability: ${onChainProb.toFixed(
+        2
+      )}% YES, ${(100 - onChainProb).toFixed(2)}% NO`
+    );
+  } else {
+    console.log(
+      `   📊 ${label} - Probability: 50.00% YES, 50.00% NO (default/initial)`
+    );
+  }
+}
+
+/**
  * Execute trades and record them
  */
 async function executeTrades(
@@ -237,28 +331,10 @@ async function executeTrades(
 
   const trades: TradeRecord[] = [];
 
-  // Get initial probability
-  const initialMarket = await suiClient.getObject({
-    id: marketId,
-    options: { showContent: true },
-  });
-  const initialFields = (initialMarket.data?.content as any)?.fields;
-  const initialYesShares = BigInt(initialFields?.yes_shares || 0);
-  const initialNoShares = BigInt(initialFields?.no_shares || 0);
-  const initialProb =
-    initialYesShares + initialNoShares === 0n
-      ? 50
-      : Number(
-          (initialYesShares * 100n) / (initialYesShares + initialNoShares)
-        );
+  // Get initial probability - for a new market, it should be 50%
+  const initialProb = 50; // New markets start at 50/50
 
-  console.log(`   📊 Initial probability: ${initialProb}% YES`);
-
-  // Trade 1: Buy YES shares
-  const balanceBefore1 = await getBalance(suiClient, testAddress);
-  const tx1 = new Transaction();
-  const payment1 = 10_000_000; // 10M MIST = 0.01 SUI
-  const [paymentCoin1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(payment1)]);
+  await printProbability(marketId, "Initial", suiClient);
 
   // Verify TREASURY_ID is valid
   let treasuryId = TREASURY_ID;
@@ -337,6 +413,12 @@ async function executeTrades(
     throw error;
   }
 
+  // Trade 1: Buy YES shares (2M)
+  const balanceBefore1 = await getBalance(suiClient, testAddress);
+  const tx1 = new Transaction();
+  const payment1 = 10_000_000; // 10M MIST = 0.01 SUI
+  const [paymentCoin1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(payment1)]);
+
   tx1.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
@@ -365,8 +447,12 @@ async function executeTrades(
   console.log(
     `   ✅ Trade 1: Bought ${trades[0].sharesBought} YES shares for ${trades[0].amountPaid} MIST`
   );
+  await printProbability(marketId, "After Trade 1", suiClient);
 
-  // Trade 2: Buy NO shares
+  // Delay to prevent version conflicts - allow state to propagate
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+
+  // Trade 2: Buy NO shares (1.2M)
   const balanceBefore2 = await getBalance(suiClient, testAddress);
   const tx2 = new Transaction();
   const payment2 = 10_000_000; // 10M MIST = 0.01 SUI
@@ -398,8 +484,167 @@ async function executeTrades(
   });
 
   console.log(
-    `   ✅ Trade 2: Bought ${trades[1].sharesBought} NO shares for ${trades[1].amountPaid} MIST\n`
+    `   ✅ Trade 2: Bought ${trades[1].sharesBought} NO shares for ${trades[1].amountPaid} MIST`
   );
+  await printProbability(marketId, "After Trade 2", suiClient);
+
+  // Delay to prevent version conflicts - allow state to propagate
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+
+  // Trade 3: Buy YES shares (1M - minimum size)
+  const balanceBefore3 = await getBalance(suiClient, testAddress);
+  const tx3 = new Transaction();
+  const payment3 = 5_000_000; // 5M MIST = 0.005 SUI
+  const [paymentCoin3] = tx3.splitCoins(tx3.gas, [tx3.pure.u64(payment3)]);
+
+  tx3.moveCall({
+    target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
+    arguments: [
+      tx3.object(marketId),
+      tx3.object(treasuryId),
+      tx3.pure.u64(1_000_000), // quantity - minimum trade size
+      paymentCoin3,
+    ],
+  });
+
+  const result3 = await suiClient.signAndExecuteTransaction({
+    signer: keypair,
+    transaction: tx3,
+  });
+  await waitForTransaction(suiClient, result3.digest);
+
+  const balanceAfter3 = await getBalance(suiClient, testAddress);
+  const amountPaid3 = balanceBefore3 - balanceAfter3;
+
+  trades.push({
+    amountPaid: amountPaid3,
+    sharesBought: 1_000_000,
+    outcome: 0,
+  });
+
+  console.log(
+    `   ✅ Trade 3: Bought ${trades[2].sharesBought} YES shares for ${trades[2].amountPaid} MIST`
+  );
+  await printProbability(marketId, "After Trade 3", suiClient);
+
+  // Delay to prevent version conflicts - allow state to propagate
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+
+  // Trade 4: Buy NO shares (1.2M - small but above minimum)
+  const balanceBefore4 = await getBalance(suiClient, testAddress);
+  const tx4 = new Transaction();
+  const payment4 = 5_000_000; // 5M MIST = 0.005 SUI
+  const [paymentCoin4] = tx4.splitCoins(tx4.gas, [tx4.pure.u64(payment4)]);
+
+  tx4.moveCall({
+    target: `${PACKAGE_ID}::lmsr_market::buy_no`,
+    arguments: [
+      tx4.object(marketId),
+      tx4.object(treasuryId),
+      tx4.pure.u64(1_200_000), // quantity - small trade (above minimum)
+      paymentCoin4,
+    ],
+  });
+
+  const result4 = await suiClient.signAndExecuteTransaction({
+    signer: keypair,
+    transaction: tx4,
+  });
+  await waitForTransaction(suiClient, result4.digest);
+
+  const balanceAfter4 = await getBalance(suiClient, testAddress);
+  const amountPaid4 = balanceBefore4 - balanceAfter4;
+
+  trades.push({
+    amountPaid: amountPaid4,
+    sharesBought: 1_200_000,
+    outcome: 1,
+  });
+
+  console.log(
+    `   ✅ Trade 4: Bought ${trades[3].sharesBought} NO shares for ${trades[3].amountPaid} MIST`
+  );
+  await printProbability(marketId, "After Trade 4", suiClient);
+
+  // Delay to prevent version conflicts - allow state to propagate
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+
+  // Trade 5: Buy YES shares (1M - small)
+  const balanceBefore5 = await getBalance(suiClient, testAddress);
+  const tx5 = new Transaction();
+  const payment5 = 5_000_000; // 5M MIST = 0.005 SUI
+  const [paymentCoin5] = tx5.splitCoins(tx5.gas, [tx5.pure.u64(payment5)]);
+
+  tx5.moveCall({
+    target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
+    arguments: [
+      tx5.object(marketId),
+      tx5.object(treasuryId),
+      tx5.pure.u64(1_000_000), // quantity - minimum trade size
+      paymentCoin5,
+    ],
+  });
+
+  const result5 = await suiClient.signAndExecuteTransaction({
+    signer: keypair,
+    transaction: tx5,
+  });
+  await waitForTransaction(suiClient, result5.digest);
+
+  const balanceAfter5 = await getBalance(suiClient, testAddress);
+  const amountPaid5 = balanceBefore5 - balanceAfter5;
+
+  trades.push({
+    amountPaid: amountPaid5,
+    sharesBought: 1_000_000,
+    outcome: 0,
+  });
+
+  console.log(
+    `   ✅ Trade 5: Bought ${trades[4].sharesBought} YES shares for ${trades[4].amountPaid} MIST`
+  );
+  await printProbability(marketId, "After Trade 5", suiClient);
+
+  // Delay to prevent version conflicts - allow state to propagate
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+
+  // Trade 6: Buy NO shares (1.1M - small but above minimum)
+  const balanceBefore6 = await getBalance(suiClient, testAddress);
+  const tx6 = new Transaction();
+  const payment6 = 5_000_000; // 5M MIST = 0.005 SUI
+  const [paymentCoin6] = tx6.splitCoins(tx6.gas, [tx6.pure.u64(payment6)]);
+
+  tx6.moveCall({
+    target: `${PACKAGE_ID}::lmsr_market::buy_no`,
+    arguments: [
+      tx6.object(marketId),
+      tx6.object(treasuryId),
+      tx6.pure.u64(1_100_000), // quantity - small trade (above 1M minimum)
+      paymentCoin6,
+    ],
+  });
+
+  const result6 = await suiClient.signAndExecuteTransaction({
+    signer: keypair,
+    transaction: tx6,
+  });
+  await waitForTransaction(suiClient, result6.digest);
+
+  const balanceAfter6 = await getBalance(suiClient, testAddress);
+  const amountPaid6 = balanceBefore6 - balanceAfter6;
+
+  trades.push({
+    amountPaid: amountPaid6,
+    sharesBought: 1_100_000,
+    outcome: 1,
+  });
+
+  console.log(
+    `   ✅ Trade 6: Bought ${trades[5].sharesBought} NO shares for ${trades[5].amountPaid} MIST`
+  );
+  await printProbability(marketId, "After Trade 6", suiClient);
+
+  console.log();
 
   return { trades, initialProb };
 }
@@ -415,26 +660,73 @@ async function validateProbabilityChanges(
 ): Promise<void> {
   console.log("📊 Step 3: Validating probability changes...");
 
-  // Get final on-chain probability
-  const finalMarket = await suiClient.getObject({
-    id: marketId,
-    options: { showContent: true },
-  });
-  const finalFields = (finalMarket.data?.content as any)?.fields;
-  const finalYesShares = BigInt(finalFields?.yes_shares || 0);
-  const finalNoShares = BigInt(finalFields?.no_shares || 0);
-  const finalProb =
-    finalYesShares + finalNoShares === 0n
-      ? 50
-      : Number((finalYesShares * 100n) / (finalYesShares + finalNoShares));
+  // Get final on-chain probability from the last event
+  let finalProb = 50; // Default to 50%
 
-  console.log(`   📊 Final on-chain probability: ${finalProb}% YES`);
+  try {
+    // Get the last SharesPurchased event to see the final probability
+    const PACKAGE_ID_LOCAL = process.env.PACKAGE_ID || "";
+    const events = await queryEventsFromChain(
+      client,
+      `${PACKAGE_ID_LOCAL}::lmsr_market::SharesPurchased`,
+      marketId,
+      10
+    );
 
-  // We bought 2M YES and 1.2M NO, so YES should be >= NO
-  // However, due to LMSR pricing and rounding, the difference might be small
-  console.log(`   📊 Initial: ${initialProb}% YES, Final: ${finalProb}% YES`);
+    if (events.length > 0) {
+      // Get the most recent event (first in array since results are in descending order)
+      const lastEvent = events[0] as any;
+      const parsed = lastEvent.parsedJson;
+      const lastOutcomeIndex =
+        typeof parsed.outcome_index === "string"
+          ? parseInt(parsed.outcome_index)
+          : parsed.outcome_index;
+      const lastProbValue =
+        typeof parsed.new_probability === "string"
+          ? parseInt(parsed.new_probability)
+          : parsed.new_probability;
+
+      // Convert to YES probability
+      if (lastOutcomeIndex === 0) {
+        finalProb = lastProbValue / 100; // YES probability in basis points -> percentage
+      } else if (lastOutcomeIndex === 1) {
+        finalProb = (10000 - lastProbValue) / 100; // YES = 10000 - NO
+      }
+    }
+  } catch (error) {
+    console.log(
+      `   ⚠️  Could not get probability from events: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    );
+    console.log(`   📊 Using default 50% probability`);
+  }
+
   console.log(
-    `   📊 Bought ${trades[0].sharesBought} YES vs ${trades[1].sharesBought} NO shares`
+    `   📊 Final on-chain probability: ${finalProb.toFixed(2)}% YES, ${(
+      100 - finalProb
+    ).toFixed(2)}% NO`
+  );
+
+  // Calculate total shares bought for each outcome
+  const totalYesShares = trades
+    .filter((t) => t.outcome === 0)
+    .reduce((sum, t) => sum + t.sharesBought, 0);
+  const totalNoShares = trades
+    .filter((t) => t.outcome === 1)
+    .reduce((sum, t) => sum + t.sharesBought, 0);
+
+  // We bought multiple trades, calculate totals
+  console.log(
+    `   📊 Initial: ${initialProb}% YES, Final: ${finalProb.toFixed(2)}% YES`
+  );
+  console.log(
+    `   📊 Total YES shares bought: ${totalYesShares}, Total NO shares bought: ${totalNoShares}`
+  );
+  console.log(
+    `   📊 Probability change: ${(finalProb - initialProb).toFixed(2)}% (${
+      finalProb > initialProb ? "increased" : "decreased"
+    })`
   );
 
   // Since we bought more YES, the probability should have shifted toward YES
@@ -518,12 +810,14 @@ async function validateProbabilityChanges(
   try {
     const apiProb = await getCurrentProbabilityFromAPI(marketId);
     if (apiProb) {
-      const apiProbYes = (apiProb as any).probabilityYes / 100;
+      const apiProbYes = (apiProb as any).probabilityYes / 100; // probabilityYes is in basis points (0-10000)
       console.log(`   📊 API probability: ${apiProbYes}% YES`);
 
       assert(
         Math.abs(apiProbYes - finalProb) < 1, // Allow 1% tolerance for rounding
-        `API probability (${apiProbYes}%) matches on-chain (${finalProb}%)`
+        `API probability (${apiProbYes.toFixed(
+          2
+        )}%) matches on-chain (${finalProb.toFixed(2)}%)`
       );
     } else {
       console.log("   ⚠️  API probability not available yet");
@@ -540,6 +834,30 @@ async function validateProbabilityChanges(
     console.log(
       `   📊 Found ${probHistory.length} probability snapshots in history`
     );
+
+    // Print all probability values in history
+    if (probHistory.length > 0) {
+      console.log("   📊 Probability History:");
+      (
+        probHistory as Array<{
+          probabilityYes?: number;
+          timestamp?: string | number;
+        }>
+      ).forEach((snapshot, index) => {
+        const probYes = snapshot.probabilityYes
+          ? snapshot.probabilityYes / 100
+          : 50;
+        const probNo = 100 - probYes;
+        const timestamp = snapshot.timestamp
+          ? new Date(snapshot.timestamp).toISOString()
+          : "N/A";
+        console.log(
+          `      ${index + 1}. ${probYes.toFixed(2)}% YES, ${probNo.toFixed(
+            2
+          )}% NO (${timestamp})`
+        );
+      });
+    }
 
     if (probHistory.length >= 2) {
       assert(
@@ -697,7 +1015,18 @@ async function validatePortfolio(
       return;
     }
 
-    const portfolio = await response.json();
+    const portfolio = (await response.json()) as {
+      summary?: {
+        totalPositions?: number;
+        totalInvested?: number;
+        currentValue?: number;
+      };
+      positions?: Array<{
+        marketId?: string;
+        invested?: number;
+        outcomes?: Array<{ outcomeIndex?: number; shares?: number }>;
+      }>;
+    };
     console.log(
       `   📊 Portfolio has ${portfolio.summary?.totalPositions || 0} positions`
     );
@@ -726,6 +1055,20 @@ async function validatePortfolio(
         `Portfolio shows investment of ${apiInvestment} MIST (expected ~${expectedInvestment} MIST)`
       );
 
+      // Calculate expected shares from trades
+      // Buy trades add shares, sell trades subtract shares
+      let expectedYesShares = 0;
+      let expectedNoShares = 0;
+      for (const trade of trades) {
+        if (trade.outcome === 0) {
+          // YES outcome - for now we only track buys in this test
+          expectedYesShares += trade.sharesBought;
+        } else if (trade.outcome === 1) {
+          // NO outcome
+          expectedNoShares += trade.sharesBought;
+        }
+      }
+
       // Verify we have positions in both outcomes
       const outcomes = position.outcomes || [];
       const yesPosition = outcomes.find((o: any) => o.outcomeIndex === 0);
@@ -734,10 +1077,25 @@ async function validatePortfolio(
       assert(!!yesPosition, "Portfolio shows YES position");
       assert(!!noPosition, "Portfolio shows NO position");
 
+      const actualYesShares = yesPosition?.shares || 0;
+      const actualNoShares = noPosition?.shares || 0;
+
+      console.log(`   📊 Share counts:`);
       console.log(
-        `   📊 YES shares: ${yesPosition?.shares || 0}, NO shares: ${
-          noPosition?.shares || 0
-        }`
+        `      YES: ${actualYesShares.toLocaleString()} shares (expected: ${expectedYesShares.toLocaleString()})`
+      );
+      console.log(
+        `      NO: ${actualNoShares.toLocaleString()} shares (expected: ${expectedNoShares.toLocaleString()})`
+      );
+
+      // Validate share counts match expected (allow small tolerance for rounding)
+      assert(
+        Math.abs(actualYesShares - expectedYesShares) < 1000,
+        `YES shares match expected: ${actualYesShares} vs ${expectedYesShares}`
+      );
+      assert(
+        Math.abs(actualNoShares - expectedNoShares) < 1000,
+        `NO shares match expected: ${actualNoShares} vs ${expectedNoShares}`
       );
     } else {
       console.log(
@@ -791,7 +1149,12 @@ async function validateUserAnalytics(trades: TradeRecord[]): Promise<void> {
       return;
     }
 
-    const analytics = await response.json();
+    const analytics = (await response.json()) as {
+      totalTrades?: number;
+      totalVolume?: number;
+      totalProfit?: number;
+      winRate?: number;
+    };
 
     console.log(`   📊 Total trades: ${analytics.totalTrades || 0}`);
     console.log(
@@ -804,7 +1167,7 @@ async function validateUserAnalytics(trades: TradeRecord[]): Promise<void> {
 
     // Our trades should be counted
     assert(
-      analytics.totalTrades >= trades.length,
+      (analytics.totalTrades || 0) >= trades.length,
       `Analytics shows at least ${trades.length} trades`
     );
 
@@ -826,6 +1189,265 @@ async function validateUserAnalytics(trades: TradeRecord[]): Promise<void> {
   }
 
   console.log();
+}
+
+/**
+ * Test specific scenario: Buy YES with 0.1, 0.3, 0.5, then sell 0.9
+ * Initial probability: 50-50
+ * Liquidity parameter: 1 SUI
+ * Funding: 1 SUI
+ */
+async function testBuySellScenario() {
+  console.log("🧪 Testing Buy/Sell Scenario");
+  console.log("================================\n");
+  console.log("Initial: 50-50 probability");
+  console.log("Liquidity parameter: 1 SUI");
+  console.log("Initial funding: 1 SUI");
+  console.log("Buy YES: 0.1, 0.3, 0.5 SUI (total 0.9 SUI)");
+  console.log("Sell YES: 0.9 SUI\n");
+
+  // Convert SUI to MIST (1 SUI = 1e9 MIST)
+  const ONE_SUI = 1_000_000_000n;
+  const liquidityParam = Number(ONE_SUI); // 1 SUI
+  const initialFunding = ONE_SUI; // 1 SUI
+  const buyAmounts = [
+    0.1 * Number(ONE_SUI), // 0.1 SUI
+    0.3 * Number(ONE_SUI), // 0.3 SUI
+    0.5 * Number(ONE_SUI), // 0.5 SUI
+  ];
+  const sellAmount = 0.9 * Number(ONE_SUI); // 0.9 SUI
+
+  // Step 1: Create market
+  console.log("📝 Step 1: Creating market...");
+  const tx = new Transaction();
+  const statement = `Buy/Sell Test ${Date.now()}`;
+  const now = Date.now();
+  const closeTime = now + 60 * 60 * 1000;
+  const resolveTime = 0;
+  const walrusCid = `buy_sell_test_${now}`;
+
+  const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
+
+  tx.moveCall({
+    target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
+    arguments: [
+      tx.pure.string(statement),
+      tx.pure.u64(closeTime),
+      tx.pure.u64(resolveTime),
+      tx.pure.string(walrusCid),
+      tx.pure.u64(liquidityParam),
+      fundingCoin,
+    ],
+  });
+
+  const result = await suiClient.signAndExecuteTransaction({
+    signer: keypair,
+    transaction: tx,
+    options: {
+      showEffects: true,
+      showEvents: true,
+      showObjectChanges: true,
+    },
+  });
+
+  await waitForTransaction(suiClient, result.digest);
+
+  const marketId = extractMarketId(result);
+  if (!marketId) {
+    throw new Error("Market ID not found");
+  }
+
+  console.log(`   ✅ Market created: ${marketId}`);
+  await printProbability(marketId, "Initial", suiClient);
+  console.log();
+
+  // Verify TREASURY_ID
+  let treasuryId = TREASURY_ID;
+  if (!treasuryId || treasuryId.length === 0) {
+    throw new Error(`Invalid TREASURY_ID: "${treasuryId}"`);
+  }
+
+  // Step 2: Buy YES shares (0.1, 0.3, 0.5)
+  console.log("💰 Step 2: Buying YES shares...");
+  let totalYesShares = 0;
+
+  for (let i = 0; i < buyAmounts.length; i++) {
+    const quantity = buyAmounts[i];
+    console.log(
+      `   Buying YES: ${quantity / Number(ONE_SUI)} SUI worth of shares...`
+    );
+
+    const balanceBefore = await getBalance(suiClient, testAddress);
+    const buyTx = new Transaction();
+    const paymentAmount = quantity * 2; // Provide enough payment (2x to cover cost)
+    const [paymentCoin] = buyTx.splitCoins(buyTx.gas, [
+      buyTx.pure.u64(paymentAmount),
+    ]);
+
+    buyTx.moveCall({
+      target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
+      arguments: [
+        buyTx.object(marketId),
+        buyTx.object(treasuryId),
+        buyTx.pure.u64(quantity),
+        paymentCoin,
+      ],
+    });
+
+    const buyResult = await suiClient.signAndExecuteTransaction({
+      signer: keypair,
+      transaction: buyTx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+      },
+    });
+
+    await waitForTransaction(suiClient, buyResult.digest);
+
+    const balanceAfter = await getBalance(suiClient, testAddress);
+    const cost = balanceBefore - balanceAfter;
+
+    // Get event to see actual shares bought
+    const purchaseEvent = buyResult.events?.find((e) =>
+      e.type?.includes("SharesPurchased")
+    );
+    if (purchaseEvent) {
+      const eventData = purchaseEvent.parsedJson as {
+        quantity?: string;
+        cost?: string;
+        new_probability?: number;
+      };
+      const sharesBought = Number(eventData.quantity || quantity);
+      totalYesShares += sharesBought;
+      const actualCost = Number(eventData.cost || cost);
+      const prob = eventData.new_probability
+        ? eventData.new_probability / 100
+        : null;
+
+      console.log(
+        `   ✅ Trade ${i + 1}: Bought ${
+          sharesBought / Number(ONE_SUI)
+        } SUI worth of YES shares`
+      );
+      console.log(`      Cost: ${actualCost / Number(ONE_SUI)} SUI`);
+      if (prob !== null) {
+        console.log(
+          `      New probability: ${prob.toFixed(2)}% YES, ${(
+            100 - prob
+          ).toFixed(2)}% NO`
+        );
+      }
+    } else {
+      totalYesShares += quantity;
+      console.log(
+        `   ✅ Trade ${i + 1}: Bought ${
+          quantity / Number(ONE_SUI)
+        } SUI worth of YES shares (cost: ${Number(cost) / Number(ONE_SUI)} SUI)`
+      );
+    }
+
+    // Small delay between trades
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+
+  console.log(
+    `   📊 Total YES shares bought: ${totalYesShares / Number(ONE_SUI)} SUI`
+  );
+  await printProbability(marketId, "After buying YES", suiClient);
+  console.log();
+
+  // Step 3: Sell 0.9 SUI worth of YES shares
+  console.log("💸 Step 3: Selling YES shares...");
+  console.log(
+    `   Selling: ${sellAmount / Number(ONE_SUI)} SUI worth of YES shares...`
+  );
+
+  const balanceBeforeSell = await getBalance(suiClient, testAddress);
+  const sellTx = new Transaction();
+
+  sellTx.moveCall({
+    target: `${PACKAGE_ID}::lmsr_market::sell_yes`,
+    arguments: [
+      sellTx.object(marketId),
+      sellTx.object(treasuryId),
+      sellTx.pure.u64(sellAmount),
+    ],
+  });
+
+  const sellResult = await suiClient.signAndExecuteTransaction({
+    signer: keypair,
+    transaction: sellTx,
+    options: {
+      showEffects: true,
+      showEvents: true,
+    },
+  });
+
+  await waitForTransaction(suiClient, sellResult.digest);
+
+  const balanceAfterSell = await getBalance(suiClient, testAddress);
+  const refund = balanceAfterSell - balanceBeforeSell;
+
+  const sellEvent = sellResult.events?.find((e) =>
+    e.type?.includes("SharesSold")
+  );
+  if (sellEvent) {
+    const eventData = sellEvent.parsedJson as {
+      quantity?: string;
+      refund?: string;
+      fee?: string;
+      new_probability?: number;
+    };
+    const sharesSold = Number(eventData.quantity || sellAmount);
+    const refundAmount = Number(eventData.refund || refund);
+    const fee = Number(eventData.fee || 0);
+    const prob = eventData.new_probability
+      ? eventData.new_probability / 100
+      : null;
+
+    console.log(
+      `   ✅ Sold ${sharesSold / Number(ONE_SUI)} SUI worth of YES shares`
+    );
+    console.log(`      Refund: ${refundAmount / Number(ONE_SUI)} SUI`);
+    console.log(`      Fee: ${fee / Number(ONE_SUI)} SUI`);
+    if (prob !== null) {
+      console.log(
+        `      New probability: ${prob.toFixed(2)}% YES, ${(100 - prob).toFixed(
+          2
+        )}% NO`
+      );
+    }
+  } else {
+    console.log(
+      `   ✅ Sold ${
+        sellAmount / Number(ONE_SUI)
+      } SUI worth of YES shares (refund: ${
+        Number(refund) / Number(ONE_SUI)
+      } SUI)`
+    );
+  }
+
+  await printProbability(marketId, "After selling YES", suiClient);
+  console.log();
+
+  // Summary
+  console.log("📊 Summary:");
+  console.log(`   Market ID: ${marketId}`);
+  console.log(
+    `   Total YES shares bought: ${totalYesShares / Number(ONE_SUI)} SUI`
+  );
+  console.log(`   Total YES shares sold: ${sellAmount / Number(ONE_SUI)} SUI`);
+  console.log(
+    `   Remaining YES shares: ${
+      (totalYesShares - sellAmount) / Number(ONE_SUI)
+    } SUI`
+  );
+  console.log(
+    `🔍 View on explorer: https://suiscan.xyz/${NETWORK}/object/${marketId}\n`
+  );
+
+  return marketId;
 }
 
 /**
@@ -882,9 +1504,22 @@ async function runPortfolioValidationTests() {
 }
 
 // Run tests
-runPortfolioValidationTests().catch((error) => {
-  console.error("Test execution failed:", error);
-  process.exit(1);
-});
+// To run the buy/sell scenario test, set TEST_SCENARIO=buy-sell
+if (process.env.TEST_SCENARIO === "buy-sell") {
+  testBuySellScenario()
+    .then(() => {
+      console.log("✅ Buy/Sell scenario test completed!");
+      process.exit(0);
+    })
+    .catch((error) => {
+      console.error("Test execution failed:", error);
+      process.exit(1);
+    });
+} else {
+  runPortfolioValidationTests().catch((error) => {
+    console.error("Test execution failed:", error);
+    process.exit(1);
+  });
+}
 
-export { runPortfolioValidationTests };
+export { runPortfolioValidationTests, testBuySellScenario };

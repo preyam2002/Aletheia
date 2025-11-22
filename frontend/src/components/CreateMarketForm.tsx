@@ -35,13 +35,27 @@ export function CreateMarketForm() {
   const { showToast } = useToast();
   const { showError: showTransactionError } = useTransactionError();
 
-  const [formData, setFormData] = useState({
-    statement: "",
-    category: "",
-    resolveTime: "",
-    evidence: "",
-    liquidityParam: "1000", // Default b=1000
-    initialFunding: "1", // Default 1 SUI for b=1000
+  // Calculate default dates: close in 10 minutes, resolve in 15 minutes
+  const getDefaultDates = () => {
+    const now = new Date();
+    const closeDate = new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes from now
+    const resolveDate = new Date(now.getTime() + 15 * 60 * 1000); // 15 minutes from now
+    return {
+      closeTime: closeDate.toISOString(),
+      resolveTime: resolveDate.toISOString(),
+    };
+  };
+
+  const [formData, setFormData] = useState(() => {
+    const dates = getDefaultDates();
+    return {
+      statement: "",
+      category: "",
+      resolveTime: dates.resolveTime,
+      evidence: "",
+      liquidityParam: "1", // Default b=1
+      initialFunding: "1", // Default sui=1
+    };
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -71,13 +85,14 @@ export function CreateMarketForm() {
     setCurrentStep("Preparing data...");
 
     try {
-      // Convert dates to milliseconds (start of day)
+      // Convert dates to milliseconds
       const resolveDate = new Date(formData.resolveTime);
-      resolveDate.setHours(0, 0, 0, 0);
+      // Use the time selected by the user
       const resolveTime = resolveDate.getTime();
 
-      // Set closeTime to be the same as resolveTime (no separate close date)
-      const closeTime = resolveTime;
+      // Set closeTime to 10 minutes from now
+      const now = Date.now();
+      const closeTime = now + 10 * 60 * 1000; // 10 minutes from now
 
       // Prepare evidence data
       setCurrentStep("Preparing evidence...");
@@ -167,12 +182,13 @@ export function CreateMarketForm() {
             setUploadProgress(100);
             showToast("LMSR Market created successfully!", "success");
             // Reset form
+            const resetDates = getDefaultDates();
             setFormData({
               statement: "",
               category: "",
-              resolveTime: "",
+              resolveTime: resetDates.resolveTime,
               evidence: "",
-              liquidityParam: "1000",
+              liquidityParam: "1",
               initialFunding: "1",
             });
             setTimeout(() => {
@@ -286,16 +302,17 @@ export function CreateMarketForm() {
           </div>
 
           <div className="space-y-3">
-            <Label htmlFor="resolveTime">RESOLVE DATE (ORACLE RESOLVES)</Label>
+            <Label htmlFor="resolveTime">RESOLVE DATE & TIME (ORACLE RESOLVES)</Label>
             <DatePicker
               id="resolveTime"
               value={formData.resolveTime}
               onChange={(value) =>
                 setFormData({ ...formData, resolveTime: value })
               }
-              placeholder="SELECT RESOLVE DATE"
+              placeholder="SELECT RESOLVE DATE & TIME"
               required
               disabled={isSubmitting}
+              showTimeSelect
             />
           </div>
 

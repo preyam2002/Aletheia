@@ -27,6 +27,11 @@ export interface Market {
   noPoolId?: string;
   yesPool?: number;
   noPool?: number;
+  // Multi-outcome market fields
+  marketType?: "binary" | "multi-outcome" | "price-prediction" | "yielding";
+  outcomes?: string[];
+  outcomeCount?: number;
+  winningOutcomeIndex?: number;
 }
 
 interface BackendMarket {
@@ -45,6 +50,11 @@ interface BackendMarket {
   sealEnabled?: boolean;
   nautilusEnabled?: boolean;
   anonymizeTraders?: boolean;
+  // Multi-outcome market fields
+  marketType?: "binary" | "multi-outcome" | "price-prediction" | "yielding";
+  outcomes?: string[];
+  outcomeCount?: number;
+  winningOutcomeIndex?: number;
 }
 
 interface ProbabilityData {
@@ -128,6 +138,11 @@ export function useMarkets() {
               sealEnabled: market.sealEnabled,
               nautilusEnabled: market.nautilusEnabled,
               anonymizeTraders: market.anonymizeTraders,
+              // Multi-outcome market fields
+              marketType: market.marketType,
+              outcomes: market.outcomes,
+              outcomeCount: market.outcomeCount,
+              winningOutcomeIndex: market.winningOutcomeIndex,
             };
           } catch (err) {
             console.warn(
@@ -154,6 +169,11 @@ export function useMarkets() {
               sealEnabled: market.sealEnabled,
               nautilusEnabled: market.nautilusEnabled,
               anonymizeTraders: market.anonymizeTraders,
+              // Multi-outcome market fields
+              marketType: market.marketType,
+              outcomes: market.outcomes,
+              outcomeCount: market.outcomeCount,
+              winningOutcomeIndex: market.winningOutcomeIndex,
             };
           }
         })

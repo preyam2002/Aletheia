@@ -80,7 +80,7 @@ async function testBackendHealth(): Promise<boolean> {
 
   // Check indexer status
   try {
-    const indexerStatus = await getIndexerStatus();
+    const indexerStatus = await getIndexerStatus() as { status?: string; indexer?: { eventTypes?: unknown[] } };
     console.log(`   📡 Indexer status: ${indexerStatus.status}`);
     if (indexerStatus.indexer) {
       console.log(`   📡 Event types: ${indexerStatus.indexer.eventTypes?.length || 0}`);
@@ -147,7 +147,7 @@ async function testMarketsAPI(): Promise<string> {
 
   // Test GET /api/markets/:marketId
   console.log("   🌐 Testing GET /api/markets/:marketId...");
-  const market = await getMarketFromAPI(marketId);
+  const market = await getMarketFromAPI(marketId) as { statement?: string; marketType?: string; isResolved?: boolean } | null;
   if (market) {
     console.log(`   ✅ Market found in API: ${market.statement}`);
     console.log(`   📊 Market type: ${market.marketType || "lmsr"}`);
@@ -181,9 +181,9 @@ async function testMarketsAPI(): Promise<string> {
   // Test GET /api/markets/:marketId/probability/current
   console.log("   🌐 Testing GET /api/markets/:marketId/probability/current...");
   try {
-    const prob = await getCurrentProbabilityFromAPI(marketId);
+    const prob = await getCurrentProbabilityFromAPI(marketId) as { probabilityYes?: number; probabilityNo?: number } | null;
     if (prob) {
-      console.log(`   ✅ Probability: YES=${prob.probabilityYes / 100}%, NO=${prob.probabilityNo / 100}%`);
+      console.log(`   ✅ Probability: YES=${(prob.probabilityYes || 0) / 100}%, NO=${(prob.probabilityNo || 0) / 100}%`);
     } else {
       console.log("   ⚠️  No probability data yet");
     }
@@ -205,7 +205,7 @@ async function testMarketsAPI(): Promise<string> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/markets/discover/trending?limit=10`);
     if (response.ok) {
-      const trending = await response.json();
+      const trending = await response.json() as unknown[];
       console.log(`   ✅ Found ${trending.length} trending markets`);
     }
   } catch (error) {
@@ -217,7 +217,7 @@ async function testMarketsAPI(): Promise<string> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/markets/discover/hot?limit=10`);
     if (response.ok) {
-      const hot = await response.json();
+      const hot = await response.json() as unknown[];
       console.log(`   ✅ Found ${hot.length} hot markets`);
     }
   } catch (error) {
@@ -229,7 +229,7 @@ async function testMarketsAPI(): Promise<string> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/markets/discover/categories`);
     if (response.ok) {
-      const categories = await response.json();
+      const categories = await response.json() as unknown[];
       console.log(`   ✅ Found ${categories.length} categories`);
     }
   } catch (error) {
@@ -253,7 +253,7 @@ async function testSealedMarketsAPI(): Promise<void> {
     // Test with filters
     const response = await fetch(`${BACKEND_URL}/api/sealed-markets?status=active&limit=10`);
     if (response.ok) {
-      const activeSealed = await response.json();
+      const activeSealed = await response.json() as { markets?: unknown[] };
       console.log(`   ✅ Found ${activeSealed.markets?.length || 0} active sealed markets`);
     }
   } catch (error) {
@@ -273,7 +273,7 @@ async function testPortfolioAPI(): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/portfolio?address=${testAddress}`);
     if (response.ok) {
-      const portfolio = await response.json();
+      const portfolio = await response.json() as { summary?: { totalPositions?: number; totalInvested?: number; currentValue?: number } };
       console.log(`   ✅ Portfolio found`);
       console.log(`   📊 Total positions: ${portfolio.summary?.totalPositions || 0}`);
       console.log(`   💰 Total invested: ${(portfolio.summary?.totalInvested || 0) / 1e9} SUI`);
@@ -289,7 +289,7 @@ async function testPortfolioAPI(): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/portfolio/history?address=${testAddress}&limit=10`);
     if (response.ok) {
-      const history = await response.json();
+      const history = await response.json() as { positions?: unknown[] };
       console.log(`   ✅ Position history found: ${history.positions?.length || 0} positions`);
     }
   } catch (error) {
@@ -309,7 +309,7 @@ async function testAnalyticsAPI(): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/analytics/user/${testAddress}`);
     if (response.ok) {
-      const userStats = await response.json();
+      const userStats = await response.json() as { totalTrades?: number; totalVolume?: number };
       console.log(`   ✅ User stats found`);
       console.log(`   📊 Total trades: ${userStats.totalTrades || 0}`);
       console.log(`   💰 Total volume: ${(userStats.totalVolume || 0) / 1e9} SUI`);
@@ -322,7 +322,7 @@ async function testAnalyticsAPI(): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/analytics/leaderboard?metric=profit&limit=10`);
     if (response.ok) {
-      const leaderboard = await response.json();
+      const leaderboard = await response.json() as unknown[];
       console.log(`   ✅ Leaderboard found: ${leaderboard.length || 0} entries`);
     }
   } catch (error) {
@@ -333,7 +333,7 @@ async function testAnalyticsAPI(): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/analytics/top-markets?limit=10`);
     if (response.ok) {
-      const topMarkets = await response.json();
+      const topMarkets = await response.json() as unknown[];
       console.log(`   ✅ Top markets found: ${topMarkets.length || 0} markets`);
     }
   } catch (error) {
@@ -344,7 +344,7 @@ async function testAnalyticsAPI(): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/analytics/trending?limit=10`);
     if (response.ok) {
-      const trending = await response.json();
+      const trending = await response.json() as unknown[];
       console.log(`   ✅ Trending markets found: ${trending.length || 0} markets`);
     }
   } catch (error) {
@@ -355,7 +355,7 @@ async function testAnalyticsAPI(): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/analytics/global`);
     if (response.ok) {
-      const global = await response.json();
+      const global = await response.json() as { users?: number; markets?: number; totalVolume?: number };
       console.log(`   ✅ Global stats found`);
       console.log(`   👥 Users: ${global.users || 0}`);
       console.log(`   📊 Markets: ${global.markets || 0}`);
@@ -378,7 +378,7 @@ async function testOracleAPI(): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/oracles`);
     if (response.ok) {
-      const data = await response.json();
+      const data = await response.json() as { count?: number };
       console.log(`   ✅ Found ${data.count || 0} oracles`);
     }
   } catch (error) {
@@ -389,7 +389,7 @@ async function testOracleAPI(): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/oracles/active`);
     if (response.ok) {
-      const data = await response.json();
+      const data = await response.json() as { oracles?: unknown[] };
       console.log(`   ✅ Found ${data.oracles?.length || 0} active oracles`);
     }
   } catch (error) {
@@ -409,7 +409,7 @@ async function testEarlyResolutionAPI(marketId: string): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/markets/${marketId}/early-resolution`);
     if (response.ok) {
-      const data = await response.json();
+      const data = await response.json() as { requests?: unknown[] };
       console.log(`   ✅ Found ${data.requests?.length || 0} early resolution requests`);
     }
   } catch (error) {
@@ -420,7 +420,7 @@ async function testEarlyResolutionAPI(marketId: string): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/markets/early-resolution/pending`);
     if (response.ok) {
-      const data = await response.json();
+      const data = await response.json() as { requests?: unknown[] };
       console.log(`   ✅ Found ${data.requests?.length || 0} pending early resolution requests`);
     }
   } catch (error) {
@@ -440,7 +440,7 @@ async function testResolutionsAPI(marketId: string): Promise<void> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/resolutions?limit=10`);
     if (response.ok) {
-      const resolutions = await response.json();
+      const resolutions = await response.json() as unknown[];
       console.log(`   ✅ Found ${resolutions.length || 0} resolutions`);
     }
   } catch (error) {

@@ -2,19 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-  Area,
-  AreaChart,
-} from "recharts";
+import { ProbabilityGraph } from "@/components/ProbabilityGraph";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,14 +23,8 @@ import {
 import { useProbabilityHistory } from "@/hooks/useProbabilityHistory";
 import { CommentSection } from "@/components/CommentSection";
 import { AIMarketAdvice } from "@/components/AIMarketAdvice";
-import { ShareMarketCard } from "@/components/ShareMarketCard";
-
-// Dynamically import MarketChart with SSR disabled to avoid window is not defined errors
-const MarketChart = dynamic(
-  () => import("@/components/MarketChart").then((mod) => ({ default: mod.MarketChart })),
-  { ssr: false }
-);
 import { MarketResolution } from "@/components/MarketResolution";
+import { EarlyResolutionButton } from "@/components/EarlyResolutionButton";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   withRetry,
@@ -56,9 +38,10 @@ import {
 import { Transaction } from "@mysten/sui/transactions";
 import { PACKAGE_ID } from "@/lib/suiClient";
 import { useToast } from "@/hooks/useToast";
-import { calculateTotalCost, getTreasuryId, formatSuiAmount } from "@/lib/fees";
+import { getTreasuryId, formatSuiAmount, mistToSui } from "@/lib/fees";
 import { useFavoriteMarkets } from "@/hooks/useFavoriteMarkets";
 import { useTransactionError } from "@/contexts/TransactionErrorContext";
+import { MultiOutcomeTradingPanel } from "@/components/MultiOutcomeTradingPanel";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
@@ -71,10 +54,14 @@ interface Market {
   probabilityYes: number;
   qYes: number;
   qNo: number;
+  liquidityParam: number;
   closeTime: number;
   resolveTime: number;
   isResolved?: boolean;
   outcome?: boolean;
+  outcomeCount?: number;
+  outcomes?: string[];
+  winningOutcomeIndex?: number;
 }
 
 export default function GraphPage() {
@@ -84,7 +71,7 @@ export default function GraphPage() {
   const [market, setMarket] = useState<Market | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [chartType, setChartType] = useState<"line" | "area">("area");
+
   const { data, loading: historyLoading, refetch: refetchProbabilityHistory } = useProbabilityHistory(
     marketId,
     500
@@ -108,7 +95,15 @@ export default function GraphPage() {
   const [userNoShares, setUserNoShares] = useState<number>(0);
   const [isLoadingPosition, setIsLoadingPosition] = useState(false);
 
+  // Multi-outcome market state
+  const [outcomeProbabilities, setOutcomeProbabilities] = useState<number[]>([]);
+  const [userOutcomeShares, setUserOutcomeShares] = useState<{ [key: number]: number }>({});
+
   const isFavorited = marketId ? isFavorite(marketId) : false;
+
+  // Determine market type
+  const isBinaryMarket = !market?.outcomeCount || market.outcomeCount === 2;
+  const isMultiOutcomeMarket = market?.outcomeCount && market.outcomeCount > 2;
 
   const fetchMarket = async () => {
     setLoading(true);
@@ -192,6 +187,76 @@ export default function GraphPage() {
     }
   };
 
+  const fetchOutcomeProbabilities = async () => {
+    if (!market || !isMultiOutcomeMarket || !market.outcomeCount) return;
+
+    try {
+      // FIXME: Backend doesn't currently store outcome-specific probabilities
+      // ProbabilitySnapshot model only stores probabilityYes/qYes/qNo for binary markets
+      // For now, use equal probability distribution as fallback
+      // TODO: Either:
+      //   1. Extend backend to store/calculate outcome-specific probabilities
+      //   2. Call the contract directly to get probabilities
+      //   3. Calculate from trades/positions stored in database
+
+      const equalProb = Math.round(10000 / market.outcomeCount);
+      setOutcomeProbabilities(Array(market.outcomeCount).fill(equalProb));
+
+      console.warn(
+        `Multi-outcome market probabilities not yet fetched from backend. Using equal distribution (${equalProb / 100}% each)`
+      );
+    } catch (error) {
+      console.error("Error fetching outcome probabilities:", error);
+      // Set equal probability distribution as fallback
+      if (market.outcomeCount) {
+        const equalProb = Math.round(10000 / market.outcomeCount);
+        setOutcomeProbabilities(Array(market.outcomeCount).fill(equalProb));
+      }
+    }
+  };
+
+  const fetchMultiOutcomeUserPositions = async () => {
+    if (!account || !marketId || !isMultiOutcomeMarket || !market?.outcomeCount) {
+      setUserOutcomeShares({});
+      return;
+    }
+
+    setIsLoadingPosition(true);
+    try {
+      const response = await fetch(
+        `${API_URL}/api/portfolio/${marketId}?address=${account.address}`
+      );
+
+      if (!response.ok) {
+        if (response.status === 404) {
+          // User has no positions
+          setUserOutcomeShares({});
+          return;
+        }
+        throw new Error("Failed to fetch user positions");
+      }
+
+      const data = await response.json();
+      const positions = data.positions || [];
+
+      // Map outcome names to indices and build shares object
+      const sharesMap: { [key: number]: number } = {};
+      positions.forEach((pos: any) => {
+        const outcomeIndex = market.outcomes?.indexOf(pos.position);
+        if (outcomeIndex !== undefined && outcomeIndex >= 0) {
+          sharesMap[outcomeIndex] = pos.shares || 0;
+        }
+      });
+
+      setUserOutcomeShares(sharesMap);
+    } catch (error) {
+      console.error("Error fetching multi-outcome user positions:", error);
+      setUserOutcomeShares({});
+    } finally {
+      setIsLoadingPosition(false);
+    }
+  };
+
   useEffect(() => {
     if (marketId) {
       fetchMarket();
@@ -200,23 +265,20 @@ export default function GraphPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marketId, account]);
 
-  const chartData = data.map((snapshot) => ({
-    time: new Date(snapshot.timestamp).toLocaleString("en-US", {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
-    timestamp: snapshot.timestamp,
-    yes: snapshot.probabilityYes / 100,
-    no: (10000 - snapshot.probabilityYes) / 100,
-  }));
+  // Fetch outcome-specific data for multi-outcome markets
+  useEffect(() => {
+    if (market && isMultiOutcomeMarket) {
+      fetchOutcomeProbabilities();
+      fetchMultiOutcomeUserPositions();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [market?.id, isMultiOutcomeMarket, account]);
 
   const currentYes =
-    chartData.length > 0 ? chartData[chartData.length - 1].yes : 50;
+    data.length > 0 ? data[data.length - 1].probabilityYes / 100 : 50;
   const currentNo =
-    chartData.length > 0 ? chartData[chartData.length - 1].no : 50;
-  const change24h = chartData.length > 1 ? currentYes - chartData[0].yes : 0;
+    data.length > 0 ? (10000 - data[data.length - 1].probabilityYes) / 100 : 50;
+  const change24h = data.length > 1 ? (data[data.length - 1].probabilityYes - data[0].probabilityYes) / 100 : 0;
 
   const isClosed = market ? Date.now() > market.closeTime : false;
   const isResolved = market?.isResolved || false;
@@ -227,8 +289,8 @@ export default function GraphPage() {
       return;
     }
 
-    const amount = parseFloat(buyAmount);
-    if (amount <= 0) {
+    const paymentSui = parseFloat(buyAmount);
+    if (paymentSui <= 0) {
       showToast("Please enter a valid amount", "error");
       return;
     }
@@ -253,127 +315,134 @@ export default function GraphPage() {
 
     setIsBuying(true);
 
-    // Calculate total cost including fee
-    const { total } = calculateTotalCost(amount);
-    const totalMist = Math.floor(total * 1_000_000_000);
+    try {
+      // Convert payment to MIST
+      const paymentMist = Math.floor(paymentSui * 1_000_000_000);
 
-    const tx = new Transaction();
-    const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(totalMist)]);
+      // Add buffer for fees (1%)
+      // Contract calculates 0.3% fee, but we add extra buffer for rounding
+      const totalWithFee = Math.floor(paymentMist * 1.01);
 
-    // Set gas budget to prevent automatic budget calculation issues
-    tx.setGasBudget(20_000_000); // 0.02 SUI
+      const tx = new Transaction();
+      const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(totalWithFee)]);
 
-    // Calculate approximate quantity (simplified)
-    const quantity = Math.floor(amount * 1_000_000_000);
+      // Set gas budget to prevent automatic budget calculation issues
+      tx.setGasBudget(20_000_000); // 0.02 SUI
 
-    // Log transaction details for debugging
-    console.log('Buy transaction details:', {
-      marketId,
-      treasuryId,
-      quantity,
-      totalMist,
-      buyingSide,
-    });
-
-    if (buyingSide) {
-      tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
-        arguments: [
-          tx.object(marketId),
-          tx.object(treasuryId),
-          tx.pure.u64(quantity),
-          coin,
-        ],
+      // Log transaction details for debugging
+      console.log('Buy transaction details:', {
+        marketId,
+        treasuryId,
+        paymentSui: paymentSui.toFixed(9),
+        paymentMist,
+        buyingSide,
       });
-    } else {
-      tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_market::buy_no`,
-        arguments: [
-          tx.object(marketId),
-          tx.object(treasuryId),
-          tx.pure.u64(quantity),
-          coin,
-        ],
-      });
-    }
 
-    signAndExecute(
-      { transaction: tx },
-      {
-        onSuccess: () => {
-          showToast(
-            `${buyingSide ? "YES" : "NO"} shares purchased!`,
-            "success"
-          );
-          setBuyAmount("");
-          
-          // Poll for updated probability with retries
-          // The event indexer polls every 5 seconds, so we need to wait and retry
-          let retries = 0;
-          const maxRetries = 6; // 6 * 1.5s = 9 seconds max wait
-          const retryDelay = 1500; // 1.5 seconds between retries
-          
-          const pollForUpdate = async () => {
-            try {
-              // Fetch current probability
-              const probResponse = await fetch(
-                `${API_URL}/api/markets/${marketId}/probability/current`
-              );
-              
-              if (probResponse.ok) {
-                const probData = await probResponse.json();
-                const newProb = probData.probabilityYes;
-                
-                // Check if probability has changed (or if this is the first trade)
-                const currentProb = market?.probabilityYes || 5000;
-                const hasChanged = Math.abs(newProb - currentProb) > 10; // 0.1% change threshold
-                
-                if (hasChanged || retries === 0) {
-                  // Probability updated or first check - refresh everything
+      if (buyingSide) {
+        tx.moveCall({
+          target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
+          arguments: [
+            tx.object(marketId),
+            tx.object(treasuryId),
+            tx.pure.u64(paymentMist),
+            coin,
+          ],
+        });
+      } else {
+        tx.moveCall({
+          target: `${PACKAGE_ID}::lmsr_market::buy_no`,
+          arguments: [
+            tx.object(marketId),
+            tx.object(treasuryId),
+            tx.pure.u64(paymentMist),
+            coin,
+          ],
+        });
+      }
+
+      signAndExecute(
+        { transaction: tx },
+        {
+          onSuccess: () => {
+            showToast(
+              `${buyingSide ? "YES" : "NO"} shares purchased!`,
+              "success"
+            );
+            setBuyAmount("");
+
+            // Poll for updated probability with retries
+            // The event indexer polls every 5 seconds, so we need to wait and retry
+            let retries = 0;
+            const maxRetries = 6; // 6 * 1.5s = 9 seconds max wait
+            const retryDelay = 1500; // 1.5 seconds between retries
+
+            const pollForUpdate = async () => {
+              try {
+                // Fetch current probability
+                const probResponse = await fetch(
+                  `${API_URL}/api/markets/${marketId}/probability/current`
+                );
+
+                if (probResponse.ok) {
+                  const probData = await probResponse.json();
+                  const newProb = probData.probabilityYes;
+
+                  // Check if probability has changed (or if this is the first trade)
+                  const currentProb = market?.probabilityYes || 5000;
+                  const hasChanged = Math.abs(newProb - currentProb) > 10; // 0.1% change threshold
+
+                  if (hasChanged || retries === 0) {
+                    // Probability updated or first check - refresh everything
+                    fetchMarket();
+                    refetchProbabilityHistory();
+                    return; // Success, stop polling
+                  }
+                }
+
+                // If no change yet and we have retries left, try again
+                if (retries < maxRetries) {
+                  retries++;
+                  setTimeout(pollForUpdate, retryDelay);
+                } else {
+                  // Max retries reached, refresh anyway
+                  console.warn("Max retries reached, refreshing with potentially stale data");
                   fetchMarket();
                   refetchProbabilityHistory();
-                  return; // Success, stop polling
+                }
+              } catch (error) {
+                console.error("Error polling for probability update:", error);
+                // On error, still try to refresh after a delay
+                if (retries < maxRetries) {
+                  retries++;
+                  setTimeout(pollForUpdate, retryDelay);
+                } else {
+                  fetchMarket();
+                  refetchProbabilityHistory();
                 }
               }
-              
-              // If no change yet and we have retries left, try again
-              if (retries < maxRetries) {
-                retries++;
-                setTimeout(pollForUpdate, retryDelay);
-              } else {
-                // Max retries reached, refresh anyway
-                console.warn("Max retries reached, refreshing with potentially stale data");
-                fetchMarket();
-                refetchProbabilityHistory();
-              }
-            } catch (error) {
-              console.error("Error polling for probability update:", error);
-              // On error, still try to refresh after a delay
-              if (retries < maxRetries) {
-                retries++;
-                setTimeout(pollForUpdate, retryDelay);
-              } else {
-                fetchMarket();
-                refetchProbabilityHistory();
-              }
-            }
-          };
-          
-          // Start polling after initial delay
-          setTimeout(pollForUpdate, 2000);
+            };
 
-          // Refetch user position after successful purchase
-          setTimeout(() => fetchUserPosition(), 3000);
-        },
-        onError: (error) => {
-          console.error("Error buying shares:", error);
-          showTransactionError(error, "Transaction Failed - Buy Shares");
-        },
-        onSettled: () => {
-          setIsBuying(false);
-        },
-      }
-    );
+            // Start polling after initial delay
+            setTimeout(pollForUpdate, 2000);
+
+            // Refetch user position after successful purchase
+            setTimeout(() => fetchUserPosition(), 3000);
+          },
+          onError: (error) => {
+            console.error("Error buying shares:", error);
+            showTransactionError(error, "Transaction Failed - Buy Shares");
+          },
+          onSettled: () => {
+            setIsBuying(false);
+          },
+        }
+      );
+    } catch (error) {
+      console.error("Error in handleBuy:", error);
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      showToast(`Failed to prepare transaction: ${errorMessage}`, "error");
+      setIsBuying(false);
+    }
   };
 
   const handleSell = () => {
@@ -388,12 +457,12 @@ export default function GraphPage() {
       return;
     }
 
-    // Convert amount to MIST
+    // Convert amount to MIST for contract call
     const amountMist = Math.floor(amount * 1_000_000_000);
 
-    // Check if user has enough shares
+    // Check if user has enough shares (userShares is in SUI, amount is in SUI)
     const userShares = sellingSide ? userYesShares : userNoShares;
-    if (userShares < amountMist) {
+    if (userShares < amount) {
       showToast(
         `Insufficient ${sellingSide ? "YES" : "NO"} shares. You have ${formatSuiAmount(userShares)} shares.`,
         "error"
@@ -618,7 +687,7 @@ export default function GraphPage() {
                   },
                   {
                     label: "Data Points",
-                    value: chartData.length,
+                    value: data.length,
                     icon: BarChart3,
                     color: "text-blue-500",
                     bgColor: "bg-blue-500/10",
@@ -697,13 +766,13 @@ export default function GraphPage() {
                         </Badge>
                       </div>
                       <div className="text-2xl font-bold text-green-500">
-                        {formatSuiAmount(userYesShares)} SUI
+                        {formatSuiAmount(userYesShares * (currentYes / 100))} SUI
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {userYesShares === 0
-                          ? "No YES shares"
-                          : `${(userYesShares / 1_000_000_000).toFixed(4)} shares`}
-                      </p>
+                      {userYesShares > 0 && (
+                        <div className="text-sm text-muted-foreground mt-1">
+                          {formatSuiAmount(userYesShares)} shares
+                        </div>
+                      )}
                     </div>
 
                     <div className="p-4 rounded-lg border border-red-500/30 bg-red-500/5">
@@ -716,13 +785,13 @@ export default function GraphPage() {
                         </Badge>
                       </div>
                       <div className="text-2xl font-bold text-red-500">
-                        {formatSuiAmount(userNoShares)} SUI
+                        {formatSuiAmount(userNoShares * (currentNo / 100))} SUI
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {userNoShares === 0
-                          ? "No NO shares"
-                          : `${(userNoShares / 1_000_000_000).toFixed(4)} shares`}
-                      </p>
+                      {userNoShares > 0 && (
+                        <div className="text-sm text-muted-foreground mt-1">
+                          {formatSuiAmount(userNoShares)} shares
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -731,103 +800,101 @@ export default function GraphPage() {
           </motion.div>
         )}
 
-        {/* Share Market Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="mb-6"
-        >
-          <Card className="shadow-xl2xl transition-shadow duration-300">
-            <CardHeader>
-              <CardTitle className="text-lg font-bold">Share This Market</CardTitle>
-              <p className="text-sm text-muted-foreground mt-1">
-                Share this prediction market with your network
-              </p>
-            </CardHeader>
-            <CardContent>
-              <ShareMarketCard
-                marketId={marketId}
-                statement={market.statement}
-                probability={market.probabilityYes}
-              />
-            </CardContent>
-          </Card>
-        </motion.div>
-
         {/* Trading Section */}
         {!isClosed && !isResolved && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.25 }}
+            className="mb-6"
           >
-            <Card className="mb-6 shadow-xl2xl transition-shadow duration-300">
-              <CardHeader>
-                <CardTitle className="text-xl md:text-2xl font-bold">
-                  Place a Trade
-                </CardTitle>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Buy YES or NO shares to participate in this market
-                </p>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex gap-2">
-                    <Button
-                      onClick={() => setBuyingSide(true)}
-                      variant={buyingSide ? "default" : "secondary"}
-                      className={`flex-1 min-h-12 text-base ${
-                        buyingSide ? "bg-green-600 hover:bg-green-700" : ""
-                      }`}
-                    >
-                      YES
-                    </Button>
-                    <Button
-                      onClick={() => setBuyingSide(false)}
-                      variant={!buyingSide ? "default" : "secondary"}
-                      className={`flex-1 min-h-12 text-base ${
-                        !buyingSide ? "bg-red-600 hover:bg-red-700" : ""
-                      }`}
-                    >
-                      NO
-                    </Button>
-                  </div>
+            {isBinaryMarket ? (
+              /* Binary Market Trading UI */
+              <Card className="shadow-xl2xl transition-shadow duration-300">
+                <CardHeader>
+                  <CardTitle className="text-xl md:text-2xl font-bold">
+                    Place a Trade
+                  </CardTitle>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Buy YES or NO shares to participate in this market
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="flex gap-2">
+                      <Button
+                        onClick={() => setBuyingSide(true)}
+                        variant={buyingSide ? "default" : "secondary"}
+                        className={`flex-1 min-h-12 text-base ${
+                          buyingSide ? "bg-green-600 hover:bg-green-700" : ""
+                        }`}
+                      >
+                        YES
+                      </Button>
+                      <Button
+                        onClick={() => setBuyingSide(false)}
+                        variant={!buyingSide ? "default" : "secondary"}
+                        className={`flex-1 min-h-12 text-base ${
+                          !buyingSide ? "bg-red-600 hover:bg-red-700" : ""
+                        }`}
+                      >
+                        NO
+                      </Button>
+                    </div>
 
-                  <div className="flex gap-2">
-                    <Input
-                      type="number"
-                      value={buyAmount}
-                      onChange={(e) => setBuyAmount(e.target.value)}
-                      placeholder="Amount in SUI"
-                      className="flex-1 min-h-12 text-base"
-                      step="0.1"
-                      min="0"
-                      disabled={isBuying}
-                    />
-                    <Button
-                      onClick={handleBuy}
-                      disabled={!account || !buyAmount || isBuying}
-                      className="min-h-12 px-6"
-                    >
-                      {isBuying ? (
-                        <span className="flex items-center gap-2">
-                          <Spinner size="sm" />
-                          Buying...
-                        </span>
-                      ) : (
-                        "Buy"
-                      )}
-                    </Button>
+                    <div className="flex gap-2">
+                      <Input
+                        type="number"
+                        value={buyAmount}
+                        onChange={(e) => setBuyAmount(e.target.value)}
+                        placeholder="Amount in SUI"
+                        className="flex-1 min-h-12 text-base"
+                        step="0.1"
+                        min="0"
+                        disabled={isBuying}
+                      />
+                      <Button
+                        onClick={handleBuy}
+                        disabled={!account || !buyAmount || isBuying}
+                        className="min-h-12 px-6"
+                      >
+                        {isBuying ? (
+                          <span className="flex items-center gap-2">
+                            <Spinner size="sm" />
+                            Buying...
+                          </span>
+                        ) : (
+                          "Buy"
+                        )}
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            ) : (
+              /* Multi-Outcome Market Trading UI */
+              <MultiOutcomeTradingPanel
+                market={{
+                  marketId: market.id,
+                  outcomes: market.outcomes || [],
+                  outcomeCount: market.outcomeCount || 2,
+                  isResolved: market.isResolved || false,
+                  closeTime: market.closeTime,
+                }}
+                probabilities={outcomeProbabilities}
+                userShares={userOutcomeShares}
+                onRefresh={() => {
+                  fetchMarket();
+                  fetchOutcomeProbabilities();
+                  fetchMultiOutcomeUserPositions();
+                }}
+              />
+            )}
           </motion.div>
         )}
 
-        {/* Sell Shares Section */}
-        {!isClosed && !isResolved && account && (userYesShares > 0 || userNoShares > 0) && (
+        {/* Sell Shares Section - Binary Markets Only */}
+        {isBinaryMarket && !isClosed && !isResolved && account && (userYesShares > 0 || userNoShares > 0) && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -872,11 +939,11 @@ export default function GraphPage() {
                       type="number"
                       value={sellAmount}
                       onChange={(e) => setSellAmount(e.target.value)}
-                      placeholder="Amount in SUI"
+                      placeholder="Amount of shares"
                       className="flex-1 min-h-12 text-base"
                       step="0.1"
                       min="0"
-                      max={(sellingSide ? userYesShares : userNoShares) / 1_000_000_000}
+                      max={sellingSide ? userYesShares : userNoShares}
                       disabled={isSelling}
                     />
                     <Button
@@ -896,7 +963,7 @@ export default function GraphPage() {
                   </div>
 
                   <p className="text-xs text-muted-foreground">
-                    Available to sell: {formatSuiAmount(sellingSide ? userYesShares : userNoShares)} SUI
+                    Available to sell: {formatSuiAmount(sellingSide ? userYesShares : userNoShares)} shares
                   </p>
                 </div>
               </CardContent>
@@ -904,8 +971,41 @@ export default function GraphPage() {
           </motion.div>
         )}
 
+        {/* Early Resolution Request */}
+        {!isClosed && !isResolved && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.35 }}
+            className="mb-6"
+          >
+            <Card className="shadow-xl2xl transition-shadow duration-300">
+              <CardHeader>
+                <CardTitle className="text-xl md:text-2xl font-bold">
+                  Early Resolution
+                </CardTitle>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Request early market resolution if you have definitive evidence of the outcome
+                </p>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center justify-center py-4">
+                  <EarlyResolutionButton
+                    marketId={marketId}
+                    marketStatement={market.statement}
+                    disabled={!account}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground text-center mt-2">
+                  A 1 SUI deposit is required. You will be refunded if the oracle approves your request.
+                </p>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
         {/* Market Resolution */}
-        {(isClosed || isResolved) && (
+        {isClosed && !isResolved && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -919,218 +1019,14 @@ export default function GraphPage() {
           </motion.div>
         )}
 
-        {/* Chart Controls */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-          className="flex gap-2 mb-4"
-        >
-          <Button
-            variant={chartType === "area" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setChartType("area")}
-          >
-            Area Chart
-          </Button>
-          <Button
-            variant={chartType === "line" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setChartType("line")}
-          >
-            Line Chart
-          </Button>
-        </motion.div>
-
-        {/* Chart Card */}
+        {/* Probability Graph */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.4 }}
-        >
-          <Card className="mb-6 shadow-xl2xl transition-shadow duration-300">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="w-5 h-5 text-primary" />
-                Probability History
-              </CardTitle>
-              <p className="text-sm text-muted-foreground mt-1">
-                Market probability tracking over time
-              </p>
-            </CardHeader>
-            <CardContent>
-              {historyLoading ? (
-                <div className="h-[500px]">
-                  <LoadingState message="Loading chart data..." />
-                </div>
-              ) : chartData.length === 0 ? (
-                <div className="h-[500px] flex flex-col items-center justify-center">
-                  <BarChart3 className="w-16 h-16 text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground text-lg font-medium">
-                    No historical data available yet
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    Data will appear as the market receives trades
-                  </p>
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height={500}>
-                  {chartType === "area" ? (
-                    <AreaChart data={chartData}>
-                      <defs>
-                        <linearGradient
-                          id="colorYes"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="5%"
-                            stopColor="#10b981"
-                            stopOpacity={0.6}
-                          />
-                          <stop
-                            offset="95%"
-                            stopColor="#10b981"
-                            stopOpacity={0.05}
-                          />
-                        </linearGradient>
-                        <linearGradient
-                          id="colorNo"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="5%"
-                            stopColor="#ef4444"
-                            stopOpacity={0.6}
-                          />
-                          <stop
-                            offset="95%"
-                            stopColor="#ef4444"
-                            stopOpacity={0.05}
-                          />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        stroke="hsl(var(--border))"
-                        opacity={0.3}
-                      />
-                      <XAxis
-                        dataKey="time"
-                        stroke="hsl(var(--muted-foreground))"
-                        style={{ fontSize: "12px" }}
-                      />
-                      <YAxis
-                        domain={[0, 100]}
-                        stroke="hsl(var(--muted-foreground))"
-                        style={{ fontSize: "12px" }}
-                        tickFormatter={(value) => `${value}%`}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "hsl(var(--card))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "8px",
-                          backdropFilter: "blur(20px)",
-                        }}
-                        labelStyle={{ color: "hsl(var(--foreground))" }}
-                        formatter={(value: number) => [
-                          `${value.toFixed(2)}%`,
-                          "",
-                        ]}
-                      />
-                      <Legend />
-                      <Area
-                        type="monotone"
-                        dataKey="yes"
-                        stroke="#10b981"
-                        fillOpacity={1}
-                        fill="url(#colorYes)"
-                        strokeWidth={3}
-                        name="YES Probability"
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="no"
-                        stroke="#ef4444"
-                        fillOpacity={1}
-                        fill="url(#colorNo)"
-                        strokeWidth={3}
-                        name="NO Probability"
-                      />
-                    </AreaChart>
-                  ) : (
-                    <LineChart data={chartData}>
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        stroke="hsl(var(--border))"
-                        opacity={0.3}
-                      />
-                      <XAxis
-                        dataKey="time"
-                        stroke="hsl(var(--muted-foreground))"
-                        style={{ fontSize: "12px" }}
-                      />
-                      <YAxis
-                        domain={[0, 100]}
-                        stroke="hsl(var(--muted-foreground))"
-                        style={{ fontSize: "12px" }}
-                        tickFormatter={(value) => `${value}%`}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "hsl(var(--card))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "8px",
-                          backdropFilter: "blur(20px)",
-                        }}
-                        labelStyle={{ color: "hsl(var(--foreground))" }}
-                        formatter={(value: number) => [
-                          `${value.toFixed(2)}%`,
-                          "",
-                        ]}
-                      />
-                      <Legend />
-                      <Line
-                        type="monotone"
-                        dataKey="yes"
-                        stroke="#10b981"
-                        strokeWidth={3}
-                        name="YES Probability"
-                        dot={false}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="no"
-                        stroke="#ef4444"
-                        strokeWidth={3}
-                        name="NO Probability"
-                        dot={false}
-                      />
-                    </LineChart>
-                  )}
-                </ResponsiveContainer>
-              )}
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        {/* Advanced Market Chart */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.45 }}
           className="mb-6"
         >
-          <MarketChart
-            marketId={marketId}
-            currentProbability={market.probabilityYes}
-          />
+          <ProbabilityGraph marketId={marketId} data={data} loading={historyLoading} />
         </motion.div>
 
         {/* AI Market Advice */}

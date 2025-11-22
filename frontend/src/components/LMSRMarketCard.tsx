@@ -12,19 +12,18 @@ import { PACKAGE_ID } from "@/lib/suiClient";
 import { LMSRMarket } from "@/hooks/useLMSRMarkets";
 import { useToast } from "@/hooks/useToast";
 import { extractTransactionError } from "@/lib/utils";
-import { calculateTotalCost, getTreasuryId, formatSuiAmount } from "@/lib/fees";
+import { getTreasuryId, formatSuiAmount } from "@/lib/fees";
+import { formatShares } from "@/lib/lmsr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
-import { EarlyResolutionForm } from "./EarlyResolutionForm";
 import { FeeBreakdown } from "@/components/ui/fee-breakdown";
 import { OracleReputationBadge } from "./OracleReputationBadge";
-import { ExternalLink, Share2, Star } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { MARKET_CATEGORIES } from "@/lib/categories";
-import { useFavoriteMarkets } from "@/hooks/useFavoriteMarkets";
 import { PrivacyMode, getPrivacyBadge, formatTrader } from "@/lib/privacy";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
@@ -39,7 +38,6 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
-  const { toggleFavorite, isFavorite } = useFavoriteMarkets();
 
   const [buyAmount, setBuyAmount] = useState("");
   const [buyingSide, setBuyingSide] = useState<boolean>(true); // true = YES
@@ -52,38 +50,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   const [isCheckingShares, setIsCheckingShares] = useState(false);
   const [sharesError, setSharesError] = useState<string | null>(null);
   const [sharesRefetchTrigger, setSharesRefetchTrigger] = useState(0);
-  const [showEarlyResolution, setShowEarlyResolution] = useState(false);
-
-  const isFavorited = isFavorite(market.id);
-
-  const handleShare = async () => {
-    const shareUrl = `${window.location.origin}/graph/${market.id}`;
-    const shareText = `Check out this prediction market on Aletheia: "${
-      market.statement
-    }" - Currently at ${probabilityYes.toFixed(1)}% YES`;
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "Aletheia Market",
-          text: shareText,
-          url: shareUrl,
-        });
-        showToast("Shared successfully!", "success");
-      } catch (error) {
-        // User cancelled share
-        console.log("Share cancelled");
-      }
-    } else {
-      // Fallback: copy to clipboard
-      try {
-        await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-        showToast("Link copied to clipboard!", "success");
-      } catch (error) {
-        showToast("Failed to copy link", "error");
-      }
-    }
-  };
+  const [oracleId, setOracleId] = useState<string | undefined>(undefined);
 
   const probabilityYes = market.probabilityYes / 100; // Convert to percentage
   const probabilityNo = (10000 - market.probabilityYes) / 100;
@@ -91,6 +58,31 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
   const isClosed = Date.now() > market.closeTime;
   const canRequestResolution =
     isClosed && !market.isResolved && Date.now() >= market.resolveTime;
+
+  // Fetch oracle ID from address
+  useEffect(() => {
+    const oracleAddress = process.env.NEXT_PUBLIC_ORACLE_ADDRESS;
+    if (!oracleAddress) return;
+
+    const fetchOracleId = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/oracles`);
+        if (!response.ok) return;
+
+        const data = await response.json();
+        const oracle = data.oracles?.find(
+          (o: any) => o.address === oracleAddress
+        );
+        if (oracle) {
+          setOracleId(oracle.oracleId);
+        }
+      } catch (error) {
+        console.error("Error fetching oracle ID:", error);
+      }
+    };
+
+    fetchOracleId();
+  }, []);
 
   // Fetch user shares when market is resolved
   useEffect(() => {
@@ -137,9 +129,19 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
         );
 
         if (winningPosition && winningPosition.shares > 0) {
-          // Convert shares from SUI to MIST (shares are stored in MIST in the contract)
-          // The indexer stores shares in the same units as the contract (MIST)
-          const sharesInMist = Math.floor(winningPosition.shares);
+          // The backend API returns shares in SUI (converted from MIST if > 1000)
+          // Convert SUI back to MIST for display and redemption
+          // If shares > 1_000_000_000, they're likely already in MIST (edge case), otherwise convert from SUI
+          const sharesInMist =
+            winningPosition.shares > 1_000_000_000
+              ? Math.floor(winningPosition.shares) // Already in MIST
+              : Math.floor(winningPosition.shares * 1_000_000_000); // Convert SUI to MIST
+          console.log("[LMSRMarketCard] Winning shares:", {
+            raw: winningPosition.shares,
+            sharesInMist,
+            sharesInSui: (sharesInMist / 1_000_000_000).toFixed(4),
+            winningSide,
+          });
           setUserWinningShares(sharesInMist);
           setSharesError(null);
         } else {
@@ -182,8 +184,8 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       return;
     }
 
-    const amount = parseFloat(buyAmount);
-    if (amount <= 0) {
+    const paymentSui = parseFloat(buyAmount);
+    if (paymentSui <= 0) {
       showToast("Please enter a valid amount", "error");
       return;
     }
@@ -198,9 +200,12 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     }
 
     // Validate treasury ID format
-    if (!treasuryId.startsWith('0x') || treasuryId.length !== 66) {
+    if (!treasuryId.startsWith("0x") || treasuryId.length !== 66) {
       showToast(
-        `Invalid treasury ID format. Expected a 64-character hex string starting with 0x, got: ${treasuryId.substring(0, 20)}...`,
+        `Invalid treasury ID format. Expected a 64-character hex string starting with 0x, got: ${treasuryId.substring(
+          0,
+          20
+        )}...`,
         "error"
       );
       return;
@@ -208,118 +213,129 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
 
     setIsBuying(true);
 
-    // Calculate total cost including fee
-    const { total } = calculateTotalCost(amount);
-    const totalMist = Math.floor(total * 1_000_000_000);
+    try {
+      // Convert payment to MIST
+      const paymentMist = Math.floor(paymentSui * 1_000_000_000);
 
-    const tx = new Transaction();
-    const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(totalMist)]);
+      // Add buffer for fees (1%)
+      // Contract calculates 0.3% fee, but we add extra buffer for rounding
+      const totalWithFee = Math.floor(paymentMist * 1.01);
 
-    // Calculate approximate quantity (simplified)
-    const quantity = Math.floor(amount * 1_000_000_000);
+      const tx = new Transaction();
+      const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(totalWithFee)]);
 
-    // Log transaction details for debugging
-    console.log('Buy transaction details:', {
-      marketId: market.id,
-      treasuryId,
-      quantity,
-      totalMist,
-      buyingSide,
-    });
+      // Set gas budget to prevent automatic budget calculation issues
+      tx.setGasBudget(20_000_000); // 0.02 SUI
 
-    if (buyingSide) {
-      tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
-        arguments: [
-          tx.object(market.id),
-          tx.object(treasuryId),
-          tx.pure.u64(quantity),
-          coin,
-        ],
+      // Log transaction details for debugging
+      console.log("Buy transaction details:", {
+        marketId: market.id,
+        treasuryId,
+        paymentSui: paymentSui.toFixed(9),
+        paymentMist,
+        buyingSide,
       });
-    } else {
-      tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_market::buy_no`,
-        arguments: [
-          tx.object(market.id),
-          tx.object(treasuryId),
-          tx.pure.u64(quantity),
-          coin,
-        ],
-      });
-    }
 
-    signAndExecute(
-      { transaction: tx },
-      {
-        onSuccess: () => {
-          showToast(
-            `${buyingSide ? "YES" : "NO"} shares purchased!`,
-            "success"
-          );
-          setBuyAmount("");
+      if (buyingSide) {
+        tx.moveCall({
+          target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
+          arguments: [
+            tx.object(market.id),
+            tx.object(treasuryId),
+            tx.pure.u64(paymentMist),
+            coin,
+          ],
+        });
+      } else {
+        tx.moveCall({
+          target: `${PACKAGE_ID}::lmsr_market::buy_no`,
+          arguments: [
+            tx.object(market.id),
+            tx.object(treasuryId),
+            tx.pure.u64(paymentMist),
+            coin,
+          ],
+        });
+      }
 
-          // Poll for updated probability with retries
-          // The event indexer polls every 5 seconds, so we need to wait and retry
-          let retries = 0;
-          const maxRetries = 6; // 6 * 1.5s = 9 seconds max wait
-          const retryDelay = 1500; // 1.5 seconds between retries
+      signAndExecute(
+        { transaction: tx },
+        {
+          onSuccess: () => {
+            showToast(
+              `${buyingSide ? "YES" : "NO"} shares purchased!`,
+              "success"
+            );
+            setBuyAmount("");
 
-          const pollForUpdate = async () => {
-            try {
-              // Fetch current probability for this market
-              const probResponse = await fetch(
-                `${API_URL}/api/markets/${market.id}/probability/current`
-              );
+            // Poll for updated probability with retries
+            // The event indexer polls every 5 seconds, so we need to wait and retry
+            let retries = 0;
+            const maxRetries = 6; // 6 * 1.5s = 9 seconds max wait
+            const retryDelay = 1500; // 1.5 seconds between retries
 
-              if (probResponse.ok) {
-                const probData = await probResponse.json();
-                const newProb = probData.probabilityYes;
+            const pollForUpdate = async () => {
+              try {
+                // Fetch current probability for this market
+                const probResponse = await fetch(
+                  `${API_URL}/api/markets/${market.id}/probability/current`
+                );
 
-                // Check if probability has changed (or if this is the first trade)
-                const currentProb = market.probabilityYes || 5000;
-                const hasChanged = Math.abs(newProb - currentProb) > 10; // 0.1% change threshold
+                if (probResponse.ok) {
+                  const probData = await probResponse.json();
+                  const newProb = probData.probabilityYes;
 
-                if (hasChanged || retries >= 2) {
-                  // Probability updated or we've waited enough - refresh
+                  // Check if probability has changed (or if this is the first trade)
+                  const currentProb = market.probabilityYes || 5000;
+                  const hasChanged = Math.abs(newProb - currentProb) > 10; // 0.1% change threshold
+
+                  if (hasChanged || retries >= 2) {
+                    // Probability updated or we've waited enough - refresh
+                    onRefresh?.();
+                    return; // Success, stop polling
+                  }
+                }
+
+                // If no change yet and we have retries left, try again
+                if (retries < maxRetries) {
+                  retries++;
+                  setTimeout(pollForUpdate, retryDelay);
+                } else {
+                  // Max retries reached, refresh anyway
                   onRefresh?.();
-                  return; // Success, stop polling
+                }
+              } catch (error) {
+                console.error("Error polling for probability update:", error);
+                // On error, still try to refresh after a delay
+                if (retries < maxRetries) {
+                  retries++;
+                  setTimeout(pollForUpdate, retryDelay);
+                } else {
+                  onRefresh?.();
                 }
               }
+            };
 
-              // If no change yet and we have retries left, try again
-              if (retries < maxRetries) {
-                retries++;
-                setTimeout(pollForUpdate, retryDelay);
-              } else {
-                // Max retries reached, refresh anyway
-                onRefresh?.();
-              }
-            } catch (error) {
-              console.error("Error polling for probability update:", error);
-              // On error, still try to refresh after a delay
-              if (retries < maxRetries) {
-                retries++;
-                setTimeout(pollForUpdate, retryDelay);
-              } else {
-                onRefresh?.();
-              }
-            }
-          };
-
-          // Start polling after initial delay
-          setTimeout(pollForUpdate, 2000);
-        },
-        onError: (error) => {
-          console.error("Error buying shares:", error);
-          const errorMessage = extractTransactionError(error);
-          showToast(errorMessage, "error");
-        },
-        onSettled: () => {
-          setIsBuying(false);
-        },
-      }
-    );
+            // Start polling after initial delay
+            setTimeout(pollForUpdate, 2000);
+          },
+          onError: (error) => {
+            console.error("Error buying shares:", error);
+            const errorMessage = extractTransactionError(error);
+            showToast(errorMessage, "error");
+          },
+          onSettled: () => {
+            setIsBuying(false);
+          },
+        }
+      );
+    } catch (error) {
+      console.error("Error in handleBuy:", error);
+      const errorMessage =
+        error instanceof Error ? error.message : "Unknown error";
+      showToast(`Failed to prepare transaction: ${errorMessage}`, "error");
+      setIsBuying(false);
+    }
   };
 
   const handleRequestResolution = () => {
@@ -503,7 +519,6 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
         <CardHeader className="relative z-10">
           <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
             <div className="flex gap-2 flex-wrap">
-              <Badge variant="secondary">LMSR Market</Badge>
               {categoryInfo && CategoryIcon && (
                 <Badge
                   variant="outline"
@@ -521,13 +536,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   {privacyBadge.label}
                 </Badge>
               )}
-              <Badge variant="outline" className={`text-xs ${liquidityColor}`}>
-                Liquidity: {liquidityLevel}
-              </Badge>
             </div>
-            <Badge variant="outline" className="text-xs">
-              b={market.liquidityParam}
-            </Badge>
           </div>
           <h3 className="text-lg font-semibold mb-2">{market.statement}</h3>
           <div className="text-xs text-muted-foreground flex items-center justify-between">
@@ -553,11 +562,8 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
               {/* Oracle Reputation Badge */}
               <OracleReputationBadge
                 address={process.env.NEXT_PUBLIC_ORACLE_ADDRESS || "0x..."}
-                reputationScore={85}
-                accuracy={87.5}
-                totalResolutions={42}
-                calibrationScore={92}
-                averageResponseTime={8500}
+                oracleId={oracleId}
+                showOnChain={!!oracleId}
                 compact={true}
               />
 
@@ -593,8 +599,16 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
               )}
 
               {userWinningShares === 0 && !isCheckingShares && !sharesError && (
-                <div className="bg-gray-600/20 border border-gray-600/50 rounded-lg p-4 text-center">
-                  <p className="text-sm text-muted-foreground">
+                <div className="bg-gray-600/20 border border-gray-600/50 rounded-lg p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-foreground font-medium">
+                        Amount Won
+                      </p>
+                      <p className="text-2xl font-bold mt-1">0.0000 SUI</p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-2 text-center">
                     You don&apos;t have any winning shares in this market
                   </p>
                 </div>
@@ -642,43 +656,6 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                     <Button
                       onClick={(e) => {
                         e.stopPropagation();
-                        toggleFavorite(market.id);
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className={`h-auto p-1 text-xs ${
-                        isFavorited
-                          ? "text-yellow-500 hover:text-yellow-400"
-                          : "hover:text-gray-300"
-                      }`}
-                      title={
-                        isFavorited
-                          ? "Remove from favorites"
-                          : "Add to favorites"
-                      }
-                    >
-                      <Star
-                        className={`w-3 h-3 mr-1 ${
-                          isFavorited ? "fill-current" : ""
-                        }`}
-                      />
-                      {isFavorited ? "Saved" : "Save"}
-                    </Button>
-                    <Button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleShare();
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className="h-auto p-1 text-xs hover:text-gray-300"
-                    >
-                      <Share2 className="w-3 h-3 mr-1" />
-                      Share
-                    </Button>
-                    <Button
-                      onClick={(e) => {
-                        e.stopPropagation();
                         window.open(`/graph/${market.id}`, "_blank");
                       }}
                       variant="ghost"
@@ -716,32 +693,6 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                 </div>
               </div>
 
-              {!isClosed && !market.isResolved && (
-                <div className="mb-4">
-                  <Button
-                    onClick={() => setShowEarlyResolution(!showEarlyResolution)}
-                    variant="outline"
-                    className="w-full"
-                    size="sm"
-                  >
-                    {showEarlyResolution ? "▼" : "▶"} Submit Early Resolution
-                    Evidence
-                  </Button>
-
-                  {showEarlyResolution && (
-                    <div className="mt-3">
-                      <EarlyResolutionForm
-                        marketId={market.id}
-                        marketStatement={market.statement}
-                        oraclePublicKey={
-                          process.env.NEXT_PUBLIC_ORACLE_ADDRESS || ""
-                        }
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
               {!isClosed && (
                 <div className="space-y-3">
                   <div className="flex gap-2">
@@ -770,9 +721,9 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                       type="number"
                       value={buyAmount}
                       onChange={(e) => setBuyAmount(e.target.value)}
-                      placeholder="Amount in SUI"
+                      placeholder="Amount to spend (SUI)"
                       className="flex-1 min-h-12 text-base"
-                      step="0.1"
+                      step="0.0001"
                       min="0"
                       disabled={isBuying}
                     />

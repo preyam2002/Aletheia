@@ -86,11 +86,13 @@ Return ONLY a JSON array of market suggestions, no other text.`;
       tags?: string[];
     }
     return (suggestions as SuggestionInput[])
-      .filter((s) => s.statement && s.category)
+      .filter((s): s is SuggestionInput & { statement: string; category: string } => 
+        Boolean(s.statement && s.category)
+      )
       .slice(0, count)
       .map((s) => ({
         statement: s.statement,
-        category: s.category || 'other',
+        category: s.category,
         description: s.description || '',
         reasoning: s.reasoning || '',
         suggestedDuration: Math.max(7, Math.min(365, s.suggestedDuration || 30)),

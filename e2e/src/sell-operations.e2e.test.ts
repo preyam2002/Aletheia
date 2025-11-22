@@ -338,7 +338,7 @@ async function verifyMarketInBackendAPI(marketId: string, statement: string): Pr
   }
 
   // Get market details
-  const market = await getMarketFromAPI(marketId);
+  const market = await getMarketFromAPI(marketId) as { statement?: string; marketType?: string; isResolved?: boolean } | null;
   if (market) {
     console.log(`   📊 Market statement: ${market.statement}`);
     console.log(`   📊 Market type: ${market.marketType || "lmsr"}`);

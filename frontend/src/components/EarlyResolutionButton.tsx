@@ -71,10 +71,7 @@ export function EarlyResolutionButton({
       // Create transaction for early resolution request
       const tx = new Transaction();
 
-      // Split 1 SUI for deposit
-      const [depositCoin] = tx.splitCoins(tx.gas, [1_000_000_000]); // 1 SUI in MIST
-
-      // Call request_early_resolution with deposit
+      // Call request_early_resolution
       tx.moveCall({
         target: `${PACKAGE_ID}::early_resolution::request_early_resolution`,
         arguments: [
@@ -83,9 +80,6 @@ export function EarlyResolutionButton({
         ],
       });
 
-      // Transfer the deposit coin to the contract/oracle
-      // (In a real implementation, this would be held in escrow)
-      // For now, we'll just use it as part of the transaction fee
 
       signAndExecute(
         {
@@ -116,7 +110,7 @@ export function EarlyResolutionButton({
                 throw new Error("Failed to submit to backend");
               }
 
-              showToast("Early resolution requested! You will be refunded 1 SUI if the oracle approves your request.", "success");
+              showToast("Early resolution requested! The oracle will review your evidence.", "success");
 
               setIsOpen(false);
               setEvidence("");
@@ -161,8 +155,7 @@ export function EarlyResolutionButton({
         <DialogHeader>
           <DialogTitle>Request Early Resolution</DialogTitle>
           <DialogDescription>
-            Submit evidence for early market resolution. A 1 SUI deposit is required,
-            which will be refunded if the oracle approves your request.
+            Submit evidence for early market resolution. The oracle will review and decide.
           </DialogDescription>
         </DialogHeader>
 
@@ -213,13 +206,12 @@ export function EarlyResolutionButton({
             </p>
           </div>
 
-          {/* Deposit Info */}
+          {/* Info */}
           <Alert>
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>
-              <strong>Deposit Required:</strong> 1 SUI will be held as a deposit.
-              If the oracle approves your request and resolves the market early,
-              you will receive your deposit back. If rejected, the deposit is forfeited.
+              Submit your evidence and justification for early market resolution.
+              The oracle will review your request and decide whether to resolve early.
             </AlertDescription>
           </Alert>
 
@@ -252,7 +244,7 @@ export function EarlyResolutionButton({
             ) : (
               <>
                 <CheckCircle2 className="mr-2 h-4 w-4" />
-                Submit Request (1 SUI)
+                Submit Request
               </>
             )}
           </Button>

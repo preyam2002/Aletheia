@@ -90,7 +90,6 @@ export async function updateMarketStats(
     stats.lastUpdated = Date.now();
     await stats.save();
 
-    console.log(`✅ Market stats updated for ${marketId}`);
   } catch (error) {
     console.error(`Error updating market stats for ${marketId}:`, error);
   }
@@ -203,7 +202,6 @@ export async function updateUserStatsOnResolution(
     stats.lastUpdated = Date.now();
     await stats.save();
 
-    console.log(`✅ User stats updated for ${userAddress}`);
   } catch (error) {
     console.error(`Error updating user stats for ${userAddress}:`, error);
   }

@@ -177,18 +177,71 @@ async function testBuyShares(
   await waitForTx(result1.digest);
   console.log(`   ✅ Bought YES shares`);
 
-  // Buy NO shares
-  const tx2 = new Transaction();
-  const [payment2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(10_000_000)]); // 0.01 SUI
-  tx2.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::buy_no`,
-    arguments: [tx2.object(marketId), tx2.object(TREASURY_ID), tx2.pure.u64(1_000_000), payment2], // Minimum trade quantity
+  // Fetch latest market object to get updated version
+  await suiClient.getObject({
+    id: marketId,
+    options: { showContent: true },
   });
+  // Small delay to ensure object version is updated
+  await new Promise((resolve) => setTimeout(resolve, 500));
 
-  const result2 = await suiClient.signAndExecuteTransaction({
-    signer: creatorKeypair,
-    transaction: tx2,
-  });
+  // Buy NO shares with retry logic for version mismatches
+  let retries = 3;
+  let lastError: Error | null = null;
+  let result2: Awaited<ReturnType<typeof suiClient.signAndExecuteTransaction>> | null = null;
+
+  while (retries > 0) {
+    try {
+      const tx2 = new Transaction();
+      const [payment2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(10_000_000)]); // 0.01 SUI
+      tx2.moveCall({
+        target: `${PACKAGE_ID}::lmsr_market::buy_no`,
+        arguments: [tx2.object(marketId), tx2.object(TREASURY_ID), tx2.pure.u64(1_000_000), payment2], // Minimum trade quantity
+      });
+
+      result2 = await suiClient.signAndExecuteTransaction({
+        signer: creatorKeypair,
+        transaction: tx2,
+      });
+      break; // Success, exit retry loop
+    } catch (error: any) {
+      lastError = error;
+      const errorMessage = error?.message || String(error);
+
+      // Check if it's a version mismatch error
+      if (
+        errorMessage.includes("not available for consumption") ||
+        errorMessage.includes("current version")
+      ) {
+        retries--;
+        if (retries > 0) {
+          console.log(
+            `   ⚠️  Version mismatch detected, retrying... (${retries} attempts left)`
+          );
+          // Fetch the object again to get the latest version
+          await suiClient.getObject({
+            id: marketId,
+            options: { showContent: true },
+          });
+          // Small delay before retry
+          await new Promise((resolve) => setTimeout(resolve, 500));
+        } else {
+          throw error; // No more retries, throw the error
+        }
+      } else {
+        // Not a version mismatch error, throw immediately
+        throw error;
+      }
+    }
+  }
+
+  if (!result2) {
+    throw (
+      lastError ||
+      new Error("Failed to execute buy_no transaction after retries")
+    );
+  }
+
   await waitForTx(result2.digest);
   console.log(`   ✅ Bought NO shares\n`);
 

@@ -157,7 +157,7 @@ async function getSealClient(): Promise<{
     //       `Make sure @mysten/seal is installed and compatible.`
     //   );
     // }
-    // throw error;
+    throw error;
   }
 }
 
@@ -165,6 +165,7 @@ async function getSealClient(): Promise<{
  * Test 1: Create sealed binary market
  */
 async function createSealedBinaryMarket(): Promise<string> {
+  throw new Error("createSealedBinaryMarket is not implemented");
   // console.log("📝 Step 1: Creating sealed binary market...");
   // const tx = new Transaction();
   // const statement = `Sealed Market Test: Will it rain? ${Date.now()}`;

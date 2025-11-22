@@ -21,10 +21,10 @@ public struct EarlyResolutionRequested has copy, drop {
 /// Request early resolution with encrypted evidence (SEAL)
 /// Anyone can submit encrypted evidence before resolve_time
 /// Oracle will decrypt and analyze to determine if market can be resolved early
-public fun request_early_resolution(
+entry fun request_early_resolution(
     market: &LMSRMarket,
     seal_blob_id: String, // Encrypted evidence blob on Walrus
-    ctx: &mut TxContext,
+    ctx: &TxContext,
 ) {
     // Can only request early resolution before resolve_time
     assert!(ctx.epoch_timestamp_ms() < lmsr_market::get_resolve_time(market), EMarketNotClosed);
@@ -41,7 +41,7 @@ public fun request_early_resolution(
 /// Oracle resolves market early after decrypting and analyzing SEAL evidence
 /// This bypasses the resolve_time check to allow early resolution
 /// Note: For binary markets, use outcome index: 0 = YES, 1 = NO
-public fun resolve_early(
+entry fun resolve_early(
     market: &mut LMSRMarket,
     winning_outcome: u64,
     evidence_summary: String, // Summary of decrypted evidence

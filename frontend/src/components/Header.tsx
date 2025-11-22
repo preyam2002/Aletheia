@@ -51,8 +51,8 @@ export function Header() {
   const displaySubtitle = routeInfo?.subtitle;
 
   return (
-    <header className="fixed top-0 left-0 right-0 lg:left-64 z-30 bg-background border-b-2 border-foreground/90">
-      <div className="flex items-center justify-between px-3 sm:px-4 md:px-6 h-14 sm:h-16 lg:h-20 gap-2">
+    <header className="fixed top-0 left-20 right-0 lg:left-64 z-30 bg-background box-border -ml-[2px] lg:-ml-[2px]">
+      <div className="flex items-center justify-between px-3 sm:px-4 md:px-6 h-14 sm:h-16 lg:h-20 gap-2 box-border border-b-2 border-foreground/90">
         {/* Title */}
         {displayTitle && (
           <div className="flex-1 min-w-0 overflow-hidden">

@@ -21,6 +21,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
 import { MediaUploadWithMetadata } from "./MediaUploadWithMetadata";
 import { type MediaMetadata, formatMetadataForDisplay } from "@/lib/mediaMetadata";
 import { encryptEvidence } from "@/lib/seal";
@@ -33,20 +35,44 @@ export function LMSRCreateMarketForm() {
   const { showError: showTransactionError } = useTransactionError();
   
 
+  // Calculate default dates: close in 10 minutes, resolve in 15 minutes
+  const getDefaultDates = () => {
+    const now = new Date();
+    const closeDate = new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes from now
+    const resolveDate = new Date(now.getTime() + 15 * 60 * 1000); // 15 minutes from now
+    return {
+      closeTime: closeDate.toISOString(),
+      resolveTime: resolveDate.toISOString(),
+    };
+  };
+
   const [marketType, setMarketType] = useState<"text" | "media">("text");
-  const [formData, setFormData] = useState({
-    statement: "",
-    closeTime: "",
-    resolveTime: "",
-    evidence: "",
-    liquidityParam: "1000", // Default b=1000
-    initialFunding: "700", // Default ~700 SUI for b=1000
+  const [formData, setFormData] = useState(() => {
+    const dates = getDefaultDates();
+    return {
+      statement: "",
+      closeTime: dates.closeTime,
+      resolveTime: dates.resolveTime,
+      evidence: "",
+      liquidityParam: "1", // Default b=1
+      initialFunding: "1", // Default sui=1
+    };
   });
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaMetadata, setMediaMetadata] = useState<MediaMetadata | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState<string>("");
+
+  // Calculate minimum required initial funding for binary market (ln(2) ≈ 0.693)
+  const calculateMinimumFunding = () => {
+    const liquiditySUI = parseFloat(formData.liquidityParam);
+    if (!liquiditySUI || liquiditySUI < 0.001 || isNaN(liquiditySUI)) return 0;
+    return liquiditySUI * 0.693; // C = b * ln(2) for binary market
+  };
+
+  const minRequiredFunding = calculateMinimumFunding();
+  const currentFunding = parseFloat(formData.initialFunding) || 0;
 
   // Load data from AI suggestion query parameters
   useEffect(() => {
@@ -109,10 +135,8 @@ export function LMSRCreateMarketForm() {
         return;
       }
 
-      closeDate.setHours(23, 59, 59, 999);
+      // Use the time selected by the user
       const closeTime = closeDate.getTime();
-
-      resolveDate.setHours(23, 59, 59, 999);
       const resolveTime = resolveDate.getTime();
 
       // Validate timestamps are valid numbers
@@ -233,9 +257,29 @@ export function LMSRCreateMarketForm() {
         return;
       }
 
+      if (liquidityParamSUI < 0.001) {
+        showToast(
+          "Liquidity parameter must be at least 0.001 SUI",
+          "error"
+        );
+        setIsSubmitting(false);
+        return;
+      }
+
       if (isNaN(initialFundingAmount) || initialFundingAmount <= 0) {
         showToast(
           "Invalid initial funding amount. Please enter a valid number",
+          "error"
+        );
+        setIsSubmitting(false);
+        return;
+      }
+
+      // Validate initial funding is sufficient
+      const minFunding = calculateMinimumFunding();
+      if (initialFundingAmount < minFunding) {
+        showToast(
+          `Insufficient funding. Minimum required: ${minFunding.toFixed(6)} SUI. Please increase initial funding.`,
           "error"
         );
         setIsSubmitting(false);
@@ -364,7 +408,7 @@ export function LMSRCreateMarketForm() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="evidence">Evidence / Context</Label>
+                <Label htmlFor="evidence">Rules</Label>
                 <Textarea
                   id="evidence"
                   value={formData.evidence}
@@ -419,14 +463,14 @@ export function LMSRCreateMarketForm() {
                 onChange={(e) =>
                   setFormData({ ...formData, liquidityParam: e.target.value })
                 }
-                placeholder="1000"
+                placeholder="1"
                 required
                 disabled={isSubmitting}
-                min="0"
+                min="0.001"
                 step="0.001"
               />
               <p className="text-xs text-muted-foreground">
-                Higher = more liquidity, more subsidy needed
+                Min: 0.001 SUI. Max loss: ~{maxLoss} SUI
               </p>
             </div>
 
@@ -439,36 +483,47 @@ export function LMSRCreateMarketForm() {
                 onChange={(e) =>
                   setFormData({ ...formData, initialFunding: e.target.value })
                 }
-                placeholder="700"
+                placeholder="1"
                 required
                 disabled={isSubmitting}
                 min="0.001"
                 step="0.001"
               />
               <p className="text-xs text-muted-foreground">
-                Max loss: ~{maxLoss} SUI
+                Min required: {minRequiredFunding.toFixed(6)} SUI
               </p>
             </div>
           </div>
 
+          {/* Funding Warning */}
+          {currentFunding < minRequiredFunding && minRequiredFunding > 0 && (
+            <Alert variant="default" className="border-yellow-500 bg-yellow-50">
+              <AlertCircle className="h-4 w-4 text-yellow-600" />
+              <AlertDescription className="text-sm text-yellow-800">
+                <strong>Insufficient Funding:</strong> You need at least {minRequiredFunding.toFixed(6)} SUI for this market configuration. Please increase initial funding.
+              </AlertDescription>
+            </Alert>
+          )}
+
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="closeTime">Close Date (Trading Stops)</Label>
+              <Label htmlFor="closeTime">Close Date & Time (Trading Stops)</Label>
               <DatePicker
                 id="closeTime"
                 value={formData.closeTime}
                 onChange={(value) =>
                   setFormData({ ...formData, closeTime: value })
                 }
-                placeholder="Select close date"
+                placeholder="Select close date & time"
                 required
                 disabled={isSubmitting}
+                showTimeSelect
               />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="resolveTime">
-                Resolve Date (Oracle Resolves)
+                Resolve Date & Time (Oracle Resolves)
               </Label>
               <DatePicker
                 id="resolveTime"
@@ -476,9 +531,10 @@ export function LMSRCreateMarketForm() {
                 onChange={(value) =>
                   setFormData({ ...formData, resolveTime: value })
                 }
-                placeholder="Select resolve date"
+                placeholder="Select resolve date & time"
                 required
                 disabled={isSubmitting}
+                showTimeSelect
               />
             </div>
           </div>

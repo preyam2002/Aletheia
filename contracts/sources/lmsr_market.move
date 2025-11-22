@@ -270,18 +270,73 @@ fun calculate_cost_for_shares(
     }
 }
 
-/// Buy shares for a specific outcome
+/// Estimate number of shares that can be bought for a given payment amount
+/// Uses binary search to find the maximum quantity where cost <= payment
+fun estimate_shares_for_payment(
+    market: &LMSRMarket,
+    outcome_index: u64,
+    payment_amount: u64,
+): u64 {
+    let min_trade = if (market.liquidity_param / 1000 > MIN_TRADE_QUANTITY) {
+        market.liquidity_param / 1000
+    } else {
+        MIN_TRADE_QUANTITY
+    };
+
+    // Binary search: find max quantity where cost <= payment
+    let mut min_shares = 0u64;
+    let mut max_shares = payment_amount * 2; // Upper bound estimate
+    let mut best_shares = 0u64;
+
+    // Prevent infinite loops with iteration limit
+    let mut iterations = 0;
+    while (iterations < 60 && min_shares <= max_shares) {
+        let mid_shares = min_shares + (max_shares - min_shares) / 2;
+
+        if (mid_shares < min_trade) {
+            min_shares = min_shares + 1;
+            iterations = iterations + 1;
+            continue
+        };
+
+        let cost = calculate_cost_for_shares(market, outcome_index, mid_shares);
+
+        if (cost <= payment_amount) {
+            // Can buy at least this many shares
+            best_shares = mid_shares;
+            min_shares = mid_shares + 1;
+        } else {
+            // Too expensive
+            max_shares = mid_shares - 1;
+        };
+
+        iterations = iterations + 1;
+    };
+
+    best_shares
+}
+
+/// Buy shares for a specific outcome using payment amount
+/// Calculates shares on-chain based on exact payment amount
 public fun buy_shares(
     market: &mut LMSRMarket,
     treasury: &mut ProtocolTreasury,
     outcome_index: u64,
-    quantity: u64,
+    payment_amount: u64,
     payment: Coin<SUI>,
     ctx: &mut TxContext,
 ) {
     assert!(ctx.epoch_timestamp_ms() < market.close_time, EMarketClosed);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
     assert!(outcome_index < market.outcome_count, EInvalidOutcome);
+    assert!(payment_amount > 0, EInsufficientPayment);
+
+    // Check that payment coin has sufficient funds
+    let actual_payment = coin::value(&payment);
+    assert!(actual_payment >= payment_amount, EInsufficientPayment);
+
+    // Estimate shares based on payment amount
+    let quantity = estimate_shares_for_payment(market, outcome_index, payment_amount);
 
     // Validate minimum trade size
     let min_trade = if (market.liquidity_param / 1000 > MIN_TRADE_QUANTITY) {
@@ -291,24 +346,27 @@ public fun buy_shares(
     };
     assert!(quantity >= min_trade, ETradeTooSmall);
 
-    // Calculate LMSR price
-    let price = calculate_cost_for_shares(market, outcome_index, quantity);
+    // Calculate actual LMSR cost for the estimated quantity
+    let actual_cost = calculate_cost_for_shares(market, outcome_index, quantity);
 
-    // Calculate fee
-    let fee = protocol_treasury::calculate_fee(price);
-    let total_cost = price + fee;
+    // Calculate fee on the actual cost
+    let fee = protocol_treasury::calculate_fee(actual_cost);
 
-    // Check payment
-    let payment_amount = coin::value(&payment);
-    assert!(payment_amount >= total_cost, EInsufficientPayment);
+    // Verify payment covers cost + fee
+    assert!(actual_payment >= actual_cost + fee, EInsufficientPayment);
 
     // Get buyer address
     let buyer = ctx.sender();
 
-    // Process payment
+    // Process payment: only take what we need, refund the rest
     let mut payment_balance = coin::into_balance(payment);
+
+    // Split out the cost to market
+    let cost_balance = balance::split(&mut payment_balance, actual_cost);
+    balance::join(&mut market.balance, cost_balance);
+
+    // Split out the fee
     let fee_balance = balance::split(&mut payment_balance, fee);
-    balance::join(&mut market.balance, payment_balance);
 
     // Collect fee to treasury
     protocol_treasury::collect_fee_from_balance(
@@ -318,6 +376,14 @@ public fun buy_shares(
         fee_balance,
     );
     market.total_fees_paid = market.total_fees_paid + fee;
+
+    // Refund any excess to buyer
+    if (balance::value(&payment_balance) > 0) {
+        let refund_coin = coin::from_balance(payment_balance, ctx);
+        transfer::public_transfer(refund_coin, buyer);
+    } else {
+        balance::destroy_zero(payment_balance);
+    };
 
     // Update outcome shares
     let current_shares = *vec_map::get(&market.outcome_shares, &outcome_index);
@@ -346,7 +412,7 @@ public fun buy_shares(
         buyer,
         outcome_index,
         quantity,
-        cost: price,
+        cost: actual_cost,
         fee,
         new_probability: probability,
     });
@@ -357,23 +423,23 @@ public fun buy_shares(
 public fun buy_yes(
     market: &mut LMSRMarket,
     treasury: &mut ProtocolTreasury,
-    quantity: u64,
+    payment_amount: u64,
     payment: Coin<SUI>,
     ctx: &mut TxContext,
 ) {
     assert!(market.outcome_count == 2, EInvalidOutcome);
-    buy_shares(market, treasury, 0, quantity, payment, ctx);
+    buy_shares(market, treasury, 0, payment_amount, payment, ctx);
 }
 
 public fun buy_no(
     market: &mut LMSRMarket,
     treasury: &mut ProtocolTreasury,
-    quantity: u64,
+    payment_amount: u64,
     payment: Coin<SUI>,
     ctx: &mut TxContext,
 ) {
     assert!(market.outcome_count == 2, EInvalidOutcome);
-    buy_shares(market, treasury, 1, quantity, payment, ctx);
+    buy_shares(market, treasury, 1, payment_amount, payment, ctx);
 }
 
 /// Sell shares back to the market

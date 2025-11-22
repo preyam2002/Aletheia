@@ -30,7 +30,15 @@ import { useActivityNotifications } from "@/hooks/useActivityNotifications";
 import { EyeOfHorusIcon } from "@/components/Logo";
 import { useAdmin } from "@/contexts/AdminContext";
 
-const navigation = [
+type NavigationItem = {
+  name: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  adminOnly?: boolean;
+  badge?: string | number;
+};
+
+const navigation: NavigationItem[] = [
   { name: "Markets", href: "/", icon: Home },
   {
     name: "Create Market",
@@ -77,15 +85,16 @@ export function Sidebar() {
       <aside
         className={cn(
           "fixed left-0 top-0 h-full bg-background z-40",
-          "w-20 lg:w-64"
+          "w-20 lg:w-64",
+          "border-r-2 border-foreground/90"
         )}
       >
         <div className="flex flex-col h-full">
           {/* Logo Header */}
-          <div className="p-4 border-b-2 border-foreground/90">
-            <div className="flex gap-3 items-center justify-center xl:justify-start">
-              <div className="h-12 w-12 flex-shrink-0 flex items-center justify-center overflow-visible">
-                <EyeOfHorusIcon className="h-12 w-12 block" />
+          <div className="flex items-center justify-center lg:justify-start px-3 sm:px-4 md:px-6 h-14 sm:h-16 lg:h-20 border-b-2 border-foreground/90 box-border">
+            <div className="flex gap-3 items-center justify-center lg:justify-start">
+              <div className="h-8 w-8 sm:h-10 sm:w-10 lg:h-12 lg:w-12 flex-shrink-0 flex items-center justify-center overflow-visible">
+                <EyeOfHorusIcon className="h-8 w-8 sm:h-10 sm:w-10 lg:h-12 lg:w-12 block" />
               </div>
               <div className="flex-col justify-center hidden lg:flex">
                 <h2 className="text-lg font-bold text-foreground/90 leading-none m-0 p-0">
@@ -118,7 +127,7 @@ export function Sidebar() {
                 >
                   <item.icon className="h-5 w-5 lg:h-4 lg:w-4 flex-shrink-0" />
                   <span className="hidden lg:inline">{item.name}</span>
-                  {item.badge && (
+                  {"badge" in item && item.badge && (
                     <Badge
                       variant="secondary"
                       className="h-5 px-2 text-xs ml-auto hidden lg:flex"

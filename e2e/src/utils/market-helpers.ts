@@ -140,6 +140,6 @@ export function createMarketTx(
     });
   }
 
-  return fundingCoin;
+  return tx;
 }
 

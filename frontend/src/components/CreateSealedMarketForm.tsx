@@ -1,13 +1,22 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useCurrentAccount, useSuiClient, useSignAndExecuteTransaction } from '@mysten/dapp-kit';
-import { Transaction } from '@mysten/sui/transactions';
-import { getAllowlistedKeyServers, retrieveKeyServers } from '@mysten/seal';
-import { useTransactionError } from '@/contexts/TransactionErrorContext';
-import { isTransactionSuccessful, extractTransactionResultError } from '@/lib/utils';
+import { useState } from "react";
+import {
+  useCurrentAccount,
+  useSuiClient,
+  useSignAndExecuteTransaction,
+} from "@mysten/dapp-kit";
+import { Transaction } from "@mysten/sui/transactions";
+import { getAllowlistedKeyServers, retrieveKeyServers } from "@mysten/seal";
+import { useTransactionError } from "@/contexts/TransactionErrorContext";
+import {
+  isTransactionSuccessful,
+  extractTransactionResultError,
+} from "@/lib/utils";
 
-const SEALED_LMSR_PACKAGE_ID = process.env.NEXT_PUBLIC_SEALED_LMSR_PACKAGE_ID || process.env.NEXT_PUBLIC_PACKAGE_ID;
+const SEALED_LMSR_PACKAGE_ID =
+  process.env.NEXT_PUBLIC_SEALED_LMSR_PACKAGE_ID ||
+  process.env.NEXT_PUBLIC_PACKAGE_ID;
 const WALRUS_PUBLISHER = process.env.NEXT_PUBLIC_WALRUS_PUBLISHER;
 
 export default function CreateSealedMarketForm() {
@@ -16,14 +25,35 @@ export default function CreateSealedMarketForm() {
   const { mutate: signAndExecuteTransaction } = useSignAndExecuteTransaction();
   const { showError: showTransactionError } = useTransactionError();
 
-  const [statement, setStatement] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('crypto');
-  const [closeDate, setCloseDate] = useState('');
-  const [resolveDate, setResolveDate] = useState('');
-  const [liquidityParam, setLiquidityParam] = useState('100');
-  const [initialFunding, setInitialFunding] = useState('200');
-  const [threshold, setThreshold] = useState('2');
+  const [statement, setStatement] = useState("");
+  // Calculate default dates: close in 10 minutes, resolve in 15 minutes
+  const getDefaultDates = () => {
+    const now = new Date();
+    const closeDateTime = new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes from now
+    const resolveDateTime = new Date(now.getTime() + 15 * 60 * 1000); // 15 minutes from now
+    // Format for datetime-local input: YYYY-MM-DDTHH:mm
+    const formatForInput = (date: Date) => {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      const hours = String(date.getHours()).padStart(2, "0");
+      const minutes = String(date.getMinutes()).padStart(2, "0");
+      return `${year}-${month}-${day}T${hours}:${minutes}`;
+    };
+    return {
+      closeDate: formatForInput(closeDateTime),
+      resolveDate: formatForInput(resolveDateTime),
+    };
+  };
+
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("crypto");
+  const defaultDates = getDefaultDates();
+  const [closeDate, setCloseDate] = useState(defaultDates.closeDate);
+  const [resolveDate, setResolveDate] = useState(defaultDates.resolveDate);
+  const [liquidityParam, setLiquidityParam] = useState("1"); // Default b=1
+  const [initialFunding, setInitialFunding] = useState("1"); // Default sui=1
+  const [threshold, setThreshold] = useState("2");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,20 +63,20 @@ export default function CreateSealedMarketForm() {
     setError(null);
 
     try {
-      console.log('🔒 Creating sealed market...');
+      console.log("🔒 Creating sealed market...");
 
       // Validate dates
       const closeTime = new Date(closeDate).getTime();
       const resolveTime = new Date(resolveDate).getTime();
 
       if (resolveTime <= closeTime) {
-        throw new Error('Resolve time must be after close time');
+        throw new Error("Resolve time must be after close time");
       }
 
       // Get SEAL key servers from network
-      console.log('🔑 Fetching SEAL key servers...');
-      const network = process.env.NEXT_PUBLIC_SUI_NETWORK || 'testnet';
-      const sealNetwork = network === 'mainnet' ? 'mainnet' : 'testnet';
+      console.log("🔑 Fetching SEAL key servers...");
+      const network = process.env.NEXT_PUBLIC_SUI_NETWORK || "testnet";
+      const sealNetwork = network === "mainnet" ? "mainnet" : "testnet";
 
       const keyServerObjectIds = getAllowlistedKeyServers(sealNetwork as any);
       const keyServers = await retrieveKeyServers({
@@ -55,7 +85,7 @@ export default function CreateSealedMarketForm() {
       });
 
       if (keyServers.length === 0) {
-        throw new Error('No SEAL key servers available');
+        throw new Error("No SEAL key servers available");
       }
 
       console.log(`Found ${keyServers.length} SEAL key servers`);
@@ -71,32 +101,35 @@ export default function CreateSealedMarketForm() {
         // Convert Uint8Array objectId to hex string
         const objectIdBytes = keyServerObjectIds[i];
         const objectIdHex = Array.from(objectIdBytes)
-          .map(b => b.toString(16).padStart(2, '0'))
-          .join('');
-        keyServerAddresses.push('0x' + objectIdHex);
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+        keyServerAddresses.push("0x" + objectIdHex);
 
         // Extract public key from key server object
         // The public key should be available in the server object from SEAL SDK
-        if (!server || typeof server !== 'object') {
+        if (!server || typeof server !== "object") {
           throw new Error(`Invalid key server object at index ${i}`);
         }
 
         // Try to get public key from server object
         // The structure depends on SEAL SDK implementation
         let publicKey: Uint8Array | undefined;
-        
-        if ('publicKey' in server && server.publicKey instanceof Uint8Array) {
+
+        if ("publicKey" in server && server.publicKey instanceof Uint8Array) {
           publicKey = server.publicKey;
-        } else if ('public_key' in server && server.public_key instanceof Uint8Array) {
+        } else if (
+          "public_key" in server &&
+          server.public_key instanceof Uint8Array
+        ) {
           publicKey = server.public_key;
-        } else if ('key' in server && server.key instanceof Uint8Array) {
+        } else if ("key" in server && server.key instanceof Uint8Array) {
           publicKey = server.key;
         }
 
         if (!publicKey || publicKey.length !== 48) {
           throw new Error(
             `Failed to extract valid public key (48-byte BLS12-381 G1 point) from key server at index ${i}. ` +
-            `Key server object structure may have changed. Please check SEAL SDK documentation.`
+              `Key server object structure may have changed. Please check SEAL SDK documentation.`
           );
         }
 
@@ -104,36 +137,38 @@ export default function CreateSealedMarketForm() {
       }
 
       // Upload metadata to Walrus
-      console.log('📤 Uploading metadata to Walrus...');
+      console.log("📤 Uploading metadata to Walrus...");
       const metadata = {
         statement,
         description,
         category,
-        privacyMode: 'private',
+        privacyMode: "private",
         sealEnabled: true,
         createdAt: Date.now(),
       };
 
       const walrusResponse = await fetch(`${WALRUS_PUBLISHER}/v1/store`, {
-        method: 'PUT',
+        method: "PUT",
         body: JSON.stringify(metadata),
       });
 
       if (!walrusResponse.ok) {
-        throw new Error('Failed to upload to Walrus');
+        throw new Error("Failed to upload to Walrus");
       }
 
       const walrusData = await walrusResponse.json();
-      const walrusCid = walrusData.newlyCreated?.blobObject?.blobId || walrusData.alreadyCertified?.blobId;
+      const walrusCid =
+        walrusData.newlyCreated?.blobObject?.blobId ||
+        walrusData.alreadyCertified?.blobId;
 
       if (!walrusCid) {
-        throw new Error('No blob ID returned from Walrus');
+        throw new Error("No blob ID returned from Walrus");
       }
 
       console.log(`✅ Uploaded to Walrus: ${walrusCid}`);
 
       // Build transaction
-      console.log('📝 Building transaction...');
+      console.log("📝 Building transaction...");
       const tx = new Transaction();
 
       // Split coins for funding
@@ -152,13 +187,16 @@ export default function CreateSealedMarketForm() {
           tx.pure.string(walrusCid),
           tx.pure.u64(liquidityMist),
           fundingCoin,
-          tx.pure.vector('address', keyServerAddresses),
-          tx.pure.vector('vector<u8>', publicKeys.map(pk => Array.from(pk))),
+          tx.pure.vector("address", keyServerAddresses),
+          tx.pure.vector(
+            "vector<u8>",
+            publicKeys.map((pk) => Array.from(pk))
+          ),
           tx.pure.u8(parseInt(threshold)),
         ],
       });
 
-      console.log('✍️ Signing and executing transaction...');
+      console.log("✍️ Signing and executing transaction...");
 
       // Execute transaction
       signAndExecuteTransaction(
@@ -167,37 +205,45 @@ export default function CreateSealedMarketForm() {
         },
         {
           onSuccess: (result) => {
-            console.log('Transaction result:', result);
-            
+            console.log("Transaction result:", result);
+
             // Check if transaction actually succeeded
             if (!isTransactionSuccessful(result)) {
-              const errorMessage = extractTransactionResultError(result) || "Transaction failed on-chain";
-              console.error('❌ Transaction failed on-chain:', errorMessage);
-              showTransactionError(new Error(errorMessage), 'Transaction Failed - Create Sealed Market');
+              const errorMessage =
+                extractTransactionResultError(result) ||
+                "Transaction failed on-chain";
+              console.error("❌ Transaction failed on-chain:", errorMessage);
+              showTransactionError(
+                new Error(errorMessage),
+                "Transaction Failed - Create Sealed Market"
+              );
               setIsLoading(false);
               return;
             }
 
-            console.log('✅ Sealed market created successfully');
+            console.log("✅ Sealed market created successfully");
             setIsLoading(false);
 
             // Reset form
-            setStatement('');
-            setDescription('');
-            setCloseDate('');
-            setResolveDate('');
+            setStatement("");
+            setDescription("");
+            setCloseDate("");
+            setResolveDate("");
 
-            alert('Sealed market created successfully! 🔒');
+            alert("Sealed market created successfully! 🔒");
           },
           onError: (err) => {
-            console.error('❌ Error creating sealed market:', err);
-            showTransactionError(err, 'Transaction Failed - Create Sealed Market');
+            console.error("❌ Error creating sealed market:", err);
+            showTransactionError(
+              err,
+              "Transaction Failed - Create Sealed Market"
+            );
             setIsLoading(false);
           },
         }
       );
     } catch (err: any) {
-      console.error('Error:', err);
+      console.error("Error:", err);
       setError(err.message);
       setIsLoading(false);
     }
@@ -241,9 +287,7 @@ export default function CreateSealedMarketForm() {
 
         {/* Description */}
         <div>
-          <label className="block text-sm font-medium mb-2">
-            Description
-          </label>
+          <label className="block text-sm font-medium mb-2">Description</label>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -332,7 +376,8 @@ export default function CreateSealedMarketForm() {
               className="w-full px-4 py-2 border rounded focus:ring-2 focus:ring-purple-500"
             />
             <p className="text-xs text-gray-500 mt-1">
-              Must be ≥ liquidity × ln(2) ≈ {(parseFloat(liquidityParam) * 0.693).toFixed(1)} SUI
+              Must be ≥ liquidity × ln(2) ≈{" "}
+              {(parseFloat(liquidityParam) * 0.693).toFixed(1)} SUI
             </p>
           </div>
         </div>
@@ -381,7 +426,7 @@ export default function CreateSealedMarketForm() {
               Creating Sealed Market...
             </span>
           ) : (
-            '🔒 Create Sealed Market'
+            "🔒 Create Sealed Market"
           )}
         </button>
 

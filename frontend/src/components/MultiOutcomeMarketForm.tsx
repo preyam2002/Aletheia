@@ -23,14 +23,55 @@ export function MultiOutcomeMarketForm() {
   const { showToast } = useToast();
   const { showError: showTransactionError } = useTransactionError();
 
+  // Calculate default dates: close in 10 minutes, resolve in 15 minutes
+  const getDefaultDates = () => {
+    const now = new Date();
+    const closeDate = new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes from now
+    const resolveDate = new Date(now.getTime() + 15 * 60 * 1000); // 15 minutes from now
+    return {
+      closeTime: closeDate.toISOString().split('T')[0],
+      resolveTime: resolveDate.toISOString().split('T')[0],
+    };
+  };
+
   const [statement, setStatement] = useState("");
   const [outcomes, setOutcomes] = useState<string[]>(["", "", ""]);
-  const [closeTime, setCloseTime] = useState("");
-  const [resolveTime, setResolveTime] = useState("");
+  const defaultDates = getDefaultDates();
+  const [closeTime, setCloseTime] = useState(defaultDates.closeTime);
+  const [resolveTime, setResolveTime] = useState(defaultDates.resolveTime);
   const [evidence, setEvidence] = useState("");
-  const [liquidityParam, setLiquidityParam] = useState("1000");
-  const [initialFunding, setInitialFunding] = useState("700");
+  const [liquidityParam, setLiquidityParam] = useState("10000000"); // Default b=0.01 SUI (10,000,000 MIST)
+  const [initialFunding, setInitialFunding] = useState("1"); // Default sui=1
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Calculate minimum required initial funding based on liquidity parameter and outcome count
+  const calculateMinimumFunding = () => {
+    const b = parseFloat(liquidityParam);
+    const outcomeCount = outcomes.filter(o => o.trim()).length;
+
+    if (!b || b < 1_000_000 || outcomeCount < 2) return 0;
+
+    // C = b * ln(N)
+    // ln(N) is approximately: ln(2)=0.693, ln(3)=1.099, ln(4)=1.386, etc.
+    const lnValues: { [key: number]: number } = {
+      2: 0.693,
+      3: 1.099,
+      4: 1.386,
+      5: 1.609,
+      6: 1.792,
+      7: 1.946,
+      8: 2.079,
+      9: 2.197,
+      10: 2.303,
+    };
+
+    const lnN = lnValues[outcomeCount] || 0;
+    const minCostMist = Math.ceil(b * lnN);
+    return minCostMist / 1_000_000_000; // Convert MIST to SUI
+  };
+
+  const minRequiredFunding = calculateMinimumFunding();
+  const currentFunding = parseFloat(initialFunding) || 0;
 
   const addOutcome = () => {
     if (outcomes.length < 10) {
@@ -62,6 +103,28 @@ export function MultiOutcomeMarketForm() {
     const filledOutcomes = outcomes.filter(o => o.trim().length > 0);
     if (filledOutcomes.length < 2) {
       showToast("Please provide at least 2 outcome options", "error");
+      return;
+    }
+
+    // Validate liquidity parameter
+    const b = parseFloat(liquidityParam);
+    if (!b || isNaN(b)) {
+      showToast("Please enter a valid liquidity parameter", "error");
+      return;
+    }
+    if (b < 1_000_000) {
+      showToast("Liquidity parameter must be at least 0.001 SUI (1,000,000 MIST)", "error");
+      return;
+    }
+
+    // Validate initial funding is sufficient
+    const minFunding = calculateMinimumFunding();
+    const fundingAmount = parseFloat(initialFunding);
+    if (fundingAmount < minFunding) {
+      showToast(
+        `Insufficient funding. Minimum required: ${minFunding.toFixed(6)} SUI. Please increase initial funding.`,
+        "error"
+      );
       return;
     }
 
@@ -212,18 +275,21 @@ export function MultiOutcomeMarketForm() {
           {/* Liquidity & Funding */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="liquidityParam">Liquidity Parameter (b)</Label>
+              <Label htmlFor="liquidityParam">Liquidity Parameter (b in MIST)</Label>
               <Input
                 id="liquidityParam"
                 type="number"
                 value={liquidityParam}
                 onChange={(e) => setLiquidityParam(e.target.value)}
-                placeholder="1000"
+                placeholder="10000000"
                 required
                 disabled={isSubmitting}
-                min="0"
-                step="0.001"
+                min="1000000"
+                step="1000000"
               />
+              <p className="text-xs text-muted-foreground">
+                Min: 1,000,000 MIST (0.001 SUI). Current: {(parseFloat(liquidityParam) / 1_000_000_000).toFixed(9)} SUI
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -233,14 +299,27 @@ export function MultiOutcomeMarketForm() {
                 type="number"
                 value={initialFunding}
                 onChange={(e) => setInitialFunding(e.target.value)}
-                placeholder="700"
+                placeholder="1"
                 required
                 disabled={isSubmitting}
                 min="0.001"
                 step="0.001"
               />
+              <p className="text-xs text-muted-foreground">
+                Min required: {minRequiredFunding.toFixed(6)} SUI
+              </p>
             </div>
           </div>
+
+          {/* Funding Warning */}
+          {currentFunding < minRequiredFunding && minRequiredFunding > 0 && (
+            <Alert variant="default" className="border-yellow-500 bg-yellow-50">
+              <AlertCircle className="h-4 w-4 text-yellow-600" />
+              <AlertDescription className="text-sm text-yellow-800">
+                <strong>Insufficient Funding:</strong> You need at least {minRequiredFunding.toFixed(6)} SUI for this market configuration ({outcomes.filter(o => o.trim()).length} outcomes, {(parseFloat(liquidityParam) / 1_000_000_000).toFixed(9)} SUI liquidity parameter).
+              </AlertDescription>
+            </Alert>
+          )}
 
           {/* Dates */}
           <div className="grid grid-cols-2 gap-4">
@@ -271,7 +350,7 @@ export function MultiOutcomeMarketForm() {
 
           {/* Evidence */}
           <div className="space-y-2">
-            <Label htmlFor="evidence">Evidence / Context</Label>
+            <Label htmlFor="evidence">Rules</Label>
             <Textarea
               id="evidence"
               value={evidence}
@@ -297,8 +376,9 @@ export function MultiOutcomeMarketForm() {
             <p className="font-semibold mb-2">Multi-Outcome Market Summary:</p>
             <ul className="space-y-1 text-muted-foreground">
               <li>• Outcomes: {outcomes.filter(o => o.trim()).length}</li>
-              <li>• Liquidity: {liquidityParam} (b parameter)</li>
-              <li>• Funding: {initialFunding} SUI</li>
+              <li>• Liquidity Parameter (b): {(parseFloat(liquidityParam) / 1_000_000_000).toFixed(9)} SUI ({liquidityParam} MIST)</li>
+              <li>• Minimum Required Funding: {minRequiredFunding.toFixed(6)} SUI</li>
+              <li>• Your Funding: {currentFunding.toFixed(6)} SUI {currentFunding >= minRequiredFunding ? "✓" : "✗"}</li>
               <li>• Winner gets: 1 SUI per share</li>
             </ul>
           </div>

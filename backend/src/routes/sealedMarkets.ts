@@ -191,7 +191,7 @@ router.get('/:marketId/my-positions', async (req, res) => {
     // Find user's position
     const position = market.positions?.find(
       (p) => (p as { user?: string }).user?.toLowerCase() === (userAddress as string).toLowerCase()
-    );
+    ) as { yesShares?: number; noShares?: number; totalInvested?: number } | undefined;
 
     if (!position) {
       return res.json({

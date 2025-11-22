@@ -59,8 +59,6 @@ export class WebSocketService {
   private setupEventHandlers() {
     this.io.on('connection', (socket) => {
       this.connectedClients++;
-      console.log(`🔌 [WebSocket] Client connected (${this.connectedClients} total)`);
-      console.log(`   Socket ID: ${socket.id}`);
 
       // Send connection success
       socket.emit('connected', {
@@ -70,20 +68,17 @@ export class WebSocketService {
 
       // Handle market subscription
       socket.on('subscribe_market', (marketId: string) => {
-        console.log(`📡 [WebSocket] Client ${socket.id} subscribed to market: ${marketId}`);
         socket.join(`market:${marketId}`);
       });
 
       // Handle market unsubscription
       socket.on('unsubscribe_market', (marketId: string) => {
-        console.log(`📡 [WebSocket] Client ${socket.id} unsubscribed from market: ${marketId}`);
         socket.leave(`market:${marketId}`);
       });
 
       // Handle disconnection
       socket.on('disconnect', () => {
         this.connectedClients--;
-        console.log(`🔌 [WebSocket] Client disconnected (${this.connectedClients} remaining)`);
       });
     });
   }
@@ -109,7 +104,6 @@ export class WebSocketService {
 
     this.io.emit('market_created', event);
     this.io.emit('activity_feed', activityEvent);
-    console.log(`📢 [WebSocket] Broadcasted market_created: ${marketId}`);
   }
 
   // Broadcast market resolution
@@ -134,7 +128,6 @@ export class WebSocketService {
     this.io.emit('market_resolved', event);
     this.io.to(`market:${marketId}`).emit('market_resolved', event);
     this.io.emit('activity_feed', activityEvent);
-    console.log(`📢 [WebSocket] Broadcasted market_resolved: ${marketId} -> ${winningOutcomeName} (index: ${winningOutcomeIndex})`);
   }
 
   // Broadcast trade execution
@@ -169,7 +162,6 @@ export class WebSocketService {
     this.io.emit('trade_executed', event);
     this.io.to(`market:${marketId}`).emit('trade_executed', event);
     this.io.emit('activity_feed', activityEvent);
-    console.log(`📢 [WebSocket] Broadcasted trade: ${marketId} - ${outcomeName.toUpperCase()} ${(amount / 1_000_000_000).toFixed(2)} SUI`);
   }
 
   // Broadcast probability update (for specific market subscribers)
@@ -205,7 +197,6 @@ export class WebSocketService {
 
     this.io.emit('market_update', event);
     this.io.to(`market:${marketId}`).emit('market_update', event);
-    console.log(`📢 [WebSocket] Broadcasted market_update: ${marketId}`);
   }
 
   // Broadcast early resolution request updates
@@ -257,7 +248,6 @@ export class WebSocketService {
 
   // Graceful shutdown
   public close() {
-    console.log('🛑 [WebSocket] Closing WebSocket server...');
     this.io.close();
   }
 }
@@ -268,7 +258,6 @@ let wsService: WebSocketService | null = null;
 export function initializeWebSocketService(httpServer: HttpServer): WebSocketService {
   if (!wsService) {
     wsService = new WebSocketService(httpServer);
-    console.log('✅ [WebSocket] WebSocket service initialized');
   }
   return wsService;
 }

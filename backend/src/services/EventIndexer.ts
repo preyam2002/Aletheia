@@ -67,13 +67,10 @@ export class EventIndexer {
     packageId: string,
     pollingIntervalMs: number = 5000
   ) {
-    console.log("🔧 [EVENT INDEXER] Initializing EventIndexer...");
     this.client = client;
     this.packageId = packageId;
     this.cursorClient = new CursorClient();
     this.pollingIntervalMs = pollingIntervalMs;
-    console.log(`   Package ID: ${packageId}`);
-    console.log(`   Polling Interval: ${pollingIntervalMs}ms`);
 
     // Define events to track
     this.eventTrackers = [
@@ -237,42 +234,24 @@ export class EventIndexer {
         handler: handleAdminRemovedEvents,
       },
     ];
-    console.log(`   Tracking ${this.eventTrackers.length} event type(s)`);
-    console.log("✅ [EVENT INDEXER] EventIndexer initialized");
   }
 
   async start() {
-    console.log("\n🚀 [EVENT INDEXER] Starting EventIndexer...");
-
     if (this.isRunning) {
       console.warn("⚠️  [EVENT INDEXER] Event indexer is already running");
       return;
     }
 
-    console.log("📡 [EVENT INDEXER] Starting event indexer...");
-    console.log(`   Package ID: ${this.packageId}`);
-    console.log(`   Polling interval: ${this.pollingIntervalMs}ms`);
-    console.log(`   Max retries: ${this.maxRetries}`);
-    console.log(`   Retry delay: ${this.retryDelayMs}ms`);
-    console.log(`   Event types to track: ${this.eventTrackers.length}`);
-    this.eventTrackers.forEach((tracker, index) => {
-      console.log(`     ${index + 1}. ${tracker.type}`);
-      console.log(`        Filter: ${JSON.stringify(tracker.filter)}`);
-    });
-
     this.isRunning = true;
-    console.log("   ✅ Indexer marked as running");
 
     // Start polling for each event type
-    console.log("   🔄 Starting event jobs for each event type...");
     for (const tracker of this.eventTrackers) {
-      console.log(`   🚀 Launching job for: ${tracker.type}`);
       this.runEventJob(tracker);
     }
 
-    console.log("✅ [EVENT INDEXER] Event indexer started successfully");
-    console.log(`   📊 Monitoring ${this.eventTrackers.length} event type(s)`);
-    console.log(`   ⏰ Polling every ${this.pollingIntervalMs}ms`);
+    console.log(
+      `✅ [EVENT INDEXER] Started - monitoring ${this.eventTrackers.length} event type(s)`
+    );
   }
 
   private isNetworkError(error: unknown): boolean {
@@ -298,73 +277,19 @@ export class EventIndexer {
     const jobStart = Date.now();
 
     try {
-      // Log query attempt
-      console.log(`🔍 [EVENT INDEXER] Querying events for: ${tracker.type}`);
-      console.log(`   Filter: ${JSON.stringify(tracker.filter)}`);
-      console.log(
-        `   Cursor: ${
-          cursor ? JSON.stringify(cursor) : "null (starting from beginning)"
-        }`
-      );
-
-      const queryStart = Date.now();
       const { data, hasNextPage, nextCursor } = await this.client.queryEvents({
         query: tracker.filter,
         cursor: cursor || undefined,
         order: "ascending",
       });
-      const queryTime = Date.now() - queryStart;
-
-      // Always log query results
-      console.log(`   ✅ Query completed in ${queryTime}ms`);
-      console.log(`   Events found: ${data.length}`);
-      console.log(`   Has next page: ${hasNextPage}`);
-      console.log(
-        `   Next cursor: ${nextCursor ? JSON.stringify(nextCursor) : "null"}`
-      );
 
       if (data.length > 0) {
-        console.log(`   📋 Processing ${data.length} event(s)...`);
-
-        // Log sample event structure for debugging
-        if (data.length > 0) {
-          const sampleEvent = data[0];
-          console.log(`   📋 Sample event structure:`);
-          console.log(`      - Event ID: ${sampleEvent.id?.eventSeq || "N/A"}`);
-          console.log(
-            `      - TX Digest: ${sampleEvent.id?.txDigest || "N/A"}`
-          );
-          console.log(`      - Timestamp: ${sampleEvent.timestampMs || "N/A"}`);
-          console.log(`      - Type: ${sampleEvent.type || "N/A"}`);
-          if (sampleEvent.parsedJson) {
-            console.log(
-              `      - Parsed JSON keys: ${Object.keys(
-                sampleEvent.parsedJson
-              ).join(", ")}`
-            );
-            // Log first few fields of parsed JSON (truncate long values)
-            const parsed = sampleEvent.parsedJson as Record<string, unknown>;
-            const sampleFields = Object.entries(parsed)
-              .slice(0, 5)
-              .map(([key, value]) => {
-                const valStr = String(value);
-                return `${key}: ${
-                  valStr.length > 50 ? valStr.substring(0, 50) + "..." : valStr
-                }`;
-              })
-              .join(", ");
-            console.log(`      - Sample fields: ${sampleFields}`);
-          }
-        }
-
-        const handlerStart = Date.now();
         try {
           await tracker.handler(data, this.client);
-          const handlerTime = Date.now() - handlerStart;
-          console.log(`   ✅ Handler completed in ${handlerTime}ms`);
         } catch (handlerError) {
-          const handlerTime = Date.now() - handlerStart;
-          console.error(`   ❌ Handler failed after ${handlerTime}ms`);
+          console.error(
+            `❌ [EVENT INDEXER] Handler failed for ${tracker.type}:`
+          );
           console.error(
             `   Error: ${
               handlerError instanceof Error
@@ -379,15 +304,12 @@ export class EventIndexer {
         }
 
         if (nextCursor) {
-          console.log(`   💾 Saving cursor to database...`);
-          const saveStart = Date.now();
           try {
             await this.cursorClient.saveLatestCursor(tracker.type, nextCursor);
-            const saveTime = Date.now() - saveStart;
-            console.log(`   ✅ Cursor saved in ${saveTime}ms`);
           } catch (cursorError) {
-            const saveTime = Date.now() - saveStart;
-            console.error(`   ❌ Cursor save failed after ${saveTime}ms`);
+            console.error(
+              `❌ [EVENT INDEXER] Cursor save failed for ${tracker.type}:`
+            );
             console.error(
               `   Error: ${
                 cursorError instanceof Error
@@ -399,16 +321,10 @@ export class EventIndexer {
           }
         }
 
-        const jobTime = Date.now() - jobStart;
-        console.log(`✅ [EVENT INDEXER] Event job completed in ${jobTime}ms`);
         return {
           cursor: nextCursor,
           hasNextPage: hasNextPage || false,
         };
-      } else {
-        // Log when no events found (but less verbosely)
-        const jobTime = Date.now() - jobStart;
-        console.log(`   ℹ️  No new events found (query took ${jobTime}ms)`);
       }
 
       // No events found - return silently
@@ -468,36 +384,15 @@ export class EventIndexer {
 
   private async runEventJob(tracker: EventTracker): Promise<void> {
     if (!this.isRunning) {
-      console.log(
-        `⏸️  [EVENT INDEXER] Indexer not running, skipping job for ${tracker.type}`
-      );
       return;
     }
 
     try {
-      console.log(`🔄 [EVENT INDEXER] Starting event job for: ${tracker.type}`);
-      const cursorStart = Date.now();
       const cursor = await this.cursorClient.getLatestCursor(tracker.type);
-      const cursorTime = Date.now() - cursorStart;
-      console.log(
-        `   📍 Retrieved cursor in ${cursorTime}ms: ${
-          cursor ? JSON.stringify(cursor) : "null (no previous cursor)"
-        }`
-      );
-
       const result = await this.executeEventJob(tracker, cursor);
 
       // Schedule next poll
       const delay = result.hasNextPage ? 0 : this.pollingIntervalMs;
-      if (result.hasNextPage) {
-        console.log(
-          `   ⏰ Scheduling next poll in ${delay}ms (immediate - more pages)`
-        );
-      } else {
-        console.log(
-          `   ⏰ Scheduling next poll in ${delay}ms (normal interval)`
-        );
-      }
       global.setTimeout(() => {
         this.runEventJob(tracker);
       }, delay);
@@ -511,7 +406,6 @@ export class EventIndexer {
       } else {
         console.error(`   Error: ${JSON.stringify(error)}`);
       }
-      console.error(`   🔄 Retrying after ${this.pollingIntervalMs}ms...`);
       // Retry after polling interval even on error
       global.setTimeout(() => {
         this.runEventJob(tracker);
@@ -520,15 +414,11 @@ export class EventIndexer {
   }
 
   stop() {
-    console.log("\n🛑 [EVENT INDEXER] Stopping EventIndexer...");
-
     if (!this.isRunning) {
-      console.log("⚠️  [EVENT INDEXER] Event indexer was not running");
       return;
     }
 
-    console.log("   Marking indexer as stopped...");
     this.isRunning = false;
-    console.log("✅ [EVENT INDEXER] Event indexer stopped successfully");
+    console.log("✅ [EVENT INDEXER] Stopped");
   }
 }

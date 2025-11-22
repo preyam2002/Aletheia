@@ -19,25 +19,11 @@ const PACKAGE_ID = process.env.PACKAGE_ID || "";
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:4001";
 
 async function main() {
-  console.log("🔮 Starting Aletheia Oracle Service...");
-  console.log("");
-
   // Validate environment variables
   if (!PACKAGE_ID) {
     console.error("❌ Error: PACKAGE_ID is not set in environment variables");
-    console.error("   Please set PACKAGE_ID in oracle/.env file");
-    console.error(
-      "   Example: PACKAGE_ID=0xda63488f893c08a4029071dffdc131e7c9293ef2adbb46abdabef213aea2ecc2"
-    );
     process.exit(1);
   }
-
-  console.log("📋 Configuration:");
-  console.log(
-    `   Network: ${SUI_RPC_URL.includes("testnet") ? "Testnet" : "Mainnet"}`
-  );
-  console.log(`   Package ID: ${PACKAGE_ID}`);
-  console.log("");
 
   const suiClient = new SuiClient({ url: SUI_RPC_URL });
 
@@ -124,8 +110,6 @@ async function main() {
   eventListener.on("resolutionRequested", async (event) => {
     const resolutionStartTime = Date.now();
     try {
-      console.log(`\n📋 [RESOLUTION] Processing market: ${event.marketId}`);
-
       // Fetch market object from LMSR contract
       const marketObject = await suiClient.getObject({
         id: event.marketId,
@@ -139,19 +123,14 @@ async function main() {
       }
 
       // For LMSR markets, use AI oracle to verify claims
-      console.log("🤖 [AI ORACLE] Requesting verdict...");
       const verdict = await aiOracle.verifyClaimWithEvidence(
         event.claim,
         event.evidenceCid
       );
 
       const responseTime = Date.now() - resolutionStartTime;
-      console.log(`   Verdict: ${verdict.outcome ? "YES" : "NO"}`);
-      console.log(`   Confidence: ${(verdict.confidence * 100).toFixed(2)}%`);
-      console.log(`   Response time: ${responseTime}ms`);
 
       // Submit resolution to chain
-      console.log("📤 [RESOLUTION] Submitting to chain...");
       const txDigest = await resolutionService.submitResolution(
         event.marketId,
         verdict.outcome,
@@ -159,26 +138,23 @@ async function main() {
       );
 
       console.log(
-        `✅ LMSR Market resolved: ${verdict.outcome ? "YES" : "NO"} (${(
+        `✅ Market resolved: ${verdict.outcome ? "YES" : "NO"} (${(
           verdict.confidence * 100
-        ).toFixed(1)}% confidence)`
+        ).toFixed(1)}%) - ${txDigest}`
       );
-      console.log(`   Transaction: ${txDigest}`);
 
       // Record resolution on-chain in OracleRegistry (if configured)
       if (process.env.ORACLE_REPUTATION_ID) {
         try {
-          console.log("📝 [REPUTATION] Recording resolution on-chain...");
           await oracleReputationService.recordResolutionOnChain(
             process.env.ORACLE_REPUTATION_ID,
             event.marketId,
-            true, // Assuming correct for now - would need actual outcome verification
+            true,
             verdict.confidence,
             responseTime
           );
-          console.log("   ✅ Resolution recorded on-chain");
         } catch (reputationError) {
-          console.error("   ⚠️  Failed to record on-chain (non-critical):", reputationError);
+          // Silent fail - non-critical
         }
       }
 
@@ -186,49 +162,36 @@ async function main() {
       const oracleId = process.env.ORACLE_ID;
       if (oracleId) {
         try {
-          console.log("📊 [BACKEND] Updating oracle metrics...");
           await oracleReputationService.updateBackendMetrics(
             oracleId,
-            true, // Assuming correct
+            true,
             responseTime,
-            0 // fees earned - would be calculated
+            0
           );
-          console.log("   ✅ Backend metrics updated");
         } catch (backendError) {
-          console.error("   ⚠️  Failed to update backend (non-critical):", backendError);
+          // Silent fail - non-critical
         }
       }
 
       // Trigger automatic distribution of winnings
-      console.log("\n💰 Starting automatic distribution...");
       await autoDistribution.distributeWinnings(event.marketId);
-
-      console.log("✅ [COMPLETE] Market resolution workflow finished\n");
     } catch (error) {
-      console.error("❌ Error resolving LMSR market:", error);
-      if (error instanceof Error) {
-        console.error("   Message:", error.message);
-        console.error("   Stack:", error.stack);
-      }
+      console.error("❌ Error resolving market:", error instanceof Error ? error.message : error);
     }
   });
 
-  console.log("⏳ Starting event listener...");
   eventListener.start().catch((error) => {
     console.error("❌ Failed to start event listener:", error);
   });
 
-  console.log("⏳ Starting early resolution handler...");
   earlyResolutionHandler.start().catch((error) => {
     console.error("❌ Failed to start early resolution handler:", error);
   });
 
-  console.log("⏳ Starting auto-resolution handler...");
   autoResolutionHandler.start().catch((error) => {
     console.error("❌ Failed to start auto-resolution handler:", error);
   });
 
-  console.log("⏳ Starting market resolved handler...");
   marketResolvedHandler.start().catch((error) => {
     console.error("❌ Failed to start market resolved handler:", error);
   });
@@ -236,7 +199,7 @@ async function main() {
   // Give subscriptions a moment to establish
   await new Promise((resolve) => setTimeout(resolve, 2000));
 
-  console.log("✨ Oracle service is running and listening for events...\n");
+  console.log("✅ Oracle service running");
 
   // Keep the process alive
   // The subscription should keep the event loop alive, but we add a keep-alive
@@ -247,7 +210,6 @@ async function main() {
 
   // Handle graceful shutdown
   const shutdown = async () => {
-    console.log("\n🛑 Shutting down oracle service...");
     clearInterval(keepAliveInterval);
     await eventListener.stop();
     await earlyResolutionHandler.stop();
