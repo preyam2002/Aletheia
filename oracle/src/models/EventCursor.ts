@@ -12,4 +12,4 @@ const EventCursorSchema: Schema = new Schema({
   txDigest: { type: String, required: true },
 });
 
-export default mongoose.model<IEventCursor>("EventCursor", EventCursorSchema);
+export default mongoose.model<IEventCursor>("EventCursor", EventCursorSchema, "oracle_event_cursors");

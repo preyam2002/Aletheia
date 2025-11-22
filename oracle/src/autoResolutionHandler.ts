@@ -1,13 +1,14 @@
 import { SuiClient } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
-import mongoDB from "./mongodb/index";
+import Market from "./models/Market";
 
 export class AutoResolutionHandler {
   private client: SuiClient;
   private keypair: Ed25519Keypair;
   private packageId: string;
   private pollingIntervalMs: number;
+  private timestampBufferMs: number; // Buffer to account for blockchain timestamp lag
   private isRunning: boolean = false;
   private pollTimeout: NodeJS.Timeout | null = null;
   private pollCount: number = 0;
@@ -16,62 +17,45 @@ export class AutoResolutionHandler {
     client: SuiClient,
     keypair: Ed25519Keypair,
     packageId: string,
-    pollingIntervalMs: number = 30000 // Default 30 seconds
+    pollingIntervalMs: number = 30000, // Default 30 seconds
+    timestampBufferMs: number = 60000 // Default 60 seconds buffer for blockchain timestamp lag
   ) {
     this.client = client;
     this.keypair = keypair;
     this.packageId = packageId;
     this.pollingIntervalMs = pollingIntervalMs;
+    this.timestampBufferMs = timestampBufferMs;
     console.log(`🔧 AutoResolutionHandler initialized - polling every ${pollingIntervalMs}ms`);
+    console.log(`   📊 Timestamp buffer: ${timestampBufferMs}ms (accounts for blockchain lag)`);
   }
 
   /**
    * Query MongoDB for markets that need resolution
    * Replaces SuiClient event querying to avoid 50-market limit
+   * Uses a timestamp buffer to account for blockchain timestamp lag
    */
   private async checkMarketsForResolution() {
     try {
       const currentTime = Date.now();
       const currentDate = new Date(currentTime).toISOString();
+      // Apply buffer to account for blockchain timestamp lag
+      // Only query markets that have been past resolve_time for at least buffer duration
+      const queryTime = currentTime - this.timestampBufferMs;
+      const queryDate = new Date(queryTime).toISOString();
 
       console.log(`\n📋 [Poll #${++this.pollCount}] Checking for markets to auto-resolve at ${currentDate}`);
+      console.log(`   ⏰ Query time (with ${this.timestampBufferMs}ms buffer): ${queryDate}`);
 
-      // Query MongoDB for unresolved markets past their resolve_time
-      // Uses indexed fields for efficient filtering
-      console.log(`[DEBUG] Getting Aletheia DB...`);
-      const alethaiaDB = mongoDB.getAlethaiaDB();
-
-      if (!alethaiaDB) {
-        console.warn("⚠️  MongoDB Aletheia DB not available, skipping check");
-        return;
-      }
-
-      // List available collections for debugging
-      const collections = await alethaiaDB.listCollections().toArray();
-      console.log(`[DEBUG] Collections in database: ${collections.length > 0 ? collections.map((c: any) => c.name).join(', ') : '(NONE)'}`);
-
-      const marketsCollection = alethaiaDB.collection("markets");
-
-      // Count total documents to verify query
-      const totalCount = await marketsCollection.countDocuments({});
-      console.log(`[DEBUG] Total documents in markets collection: ${totalCount}`);
-
-      console.log(`   📊 Querying markets where: isResolved=false AND resolveTime <= ${currentTime}`);
-      console.log(`[DEBUG] About to execute find query...`);
-      console.log(`[DEBUG] Query: { isResolved: false, resolveTime: { $lte: ${currentTime} } }`);
-
-      const cursor = marketsCollection.find({
+      console.log(`   📊 Querying markets where: isResolved=false AND resolveTime <= ${queryTime}`);
+      
+      // Use Mongoose model to find markets
+      // Only query markets that have been past resolve_time for at least buffer duration
+      // This accounts for potential lag between local time and blockchain epoch_timestamp_ms()
+      const unreadyMarkets = await Market.find({
         isResolved: false,
-        resolveTime: { $lte: currentTime },
+        resolveTime: { $lte: queryTime },
       });
 
-      console.log(`[DEBUG] Cursor created, converting to array...`);
-      const unreadyMarkets = await cursor.toArray();
-
-      console.log(`[DEBUG] Query executed, got ${unreadyMarkets.length} results`);
-      if (unreadyMarkets.length > 0) {
-        console.log(`[DEBUG] Sample market: ${JSON.stringify(unreadyMarkets[0], null, 2).slice(0, 200)}`);
-      }
       console.log(`   📌 Query returned ${unreadyMarkets.length} market(s) needing resolution`);
 
       if (unreadyMarkets.length === 0) {
@@ -81,9 +65,9 @@ export class AutoResolutionHandler {
 
       // Log details of each market
       for (const market of unreadyMarkets) {
-        const marketId = (market as any).marketId;
-        const statement = (market as any).statement;
-        const resolveTime = (market as any).resolveTime;
+        const marketId = market.marketId;
+        const statement = market.statement;
+        const resolveTime = market.resolveTime;
         const resolveDate = new Date(resolveTime).toISOString();
         const timePassed = currentTime - resolveTime;
         const secondsPassed = Math.floor(timePassed / 1000);
@@ -96,7 +80,7 @@ export class AutoResolutionHandler {
       console.log(`   🚀 Attempting resolution for ${unreadyMarkets.length} market(s)...`);
 
       for (const market of unreadyMarkets) {
-        const marketId = (market as any).marketId;
+        const marketId = market.marketId;
         await this.requestResolution(marketId);
       }
     } catch (error) {
@@ -107,7 +91,6 @@ export class AutoResolutionHandler {
       if (error instanceof Error) {
         console.error("[STACK]", error.stack);
       }
-      console.error("[FULL ERROR]", JSON.stringify(error, null, 2));
     }
   }
 
@@ -119,10 +102,34 @@ export class AutoResolutionHandler {
     try {
       console.log(`\n      → Requesting resolution for market ${marketId.slice(0, 8)}...`);
 
+      // Fetch on-chain market state to verify resolve_time
+      let onChainResolveTime: number | null = null;
+      try {
+        const marketObject = await this.client.getObject({
+          id: marketId,
+          options: { showContent: true },
+        });
+
+        if (marketObject.data && "content" in marketObject.data) {
+          const content = marketObject.data.content as { fields?: Record<string, unknown> };
+          if (content.fields?.resolve_time) {
+            onChainResolveTime = Number(content.fields.resolve_time);
+            const localTime = Date.now();
+            const timeUntilResolve = onChainResolveTime - localTime;
+            console.log(`      📊 On-chain resolve_time: ${new Date(onChainResolveTime).toISOString()}`);
+            console.log(`      ⏰ Local time: ${new Date(localTime).toISOString()}`);
+            console.log(`      ⏳ Time until resolve: ${timeUntilResolve > 0 ? `${Math.ceil(timeUntilResolve / 1000)}s` : `${Math.floor(timeUntilResolve / 1000)}s ago`}`);
+          }
+        }
+      } catch (error) {
+        console.log(`      ⚠️  Could not fetch on-chain market state: ${error instanceof Error ? error.message : String(error)}`);
+      }
+
       // Retry logic to handle blockchain timestamp lag
       // The blockchain's epoch_timestamp_ms() can lag behind local time
+      // Even with the buffer, we still retry in case of edge cases
       let retries = 0;
-      const maxRetries = 12; // Try for up to 1 minute (12 * 5 seconds)
+      const maxRetries = 20; // Try for up to 100 seconds (20 * 5 seconds)
       const retryDelay = 5000; // 5 seconds between retries
 
       while (retries < maxRetries) {
@@ -155,15 +162,48 @@ export class AutoResolutionHandler {
           if (errorMsg.includes("MoveAbort") && errorMsg.includes("2")) {
             retries++;
             if (retries < maxRetries) {
+              // Log diagnostic info on first retry
+              if (retries === 1 && onChainResolveTime !== null) {
+                const localTime = Date.now();
+                const timeUntilResolve = onChainResolveTime - localTime;
+                console.log(
+                  `      ⏳ Market not yet resolvable by chain (MoveAbort 2)`
+                );
+                console.log(
+                  `         On-chain resolve_time: ${new Date(onChainResolveTime).toISOString()}`
+                );
+                console.log(
+                  `         Local time: ${new Date(localTime).toISOString()}`
+                );
+                console.log(
+                  `         Time difference: ${timeUntilResolve > 0 ? `${Math.ceil(timeUntilResolve / 1000)}s remaining` : `${Math.floor(Math.abs(timeUntilResolve) / 1000)}s past`}`
+                );
+                console.log(
+                  `         ⚠️  Blockchain timestamp may be lagging behind local time`
+                );
+              }
               console.log(
-                `      ⏳ Market not yet resolvable by chain (MoveAbort 2), waiting ${retryDelay}ms before retry ${retries}/${maxRetries}`
+                `      ⏳ Waiting ${retryDelay}ms before retry ${retries}/${maxRetries}`
               );
               await new Promise((resolve) => setTimeout(resolve, retryDelay));
               continue;
             } else {
               console.warn(
-                `      ⚠️  Market failed max retries (${maxRetries}) - blockchain timestamp may be lagging`
+                `      ⚠️  Market failed max retries (${maxRetries}) - blockchain timestamp may be lagging significantly`
               );
+              if (onChainResolveTime !== null) {
+                const localTime = Date.now();
+                const timeUntilResolve = onChainResolveTime - localTime;
+                console.warn(
+                  `         On-chain resolve_time: ${new Date(onChainResolveTime).toISOString()}`
+                );
+                console.warn(
+                  `         Local time: ${new Date(localTime).toISOString()}`
+                );
+                console.warn(
+                  `         Difference: ${timeUntilResolve > 0 ? `${Math.ceil(timeUntilResolve / 1000)}s remaining` : `${Math.floor(Math.abs(timeUntilResolve) / 1000)}s past`}`
+                );
+              }
               return;
             }
           }
@@ -233,9 +273,8 @@ export class AutoResolutionHandler {
       console.log(`\n🚀 Starting AutoResolutionHandler with ${this.pollingIntervalMs}ms polling interval`);
       this.isRunning = true;
 
-      // Test MongoDB connection
-      const alethaiaDB = mongoDB.getAlethaiaDB();
-      console.log(`[DEBUG] MongoDB DB object: ${alethaiaDB ? 'OK' : 'NULL'}`);
+      // Test MongoDB connection (Mongoose)
+      // No explicit check needed here as Mongoose handles connection state
 
       console.log(`[DEBUG] About to call runPollingJob()`);
       this.runPollingJob();

@@ -91,11 +91,15 @@ async function main() {
   const AUTO_RESOLUTION_INTERVAL_MS = parseInt(
     process.env.AUTO_RESOLUTION_INTERVAL_MS || "30000" // Default 30 seconds
   );
+  const TIMESTAMP_BUFFER_MS = parseInt(
+    process.env.TIMESTAMP_BUFFER_MS || "60000" // Default 60 seconds buffer for blockchain timestamp lag
+  );
   const autoResolutionHandler = new AutoResolutionHandler(
     suiClient,
     keypair,
     PACKAGE_ID,
-    AUTO_RESOLUTION_INTERVAL_MS
+    AUTO_RESOLUTION_INTERVAL_MS,
+    TIMESTAMP_BUFFER_MS
   );
 
   // Initialize market resolved handler (triggers automatic redemption and liquidity reclamation)

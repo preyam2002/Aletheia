@@ -212,12 +212,61 @@ export function CommentSection({ marketId }: CommentSectionProps) {
         signAndExecute(
           {
             transaction: tx,
+            chain: 'sui:testnet', // or mainnet, depending on env. But usually just transaction is enough.
+            // We need events to get the comment ID
           },
           {
-            onSuccess: async () => {
-              // Note: Author key storage will be handled via backend event indexing
-              // The backend can listen for CommentPosted events and call store_author_key
-              // For now, we'll refresh comments and the key can be stored later if needed
+            onSuccess: async (result) => {
+              // Extract comment ID from events
+              let commentId: string | undefined;
+              
+              // Check if we have events directly in result (SuiSignAndExecuteTransactionOutput)
+              // The type might vary depending on the SDK version, but usually it returns the full response if options are set?
+              // Actually useSignAndExecuteTransaction returns { digest, ... } by default.
+              // We need to fetch the transaction details if they are not returned.
+              // But let's try to see if we can get it.
+              
+              // Wait, the dApp kit signAndExecute might not return the full response with events unless we wait for it?
+              // The `result` in onSuccess is `SuiSignAndExecuteTransactionOutput`.
+              // It has `digest`.
+              
+              // We should fetch the transaction to get events.
+              try {
+                const txDetails = await suiClient.waitForTransaction({
+                  digest: result.digest,
+                  options: { showEvents: true },
+                });
+
+                if (txDetails.events) {
+                  const postedEvent = txDetails.events.find((e) =>
+                    e.type.includes("::comments::CommentPosted")
+                  );
+                  if (postedEvent && postedEvent.parsedJson) {
+                    const json = postedEvent.parsedJson as any;
+                    commentId = json.comment_id;
+                  }
+                }
+              } catch (e) {
+                console.error("Error fetching tx details:", e);
+              }
+
+              if (commentId && authorKeyBlobId && account) {
+                try {
+                  await fetch(`${API_URL}/api/comments/store-key`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      commentId,
+                      keyType: "author",
+                      keyBlobId: authorKeyBlobId,
+                      userAddress: account.address,
+                    }),
+                  });
+                  console.log("✅ Author key stored successfully");
+                } catch (e) {
+                  console.error("Error storing author key:", e);
+                }
+              }
 
               setNewComment("");
               setIsEncrypted(false);

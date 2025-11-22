@@ -598,7 +598,7 @@ public fun request_resolution(market: &LMSRMarket, ctx: &mut TxContext) {
 }
 
 /// Internal function to resolve market (bypasses time check for early resolution)
-public fun resolve_market_internal(
+public (package) fun resolve_market_internal(
     market: &mut LMSRMarket,
     winning_outcome: u64,
     _ctx: &mut TxContext,

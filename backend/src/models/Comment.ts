@@ -13,6 +13,8 @@ export interface IComment extends Document {
   upvoters: string[];
   purchasers: string[];
   earningsAmount: number;
+  authorKeyBlobId?: string;
+  purchaserKeyBlobId?: string;
 }
 
 const CommentSchema: Schema = new Schema({
@@ -28,6 +30,8 @@ const CommentSchema: Schema = new Schema({
   upvoters: { type: [String], required: true, default: [] },
   purchasers: { type: [String], required: true, default: [] },
   earningsAmount: { type: Number, required: true, default: 0 },
+  authorKeyBlobId: { type: String, required: false },
+  purchaserKeyBlobId: { type: String, required: false },
 });
 
 // Compound index for efficient queries
