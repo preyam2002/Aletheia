@@ -313,6 +313,34 @@ export function UnifiedMarketForm() {
         return;
       }
 
+      // Validate minimum funding based on outcome count and liquidity parameter
+      if (isMultiOutcome) {
+        const outcomeCount = filledOutcomes.length;
+        const lnValues: { [key: number]: number } = {
+          2: 0.693,
+          3: 1.099,
+          4: 1.386,
+          5: 1.609,
+          6: 1.792,
+          7: 1.946,
+          8: 2.079,
+          9: 2.197,
+          10: 2.303,
+        };
+        const lnN = lnValues[outcomeCount] || 0;
+        const minCostMist = Math.ceil(liquidityParam * lnN);
+        const minCostSUI = minCostMist / 1_000_000_000;
+
+        if (initialFundingAmount < minCostSUI) {
+          showToast(
+            `Insufficient funding for ${outcomeCount} outcomes. Minimum required: ${minCostSUI.toFixed(6)} SUI (current: ${initialFundingAmount.toFixed(6)} SUI)`,
+            "error"
+          );
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
       const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(fundingSUI)]);
 
       // Set gas budget
@@ -382,8 +410,25 @@ export function UnifiedMarketForm() {
     }
   };
 
-  // Calculate max loss based on liquidity parameter
-  const maxLoss = (parseInt(formData.liquidityParam) * 0.693).toFixed(0);
+  // Calculate max loss based on liquidity parameter and outcome count
+  const calculateMaxLoss = () => {
+    const b = parseInt(formData.liquidityParam);
+    const lnValues: { [key: number]: number } = {
+      2: 0.693,
+      3: 1.099,
+      4: 1.386,
+      5: 1.609,
+      6: 1.792,
+      7: 1.946,
+      8: 2.079,
+      9: 2.197,
+      10: 2.303,
+    };
+    const outcomeCount = isMultiOutcome ? filledOutcomes.length : 2;
+    const lnN = lnValues[outcomeCount] || 0.693;
+    return (b * lnN).toFixed(0);
+  };
+  const maxLoss = calculateMaxLoss();
 
   return (
     <Card className="glassmorphic">
