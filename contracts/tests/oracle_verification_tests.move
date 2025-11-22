@@ -10,7 +10,6 @@ use sui::test_scenario::{Self as ts};
 use sui::clock::{Self, Clock};
 use sui::coin;
 use sui::sui::SUI;
-use sui::transfer;
 
 const ADMIN: address = @0xAD;
 
@@ -110,6 +109,9 @@ fun test_early_resolution_with_oracle() {
         );
         
         assert!(lmsr_market::is_resolved(&market), 0);
+        
+        // Destroy clock to consume it
+        clock::destroy_for_testing(clock);
         
         ts::return_shared(market);
         transfer::public_transfer(oracle_cap, ADMIN);
