@@ -15,9 +15,8 @@ import {
   handleEarlyResolutionCompletedEvents,
   handleCommentPostedEvents,
   handleCommentUpvotedEvents,
-  handleCommentPurchasedEvents,
+  handleAccessPurchasedEvents,
   handleCommentDeletedEvents,
-  handlePurchaserKeyStoredEvents,
   handleSealedMarketCreatedEvents,
   handleSealedTradeExecutedEvents,
   handleSealedMarketResolvedEvents,
@@ -125,39 +124,32 @@ export class EventIndexer {
         handler: handleEarlyResolutionCompletedEvents,
       },
       {
-        type: `${packageId}::comments::CommentPosted`,
+        type: `${packageId}::encrypted_comments::CommentPosted`,
         filter: {
-          MoveEventType: `${packageId}::comments::CommentPosted`,
+          MoveEventType: `${packageId}::encrypted_comments::CommentPosted`,
         },
         handler: handleCommentPostedEvents,
       },
       {
-        type: `${packageId}::comments::CommentUpvoted`,
+        type: `${packageId}::encrypted_comments::CommentUpvoted`,
         filter: {
-          MoveEventType: `${packageId}::comments::CommentUpvoted`,
+          MoveEventType: `${packageId}::encrypted_comments::CommentUpvoted`,
         },
         handler: handleCommentUpvotedEvents,
       },
       {
-        type: `${packageId}::comments::CommentPurchased`,
+        type: `${packageId}::encrypted_comments::AccessPurchased`,
         filter: {
-          MoveEventType: `${packageId}::comments::CommentPurchased`,
+          MoveEventType: `${packageId}::encrypted_comments::AccessPurchased`,
         },
-        handler: handleCommentPurchasedEvents,
+        handler: handleAccessPurchasedEvents,
       },
       {
-        type: `${packageId}::comments::CommentDeleted`,
+        type: `${packageId}::encrypted_comments::CommentDeleted`,
         filter: {
-          MoveEventType: `${packageId}::comments::CommentDeleted`,
+          MoveEventType: `${packageId}::encrypted_comments::CommentDeleted`,
         },
         handler: handleCommentDeletedEvents,
-      },
-      {
-        type: `${packageId}::comments::PurchaserKeyStored`,
-        filter: {
-          MoveEventType: `${packageId}::comments::PurchaserKeyStored`,
-        },
-        handler: handlePurchaserKeyStoredEvents,
       },
       // Sealed LMSR market events (privacy-preserving markets)
       {

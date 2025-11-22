@@ -1066,12 +1066,10 @@ interface CommentUpvotedEvent {
   new_total: number;
 }
 
-interface CommentPurchasedEvent {
+interface AccessPurchasedEvent {
   comment_id: string;
-  market_id: string;
   purchaser: string;
-  price_paid: number;
-  author: string;
+  price: number;
 }
 
 interface CommentDeletedEvent {
@@ -1153,24 +1151,24 @@ export async function handleCommentUpvotedEvents(
   }
 }
 
-export async function handleCommentPurchasedEvents(
+export async function handleAccessPurchasedEvents(
   events: SuiEvent[],
   _client: SuiClient
 ): Promise<void> {
   for (const event of events) {
     try {
-      const parsedEvent = event.parsedJson as CommentPurchasedEvent;
+      const parsedEvent = event.parsedJson as AccessPurchasedEvent;
 
       // Update comment with new purchaser and earnings
       await Comment.updateOne(
         { commentId: parsedEvent.comment_id },
         {
           $addToSet: { purchasers: parsedEvent.purchaser },
-          $inc: { earningsAmount: parsedEvent.price_paid },
+          $inc: { earningsAmount: parsedEvent.price },
         }
       );
     } catch (error) {
-      console.error("❌ Error handling CommentPurchased event:");
+      console.error("❌ Error handling AccessPurchased event:");
       if (error instanceof Error) {
         console.error(`   Error: ${error.message}`);
       } else {
@@ -1756,36 +1754,6 @@ export async function handleResolutionRequestedEvents(
   }
 }
 
-// ========== Comments Additional Events ==========
-
-interface PurchaserKeyStoredEvent {
-  comment_id: string;
-  purchaser: string;
-  key_cid: string;
-}
-
-export async function handlePurchaserKeyStoredEvents(
-  events: SuiEvent[],
-  _client: SuiClient
-): Promise<void> {
-  console.log(
-    `🔑 [EVENT HANDLER] Processing ${events.length} PurchaserKeyStored event(s)...`
-  );
-
-  for (const event of events) {
-    try {
-      const parsedEvent = event.parsedJson as PurchaserKeyStoredEvent;
-      console.log(`   Comment ID: ${parsedEvent.comment_id}`);
-      console.log(`   Purchaser: ${parsedEvent.purchaser}`);
-      console.log(`   Key CID: ${parsedEvent.key_cid}`);
-
-      // Log purchaser key storage - key CID is stored on-chain
-      // The key CID can be fetched from chain when needed for decryption
-      console.log(
-        `   ✅ Purchaser key stored for comment ${parsedEvent.comment_id} (purchaser: ${parsedEvent.purchaser})`
-      );
-    } catch (error) {
-      console.error("Error handling PurchaserKeyStored event:", error);
-    }
-  }
-}
+// ========== SEAL Integration ==========
+// Note: Encrypted comments now use SEAL for automatic key management
+// No need to manually track purchaser keys - SEAL handles access control

@@ -23,6 +23,8 @@ module aletheia::encrypted_comments {
         purchasers: VecSet<address>,     // Who has paid for access
         earnings: Balance<SUI>,          // Accumulated earnings
         created_at: u64,
+        upvotes: u64,                    // Total upvotes
+        upvoters: VecSet<address>,       // Who has upvoted
     }
 
     // ===== Events =====
@@ -46,6 +48,19 @@ module aletheia::encrypted_comments {
         comment_id: ID,
         author: address,
         amount: u64,
+    }
+
+    public struct CommentUpvoted has copy, drop {
+        comment_id: ID,
+        market_id: ID,
+        voter: address,
+        new_total: u64,
+    }
+
+    public struct CommentDeleted has copy, drop {
+        comment_id: ID,
+        market_id: ID,
+        author: address,
     }
 
     // ===== Public Functions =====
@@ -75,6 +90,8 @@ module aletheia::encrypted_comments {
             purchasers,
             earnings: balance::zero(),
             created_at,
+            upvotes: 0,
+            upvoters: vec_set::empty(),
         };
 
         sui::event::emit(CommentPosted {
@@ -155,6 +172,70 @@ module aletheia::encrypted_comments {
         };
     }
 
+    /// Upvote a comment
+    public fun upvote_comment(
+        comment: &mut EncryptedComment,
+        ctx: &mut TxContext,
+    ) {
+        let voter = ctx.sender();
+
+        // Add upvote if not already upvoted
+        if (!comment.upvoters.contains(&voter)) {
+            comment.upvoters.insert(voter);
+            comment.upvotes = comment.upvotes + 1;
+
+            sui::event::emit(CommentUpvoted {
+                comment_id: object::id(comment),
+                market_id: comment.market_id,
+                voter,
+                new_total: comment.upvotes,
+            });
+        };
+    }
+
+    /// Delete comment (author only)
+    #[allow(lint(self_transfer))]
+    public fun delete_comment(
+        comment: EncryptedComment,
+        ctx: &mut TxContext,
+    ) {
+        let comment_id = object::id(&comment);
+        let market_id = comment.market_id;
+        let author = comment.author;
+
+        assert!(author == ctx.sender(), ENotAuthor);
+
+        let EncryptedComment {
+            id,
+            market_id: _,
+            author: _,
+            walrus_cid: _,
+            unlock_price: _,
+            purchasers: _,
+            earnings,
+            created_at: _,
+            upvotes: _,
+            upvoters: _,
+        } = comment;
+
+        // Return any remaining earnings to author
+        let amount = earnings.value();
+        if (amount > 0) {
+            let coin = earnings.into_coin(ctx);
+            transfer::public_transfer(coin, author);
+        } else {
+            earnings.destroy_zero();
+        };
+
+        object::delete(id);
+
+        sui::event::emit(CommentDeleted {
+            comment_id,
+            market_id,
+            author,
+        });
+    }
+
     // ===== SEAL Access Control =====
 
     /// Called by SEAL key servers to verify user has access
@@ -219,6 +300,8 @@ module aletheia::encrypted_comments {
             walrus_cid: _,
             unlock_price: _,
             created_at: _,
+            upvotes: _,
+            upvoters: _,
         } = comment;
         earnings.destroy_for_testing();
         object::delete(id);
