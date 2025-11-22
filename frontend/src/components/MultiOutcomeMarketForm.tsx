@@ -167,9 +167,7 @@ export function MultiOutcomeMarketForm() {
           tx.pure.u64(resolveTimeMs),
           tx.pure.string(evidence),
           tx.pure.u64(parseInt(liquidityParam)),
-          tx.pure.string("general"),
           fundingCoin,
-          // tx.object(ADMIN_CAP_ID), // User must own AdminCap
         ],
       });
 
