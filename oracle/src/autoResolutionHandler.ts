@@ -36,6 +36,14 @@ export class AutoResolutionHandler {
    */
   private async checkMarketsForResolution() {
     try {
+      // Check MongoDB connection before querying
+      const mongoose = await import("mongoose");
+      if (mongoose.default.connection.readyState !== 1) {
+        console.error("❌ MongoDB not connected. ReadyState:", mongoose.default.connection.readyState);
+        console.error("   Connection states: 0=disconnected, 1=connected, 2=connecting, 3=disconnecting");
+        return;
+      }
+
       const currentTime = Date.now();
       const currentDate = new Date(currentTime).toISOString();
       // Apply buffer to account for blockchain timestamp lag
@@ -46,14 +54,20 @@ export class AutoResolutionHandler {
       console.log(`\n📋 [Poll #${++this.pollCount}] Checking for markets to auto-resolve at ${currentDate}`);
       console.log(`   ⏰ Query time (with ${this.timestampBufferMs}ms buffer): ${queryDate}`);
 
-      console.log(`   📊 Querying markets where: isResolved=false AND resolveTime <= ${queryTime}`);
-      
+      console.log(`   📊 Querying markets where: isResolved=false AND resolveTime <= ${queryTime} AND resolutionRequestedAt is null`);
+
       // Use Mongoose model to find markets
       // Only query markets that have been past resolve_time for at least buffer duration
       // This accounts for potential lag between local time and blockchain epoch_timestamp_ms()
+      // Also exclude markets that already have a resolution requested (resolutionRequestedAt is set)
+      // This prevents racing with the regular resolution flow
       const unreadyMarkets = await Market.find({
         isResolved: false,
         resolveTime: { $lte: queryTime },
+        $or: [
+          { resolutionRequestedAt: { $exists: false } },
+          { resolutionRequestedAt: null }
+        ]
       });
 
       console.log(`   📌 Query returned ${unreadyMarkets.length} market(s) needing resolution`);
@@ -235,6 +249,20 @@ export class AutoResolutionHandler {
           console.log(`      ✅ SUCCESS! Market ${marketId.slice(0, 8)}... resolved`);
           console.log(`         Digest: ${result.digest}`);
           console.log(`         Time: ${duration}ms`);
+
+          // Update MongoDB to mark resolution as requested
+          // This prevents duplicate requests in the next poll cycle
+          try {
+            await Market.updateOne(
+              { marketId },
+              { $set: { resolutionRequestedAt: Date.now() } }
+            );
+            console.log(`         📝 Updated MongoDB: resolutionRequestedAt set`);
+          } catch (dbError) {
+            // Non-critical error, just log it
+            console.log(`         ⚠️  Failed to update MongoDB: ${dbError instanceof Error ? dbError.message : String(dbError)}`);
+          }
+
           return; // Success!
         } catch (txError) {
           const errorMsg = txError instanceof Error ? txError.message : String(txError);
@@ -335,6 +363,19 @@ export class AutoResolutionHandler {
             (errorMsg.includes("3") || errorMsg.includes("EMarketAlreadyResolved"))
           ) {
             console.log(`      ℹ️  Market already resolved (MoveAbort 3), skipping`);
+
+            // Update MongoDB to mark market as resolved
+            // This prevents checking it again in future polls
+            try {
+              await Market.updateOne(
+                { marketId },
+                { $set: { isResolved: true } }
+              );
+              console.log(`         📝 Updated MongoDB: isResolved = true`);
+            } catch (dbError) {
+              console.log(`         ⚠️  Failed to update MongoDB: ${dbError instanceof Error ? dbError.message : String(dbError)}`);
+            }
+
             return;
           }
 
@@ -394,8 +435,26 @@ export class AutoResolutionHandler {
       console.log(`\n🚀 Starting AutoResolutionHandler with ${this.pollingIntervalMs}ms polling interval`);
       this.isRunning = true;
 
-      // Test MongoDB connection (Mongoose)
-      // No explicit check needed here as Mongoose handles connection state
+      // Wait for MongoDB connection to be ready
+      const mongoose = await import("mongoose");
+      const maxWaitTime = 30000; // 30 seconds max wait
+      const startTime = Date.now();
+
+      while (mongoose.default.connection.readyState !== 1) {
+        if (Date.now() - startTime > maxWaitTime) {
+          throw new Error(`MongoDB connection timeout after ${maxWaitTime}ms. ReadyState: ${mongoose.default.connection.readyState}`);
+        }
+        console.log(`   ⏳ Waiting for MongoDB connection... (readyState: ${mongoose.default.connection.readyState})`);
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+
+      console.log(`   ✅ MongoDB connection ready (readyState: ${mongoose.default.connection.readyState})`);
+
+      // Add initial delay to let event listeners process any pending resolutions first
+      // This prevents racing with the regular resolution flow on startup
+      const initialDelay = 5000; // 5 seconds
+      console.log(`   ⏳ Waiting ${initialDelay}ms before first poll to avoid racing with event listeners...`);
+      await new Promise(resolve => setTimeout(resolve, initialDelay));
 
       console.log(`[DEBUG] About to call runPollingJob()`);
       this.runPollingJob();

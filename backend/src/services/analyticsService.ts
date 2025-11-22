@@ -5,11 +5,12 @@ import Market from '../models/Market';
 
 /**
  * Update market statistics after a trade
+ * Supports both binary markets (side: boolean) and multi-outcome markets (outcomeIndex: number)
  */
 export async function updateMarketStats(
   marketId: string,
   trader: string,
-  side: boolean, // true = YES, false = NO
+  outcomeIndexOrSide: number | boolean, // outcome_index for multi-outcome, boolean for binary
   cost: number,
   timestamp: number
 ): Promise<void> {
@@ -27,6 +28,11 @@ export async function updateMarketStats(
       return;
     }
 
+    // Normalize to outcome index
+    const outcomeIndex = typeof outcomeIndexOrSide === 'boolean'
+      ? (outcomeIndexOrSide ? 0 : 1)  // true = 0 (YES), false = 1 (NO)
+      : outcomeIndexOrSide;
+
     // Ensure totalVolume is a valid number (handle Infinity, NaN, or string values)
     const currentVolume = Number(stats.totalVolume);
     const safeVolume = (isNaN(currentVolume) || !isFinite(currentVolume)) ? 0 : currentVolume;
@@ -36,18 +42,33 @@ export async function updateMarketStats(
     stats.totalTrades += 1;
     stats.lastTradeTimestamp = timestamp;
 
-    // Update side-specific stats
-    if (side) {
+    // Update legacy binary fields for backward compatibility
+    if (outcomeIndex === 0) {
       const currentVolumeYes = Number(stats.volumeYes);
       const safeVolumeYes = (isNaN(currentVolumeYes) || !isFinite(currentVolumeYes)) ? 0 : currentVolumeYes;
       stats.volumeYes = safeVolumeYes + numericCost;
       stats.tradesYes += 1;
-    } else {
+    } else if (outcomeIndex === 1) {
       const currentVolumeNo = Number(stats.volumeNo);
       const safeVolumeNo = (isNaN(currentVolumeNo) || !isFinite(currentVolumeNo)) ? 0 : currentVolumeNo;
       stats.volumeNo = safeVolumeNo + numericCost;
       stats.tradesNo += 1;
     }
+
+    // Update per-outcome fields (for all markets including multi-outcome)
+    if (!stats.volumeByOutcome) {
+      stats.volumeByOutcome = new Map();
+    }
+    if (!stats.tradesByOutcome) {
+      stats.tradesByOutcome = new Map();
+    }
+
+    const outcomeKey = outcomeIndex.toString();
+    const currentOutcomeVolume = stats.volumeByOutcome.get(outcomeKey) || 0;
+    const currentOutcomeTrades = stats.tradesByOutcome.get(outcomeKey) || 0;
+
+    stats.volumeByOutcome.set(outcomeKey, currentOutcomeVolume + numericCost);
+    stats.tradesByOutcome.set(outcomeKey, currentOutcomeTrades + 1);
 
     // Update average trade size
     stats.averageTradeSize = stats.totalVolume / stats.totalTrades;

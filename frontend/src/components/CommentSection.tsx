@@ -21,6 +21,7 @@ import {
   Unlock,
   ThumbsUp,
 } from "lucide-react";
+import { EmptyListState } from "./EmptyState";
 import { uploadToWalrus } from "@/lib/walrus";
 import { fetchFromWalrus } from "@/lib/walrus";
 import {
@@ -464,6 +465,7 @@ export function CommentSection({ marketId }: CommentSectionProps) {
     return `${address.slice(0, 6)}...${address.slice(-4)}`;
   };
 
+  // Import formatTimeRemaining from marketUtils if needed, or keep local formatTime for comment timestamps
   const formatTime = (timestamp: number) => {
     const date = new Date(timestamp);
     const now = new Date();
@@ -583,10 +585,10 @@ export function CommentSection({ marketId }: CommentSectionProps) {
       {/* Comments List */}
       <div className="space-y-4">
         {topLevelComments.length === 0 ? (
-          <div className="text-center py-8 text-slate-400">
-            <MessageSquare className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p>No comments yet. Be the first to share your thoughts!</p>
-          </div>
+          <EmptyListState
+            icon={MessageSquare}
+            title="No comments yet. Be the first to share your thoughts!"
+          />
         ) : (
           topLevelComments.map((comment) => (
             <div key={comment._id} className="space-y-3">

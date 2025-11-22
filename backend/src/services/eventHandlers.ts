@@ -433,8 +433,8 @@ export async function handleSharesPurchasedEvents(
           parsedEvent.market_id,
           parsedEvent.buyer,
           typeof parsedEvent.outcome_index === "string"
-            ? parseInt(parsedEvent.outcome_index) === 0
-            : parsedEvent.outcome_index === 0,
+            ? parseInt(parsedEvent.outcome_index)
+            : parsedEvent.outcome_index,
           typeof parsedEvent.cost === "string"
             ? parseInt(parsedEvent.cost)
             : parsedEvent.cost,
@@ -787,7 +787,9 @@ export async function handleSharesSoldEvents(
       await updateMarketStats(
         parsedEvent.market_id,
         parsedEvent.seller,
-        parsedEvent.outcome_index === 0, // Convert outcome_index to boolean for analytics
+        typeof parsedEvent.outcome_index === "string"
+          ? parseInt(parsedEvent.outcome_index)
+          : parsedEvent.outcome_index,
         parsedEvent.refund, // Use refund amount for volume tracking
         timestamp
       );

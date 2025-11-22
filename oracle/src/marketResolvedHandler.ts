@@ -35,8 +35,9 @@ export class MarketResolvedHandler {
     try {
       const eventData = event.parsedJson as {
         market_id: string;
-        outcome: boolean;
-        final_yes_probability: number;
+        winning_outcome: number;
+        winning_outcome_name: string;
+        final_probability: number;
       };
 
       const marketId = eventData.market_id;

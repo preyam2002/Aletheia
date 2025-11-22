@@ -74,8 +74,12 @@ export class AutoDistributionService {
           const eventData = event.parsedJson as {
             market_id: string;
             buyer: string;
-            side: boolean;
+            outcome_index: number;
             quantity: number;
+            cost: number;
+            fee: number;
+            new_probability: number;
+            outcome_probabilities: number[];
           };
 
           // Only include participants from this market

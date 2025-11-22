@@ -60,7 +60,7 @@ export async function encryptEvidence(
 
   try {
     // Import Seal SDK
-    const seal = await import('@mysten/seal');
+    const seal = await import('@mysten/seal') as any;
     const { AesGcm256 } = seal;
     const { getAllowlistedKeyServers, retrieveKeyServers } = seal;
 
@@ -149,7 +149,7 @@ export async function decryptEvidence(
 
   try {
     // Import Seal SDK
-    const seal = await import('@mysten/seal');
+    const seal = await import('@mysten/seal') as any;
     const { AesGcm256 } = seal;
     const { SessionKey } = seal;
     const { getAllowlistedKeyServers, retrieveKeyServers } = seal;
@@ -189,31 +189,5 @@ export async function decryptEvidence(
   } catch (error) {
     console.error('Seal decryption error:', error);
     throw new Error(`Failed to decrypt evidence with Seal: ${error instanceof Error ? error.message : 'Unknown error'}`);
-  }
-}
-
-/**
- * Check if current user can decrypt the evidence
- * Based on on-chain access policy
- */
-export async function canDecrypt(
-  encryptedData: EncryptedData,
-  userAddress: string,
-  suiClient: SuiClient
-): Promise<boolean> {
-  try {
-    // For oracle: always allowed if address matches
-    if (userAddress === encryptedData.metadata.encryptedFor) {
-      return true;
-    }
-
-    // For market participants: check if market is resolved
-    // This would require querying the market state on-chain
-    // Implementation depends on your access control policy in Move
-
-    return false;
-  } catch (error) {
-    console.error('Error checking decryption permission:', error);
-    return false;
   }
 }

@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { CheckCircle } from "lucide-react";
 import { motion } from "framer-motion";
+import { formatProbability as formatProbabilityUtil, getOutcomeColor } from "@/lib/marketUtils";
 
 interface BinaryProbabilityDisplayProps {
   probabilityYes: number; // 0-100

@@ -32,7 +32,7 @@ export async function encryptTradeData(
 ): Promise<EncryptedTradeData> {
   try {
     // Import SEAL SDK
-    const seal = await import("@mysten/seal");
+    const seal = await import("@mysten/seal") as any;
     const { AesGcm256, getAllowlistedKeyServers, retrieveKeyServers } = seal;
 
     // Get network

@@ -24,13 +24,6 @@ export function formatProbability(prob: number): string {
 }
 
 /**
- * Format probability from percentage (0-100) to string
- */
-export function formatProbabilityPercent(prob: number): string {
-  return `${prob.toFixed(1)}%`;
-}
-
-/**
  * Get color class for outcome index (for multi-outcome markets)
  */
 export function getOutcomeColor(index: number): string {

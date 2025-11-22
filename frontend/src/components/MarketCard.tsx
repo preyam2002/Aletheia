@@ -1,14 +1,13 @@
 "use client";
 
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { motion } from "framer-motion";
-import Link from "next/link";
+import { CardContent, CardHeader } from "@/components/ui/card";
 import { Market } from "@/hooks/useMarkets";
 import { PrivacyMode } from "@/lib/privacy";
 import { MarketHeader } from "./MarketHeader";
 import { MarketTimeDisplay } from "./MarketTimeDisplay";
 import { BinaryProbabilityDisplay, MultiOutcomeProbabilityDisplay } from "./ProbabilityDisplay";
 import { ResolvedMarketDisplay } from "./ResolvedMarketDisplay";
+import { AnimatedCard } from "./AnimatedCard";
 
 interface MarketCardProps {
   market: Market;
@@ -40,17 +39,8 @@ export function MarketCard({ market }: MarketCardProps) {
   const totalShares = market.qYes + market.qNo;
 
   return (
-    <Link href={`/graph/${market.id}`} className="h-full">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-        whileHover={{ scale: 1.02, y: -4 }}
-        className="cursor-pointer h-full"
-      >
-        <Card className="glassmorphic hover:border-primary/30 transition-all duration-300 overflow-visible relative group h-full flex flex-col !bg-background/60">
-          <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-          <CardHeader className="relative z-10 pb-3">
+    <AnimatedCard href={`/graph/${market.id}`}>
+      <CardHeader className="relative z-10 pb-3">
             <MarketHeader
               statement={market.statement}
               category={market.category}
@@ -111,8 +101,6 @@ export function MarketCard({ market }: MarketCardProps) {
               />
             </div>
       </CardContent>
-    </Card>
-      </motion.div>
-    </Link>
+    </AnimatedCard>
   );
 }

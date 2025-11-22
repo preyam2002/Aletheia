@@ -22,7 +22,8 @@ function isValidWalrusBlobId(blobId: string): boolean {
     blobId.startsWith("mock_blob_") ||
     blobId.startsWith("test-market-no-walrus-") ||
     blobId.startsWith("quick-market-") ||
-    blobId.startsWith("t-") // Test identifiers like "t-1763774749896" (timestamp-based)
+    blobId.startsWith("t-") || // Test identifiers like "t-1763774749896" (timestamp-based)
+    blobId.startsWith("api_test_") // API test identifiers like "api_test_1763815300267"
   ) {
     return false;
   }

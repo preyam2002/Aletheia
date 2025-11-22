@@ -23,8 +23,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { FeeBreakdown } from "@/components/ui/fee-breakdown";
 import { OracleReputationBadge } from "./OracleReputationBadge";
 import { ExternalLink } from "lucide-react";
-import { MARKET_CATEGORIES } from "@/lib/categories";
 import { PrivacyMode, getPrivacyBadge, formatTrader } from "@/lib/privacy";
+import { formatTimeRemaining } from "@/lib/marketUtils";
+import { CategoryBadge } from "./CategoryBadge";
+import { LiquidityIndicator } from "./LiquidityIndicator";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
@@ -528,19 +530,6 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
     );
   }
 
-  function formatTimeRemaining(timestamp: number): string {
-    const now = Date.now();
-    const diff = timestamp - now;
-    if (diff <= 0) return "Closed";
-
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-
-    if (days > 0) return `${days}d ${hours}h`;
-    if (hours > 0) return `${hours}h ${minutes}m`;
-    return `${minutes}m`;
-  }
 
   // Calculate liquidity indicator
   const totalShares = market.qYes + market.qNo;
@@ -561,11 +550,6 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
       ? "text-orange-500"
       : "text-red-500";
 
-  // Get category info
-  const categoryInfo = market.category
-    ? MARKET_CATEGORIES.find((cat) => cat.id === market.category)
-    : undefined;
-  const CategoryIcon = categoryInfo?.icon;
 
   // Get privacy info
   const privacyMode = (market.privacyMode as PrivacyMode) || PrivacyMode.PUBLIC;
@@ -619,15 +603,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
         <CardHeader className="relative z-10">
           <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
             <div className="flex gap-2 flex-wrap">
-              {categoryInfo && CategoryIcon && (
-                <Badge
-                  variant="outline"
-                  className={`text-xs ${categoryInfo.bgColor} ${categoryInfo.color}`}
-                >
-                  <CategoryIcon className="h-3 w-3 mr-1" />
-                  {categoryInfo.label}
-                </Badge>
-              )}
+              <CategoryBadge categoryId={market.category} />
               {privacyMode !== PrivacyMode.PUBLIC && (
                 <Badge
                   variant="outline"

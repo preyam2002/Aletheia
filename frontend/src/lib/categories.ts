@@ -52,8 +52,3 @@ export const MARKET_CATEGORIES = [
   },
 ] as const;
 
-export type MarketCategoryId = typeof MARKET_CATEGORIES[number]['id'];
-
-export function getCategoryById(id: string) {
-  return MARKET_CATEGORIES.find((cat) => cat.id === id) || MARKET_CATEGORIES[MARKET_CATEGORIES.length - 1]; // Default to 'other'
-}

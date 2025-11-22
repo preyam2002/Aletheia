@@ -3,6 +3,11 @@ import dotenv from "dotenv";
 // Load environment variables FIRST, before any other imports that use them
 dotenv.config();
 
+// Configure Mongoose buffer timeout BEFORE importing any models
+// This ensures all models are registered with the correct timeout
+import mongoose from "mongoose";
+mongoose.set("bufferTimeoutMS", 30000);
+
 import { SuiClient } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { EventListener } from "./eventListener";
@@ -29,14 +34,27 @@ async function main() {
 
   const suiClient = new SuiClient({ url: SUI_RPC_URL });
 
-  // Connect to MongoDB for cursor storage
+  // Connect to MongoDB for cursor storage and Market queries
   try {
     await mongoDB.connect();
+    
+    // Verify connection is ready before proceeding
+    if (!mongoDB.isConnected()) {
+      throw new Error("MongoDB connection not ready after connect()");
+    }
+    
+    console.log("✅ MongoDB connection verified and ready");
   } catch (error) {
     console.error("❌ Failed to connect to MongoDB:", error);
     console.error(
-      "   Cursor storage will not work. Please set MONGODB_URI in .env"
+      "   Please ensure:"
     );
+    console.error("   1. MongoDB is running (check with: mongosh)");
+    console.error("   2. MONGODB_URI is set correctly in .env");
+    console.error("   3. Network connectivity to MongoDB server");
+    if (error instanceof Error) {
+      console.error(`   Error: ${error.message}`);
+    }
     process.exit(1);
   }
 

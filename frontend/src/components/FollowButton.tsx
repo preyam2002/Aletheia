@@ -5,6 +5,7 @@ import { useCurrentAccount } from '@mysten/dapp-kit';
 import { Button } from '@/components/ui/button';
 import { UserPlus, UserMinus, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { IconButton } from './IconButton';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
 
@@ -121,21 +122,15 @@ export function FollowButton({ targetAddress, onFollowChange }: FollowButtonProp
   }
 
   return (
-    <Button
-      size="sm"
-      variant={isFollowing ? 'outline' : 'default'}
+    <IconButton
+      icon={isFollowing ? UserMinus : UserPlus}
+      label={isFollowing ? 'Unfollow' : 'Follow'}
       onClick={handleToggleFollow}
       disabled={processing}
+      loading={processing}
+      variant={isFollowing ? 'outline' : 'default'}
+      size="sm"
       className="min-w-[100px]"
-    >
-      {processing ? (
-        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-      ) : isFollowing ? (
-        <UserMinus className="h-4 w-4 mr-2" />
-      ) : (
-        <UserPlus className="h-4 w-4 mr-2" />
-      )}
-      {isFollowing ? 'Unfollow' : 'Follow'}
-    </Button>
+    />
   );
 }

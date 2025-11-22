@@ -30,6 +30,11 @@ import { suiClient } from "@/lib/suiClient";
 import { useSuiClient } from "@mysten/dapp-kit";
 import { MARKET_CATEGORIES } from "@/lib/categories";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TransactionButton } from "./TransactionButton";
+import { FormInput, FormTextarea } from "./FormFieldGroup";
+import { ProgressWithSteps } from "./ProgressWithSteps";
+import { DatePickerField } from "./DatePickerField";
+import { FormSelect } from "./FormSelect";
 
 export function UnifiedMarketForm() {
   const account = useCurrentAccount();
@@ -475,99 +480,72 @@ export function UnifiedMarketForm() {
             </TabsList>
 
             <TabsContent value="text" className="space-y-4 mt-4">
-              <div className="space-y-2">
-                <Label htmlFor="statement">Market Statement</Label>
-                <Input
-                  id="statement"
-                  type="text"
-                  value={formData.statement}
-                  onChange={(e) =>
-                    setFormData({ ...formData, statement: e.target.value })
-                  }
-                  placeholder="e.g., Bitcoin will reach $100k by end of 2025"
-                  required
-                  disabled={isSubmitting || !isAdmin}
-                />
-              </div>
+              <FormInput
+                label="Market Statement"
+                type="text"
+                value={formData.statement}
+                onChange={(e) =>
+                  setFormData({ ...formData, statement: e.target.value })
+                }
+                placeholder="e.g., Bitcoin will reach $100k by end of 2025"
+                required
+                disabled={isSubmitting || !isAdmin}
+              />
 
-              <div className="space-y-2">
-                <Label htmlFor="evidence">Rules</Label>
-                <Textarea
-                  id="evidence"
-                  value={formData.evidence}
-                  onChange={(e) =>
-                    setFormData({ ...formData, evidence: e.target.value })
-                  }
-                  placeholder="Provide evidence or context for this claim..."
-                  required
-                  disabled={isSubmitting || !isAdmin}
-                  rows={4}
-                />
-              </div>
+              <FormTextarea
+                label="Rules"
+                value={formData.evidence}
+                onChange={(e) =>
+                  setFormData({ ...formData, evidence: e.target.value })
+                }
+                placeholder="Provide evidence or context for this claim..."
+                required
+                disabled={isSubmitting || !isAdmin}
+                rows={4}
+              />
 
-              <div className="space-y-2">
-                <Label htmlFor="category">Category</Label>
-                <Select
-                  value={formData.category}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, category: value })
-                  }
-                  disabled={isSubmitting || !isAdmin}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {MARKET_CATEGORIES.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>
-                        {cat.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <FormSelect
+                label="Category"
+                value={formData.category}
+                onValueChange={(value) =>
+                  setFormData({ ...formData, category: value })
+                }
+                options={MARKET_CATEGORIES.map((cat) => ({
+                  value: cat.id,
+                  label: cat.label,
+                }))}
+                placeholder="Select a category"
+                disabled={isSubmitting || !isAdmin}
+              />
             </TabsContent>
 
             <TabsContent value="media" className="space-y-4 mt-4">
-              <div className="space-y-2">
-                <Label htmlFor="media-statement">Claim About Media</Label>
-                <Input
-                  id="media-statement"
-                  type="text"
-                  value={formData.statement}
-                  onChange={(e) =>
-                    setFormData({ ...formData, statement: e.target.value })
-                  }
-                  placeholder="e.g., This image is AI-generated"
-                  required
-                  disabled={isSubmitting || !isAdmin}
-                />
-                <p className="text-xs text-muted-foreground">
-                  What claim are you making about the authenticity of this media?
-                </p>
-              </div>
+              <FormInput
+                label="Claim About Media"
+                type="text"
+                value={formData.statement}
+                onChange={(e) =>
+                  setFormData({ ...formData, statement: e.target.value })
+                }
+                placeholder="e.g., This image is AI-generated"
+                required
+                disabled={isSubmitting || !isAdmin}
+                description="What claim are you making about the authenticity of this media?"
+              />
 
-              <div className="space-y-2">
-                <Label htmlFor="media-category">Category</Label>
-                <Select
-                  value={formData.category}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, category: value })
-                  }
-                  disabled={isSubmitting || !isAdmin}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {MARKET_CATEGORIES.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>
-                        {cat.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <FormSelect
+                label="Category"
+                value={formData.category}
+                onValueChange={(value) =>
+                  setFormData({ ...formData, category: value })
+                }
+                options={MARKET_CATEGORIES.map((cat) => ({
+                  value: cat.id,
+                  label: cat.label,
+                }))}
+                placeholder="Select a category"
+                disabled={isSubmitting || !isAdmin}
+              />
 
               <MediaUploadWithMetadata
                 onMediaSelected={(file, metadata) => {
@@ -711,13 +689,11 @@ export function UnifiedMarketForm() {
 
 
           {isSubmitting && (
-            <div className="space-y-2 mb-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">{currentStep}</span>
-                <span className="text-muted-foreground">{uploadProgress}%</span>
-              </div>
-              <Progress value={uploadProgress} className="h-2" />
-            </div>
+            <ProgressWithSteps
+              currentStep={currentStep}
+              progress={uploadProgress}
+              className="mb-4"
+            />
           )}
 
           <div className="p-4 bg-muted/50 rounded-lg border text-sm">
@@ -731,18 +707,14 @@ export function UnifiedMarketForm() {
             </ul>
           </div>
 
-          <Button
+          <TransactionButton
             type="submit"
-            disabled={!account || !isAdmin || isSubmitting || (outcomes.length > 0 && filledOutcomes.length < 2)}
+            disabled={!account || !isAdmin || (outcomes.length > 0 && filledOutcomes.length < 2)}
+            loading={isSubmitting}
             className="w-full"
             size="lg"
           >
-            {isSubmitting ? (
-              <span className="flex items-center gap-2">
-                <Spinner size="sm" />
-                {currentStep || "Processing..."}
-              </span>
-            ) : !account ? (
+            {!account ? (
               "Connect Wallet to Create"
             ) : !isAdmin ? (
               <span className="flex items-center gap-2">
@@ -752,7 +724,7 @@ export function UnifiedMarketForm() {
             ) : (
               `Create ${isMultiOutcome ? 'Multi-Outcome' : 'Binary'} Market`
             )}
-          </Button>
+          </TransactionButton>
         </form>
       </CardContent>
     </Card>

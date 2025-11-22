@@ -27,7 +27,8 @@ export class WalrusClient {
       blobId.startsWith("test-market-no-walrus-") ||
       blobId.startsWith("quick-market-") ||
       blobId.startsWith("quick-multi-market-") ||
-      blobId.startsWith("t-") // Test identifiers like "t-1763774749896" (timestamp-based)
+      blobId.startsWith("t-") || // Test identifiers like "t-1763774749896" (timestamp-based)
+      blobId.startsWith("api_test_") // API test identifiers like "api_test_1763816078211"
     ) {
       return false;
     }

@@ -31,18 +31,6 @@ export interface MediaMetadata {
   };
 }
 
-export interface MediaProvenanceData {
-  originalFile: string; // Walrus CID of original media
-  metadata: MediaMetadata;
-  provenanceChain: ProvenanceEntry[];
-}
-
-export interface ProvenanceEntry {
-  timestamp: number;
-  action: 'upload' | 'edit' | 'verify';
-  hash: string;
-  actor?: string;
-}
 
 /**
  * Extract metadata from an image file
@@ -229,22 +217,6 @@ function analyzeForAIGeneration(
     hasEXIF,
     hasSoftwareTag,
     suspiciousPatterns,
-  };
-}
-
-/**
- * Create a provenance chain entry
- */
-export function createProvenanceEntry(
-  action: 'upload' | 'edit' | 'verify',
-  hash: string,
-  actor?: string
-): ProvenanceEntry {
-  return {
-    timestamp: Date.now(),
-    action,
-    hash,
-    actor,
   };
 }
 

@@ -57,15 +57,6 @@ export function mistToSui(mist: number | bigint): number {
 }
 
 /**
- * Convert SUI to MIST
- * @param sui Amount in SUI
- * @returns Amount in MIST
- */
-export function suiToMist(sui: number): number {
-  return Math.floor(sui * 1_000_000_000);
-}
-
-/**
  * Get treasury ID from environment
  * @returns Treasury object ID or null
  */
@@ -85,38 +76,4 @@ export function getTreasuryId(): string | null {
     trimmed
   );
   return trimmed;
-}
-
-/**
- * Check if treasury is configured
- * @returns true if treasury ID is set
- */
-export function isTreasuryConfigured(): boolean {
-  return !!getTreasuryId();
-}
-
-/**
- * Format fee breakdown for display
- * @param price Base price
- * @returns Formatted fee breakdown object
- */
-export function formatFeeBreakdown(price: number): {
-  displayPrice: string;
-  displayFee: string;
-  displayTotal: string;
-  feePercentage: string;
-} {
-  const {
-    price: basePrice,
-    fee,
-    total,
-    feePercentage,
-  } = calculateTotalCost(price);
-
-  return {
-    displayPrice: formatSuiAmount(basePrice),
-    displayFee: formatSuiAmount(fee),
-    displayTotal: formatSuiAmount(total),
-    feePercentage,
-  };
 }

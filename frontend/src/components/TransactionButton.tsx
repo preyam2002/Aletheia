@@ -5,7 +5,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ReactNode } from "react";
 
 interface TransactionButtonProps {
-  onClick: () => void | Promise<void>;
+  onClick?: () => void | Promise<void>;
   disabled?: boolean;
   loading?: boolean;
   children: ReactNode;

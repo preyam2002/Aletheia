@@ -7,69 +7,6 @@ import type { ITrade } from "../models/Trade";
 
 const router = express.Router();
 
-// Submit resolution proposal with evidence - Commented out for now
-// router.post('/propose', async (req, res) => {
-//   try {
-//     const {
-//       marketId,
-//       proposedBy,
-//       proposedOutcome,
-//       evidence,
-//     } = req.body;
-
-//     if (!marketId || !proposedBy || proposedOutcome === undefined || !evidence) {
-//       return res.status(400).json({ error: 'Missing required fields' });
-//     }
-
-//     // Check if market exists
-//     const market = await Market.findOne({ marketId });
-//     if (!market) {
-//       return res.status(404).json({ error: 'Market not found' });
-//     }
-
-//     // Check if market is ready for resolution
-//     const now = new Date();
-//     const resolveTime = new Date(market.resolveTime);
-//     if (now < resolveTime) {
-//       return res.status(400).json({ error: 'Market not yet ready for resolution' });
-//     }
-
-//     // Check if already resolved
-//     if (market.isResolved) {
-//       return res.status(400).json({ error: 'Market already resolved' });
-//     }
-
-//     // Create resolution proposal
-//     const resolution = new Resolution({
-//       marketId,
-//       proposedBy,
-//       proposedOutcome,
-//       evidence: {
-//         title: evidence.title,
-//         description: evidence.description,
-//         sourceUrls: evidence.sourceUrls || [],
-//         submittedAt: new Date(),
-//       },
-//       votes: {
-//         yes: 0,
-//         no: 0,
-//         voters: [],
-//       },
-//       status: 'pending',
-//     });
-
-//     await resolution.save();
-
-//     res.json({
-//       message: 'Resolution proposal submitted successfully',
-//       resolution,
-//     });
-//   } catch (error) {
-//     console.error('Error submitting resolution:', error);
-//     res.status(500).json({ error: 'Failed to submit resolution' });
-//   }
-// });
-
 // Vote on a resolution proposal
 router.post("/vote", async (req, res) => {
   try {

@@ -22,57 +22,6 @@ export interface PrivacyConfig {
   encryptedFields: string[]; // Which fields to encrypt
 }
 
-/**
- * Default privacy configurations
- */
-export const PRIVACY_PRESETS: Record<string, PrivacyConfig> = {
-  public: {
-    mode: PrivacyMode.PUBLIC,
-    sealEnabled: false,
-    nautilusEnabled: false,
-    revealOnResolution: false,
-    anonymizeTraders: false,
-    encryptedFields: [],
-  },
-  anonymous: {
-    mode: PrivacyMode.ANONYMOUS,
-    sealEnabled: false,
-    nautilusEnabled: false,
-    revealOnResolution: false,
-    anonymizeTraders: true,
-    encryptedFields: [],
-  },
-  private: {
-    mode: PrivacyMode.PRIVATE,
-    sealEnabled: true,
-    nautilusEnabled: false,
-    revealOnResolution: true,
-    anonymizeTraders: true,
-    encryptedFields: ['statement', 'evidence', 'trades'],
-  },
-  tee: {
-    mode: PrivacyMode.TEE_COMPUTE,
-    sealEnabled: true,
-    nautilusEnabled: true,
-    revealOnResolution: true,
-    anonymizeTraders: true,
-    encryptedFields: ['statement', 'evidence', 'trades', 'positions'],
-  },
-};
-
-/**
- * Check if a privacy mode requires SEAL encryption
- */
-export function requiresSEAL(config: PrivacyConfig): boolean {
-  return config.sealEnabled && config.encryptedFields.length > 0;
-}
-
-/**
- * Check if a privacy mode requires Nautilus TEE
- */
-export function requiresNautilus(config: PrivacyConfig): boolean {
-  return config.nautilusEnabled;
-}
 
 /**
  * Anonymize an address for display
@@ -120,58 +69,6 @@ export function getPrivacyBadge(mode: PrivacyMode): {
   }
 }
 
-/**
- * Privacy features for market analytics
- */
-export interface PrivacyAnalytics {
-  totalVolume: number; // Aggregated volume (public)
-  traderCount: number; // Number of traders (public)
-  averagePosition: number; // Average position size (aggregated)
-  // Individual positions are hidden in private modes
-}
-
-/**
- * Compute privacy-preserving analytics
- * This simulates TEE computation - in production, would use Nautilus
- */
-export function computePrivateAnalytics(
-  positions: Array<{ trader: string; amount: number }>,
-  privacyMode: PrivacyMode
-): PrivacyAnalytics {
-  // Aggregated data only - no individual positions revealed
-  const totalVolume = positions.reduce((sum, p) => sum + p.amount, 0);
-  const traderCount = new Set(positions.map((p) => p.trader)).size;
-  const averagePosition = traderCount > 0 ? totalVolume / traderCount : 0;
-
-  return {
-    totalVolume,
-    traderCount,
-    averagePosition,
-  };
-}
-
-/**
- * Check if user can view market details based on privacy config
- */
-export function canViewMarketDetails(
-  config: PrivacyConfig,
-  isResolved: boolean,
-  isCreator: boolean = false
-): boolean {
-  // Creator can always see their market
-  if (isCreator) return true;
-
-  // Public markets are always visible
-  if (config.mode === PrivacyMode.PUBLIC) return true;
-
-  // Private markets reveal on resolution
-  if (config.mode === PrivacyMode.PRIVATE || config.mode === PrivacyMode.TEE_COMPUTE) {
-    return isResolved && config.revealOnResolution;
-  }
-
-  // Anonymous markets are visible but traders are hidden
-  return true;
-}
 
 /**
  * Format trader display based on privacy settings

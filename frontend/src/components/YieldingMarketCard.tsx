@@ -3,9 +3,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Clock, TrendingUp, Sparkles, DollarSign } from "lucide-react";
+import { TrendingUp, Sparkles, DollarSign } from "lucide-react";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { MarketStatusBadge } from "./MarketStatusBadge";
+import { MarketTimeDisplay } from "./MarketTimeDisplay";
 
 interface YieldingMarketCardProps {
   market: {
@@ -22,16 +24,6 @@ interface YieldingMarketCardProps {
 
 export function YieldingMarketCard({ market }: YieldingMarketCardProps) {
   const isOpen = Date.now() < market.closeTime;
-  const timeRemaining = market.closeTime - Date.now();
-
-  const formatTime = (ms: number): string => {
-    if (ms <= 0) return "Closed";
-    const days = Math.floor(ms / (24 * 60 * 60 * 1000));
-    const hours = Math.floor((ms % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-
-    if (days > 0) return `${days}d ${hours}h`;
-    return `${hours}h`;
-  };
 
   const calculatePotentialYield = (bet: number): number => {
     // Calculate yield for betting period
@@ -67,13 +59,7 @@ export function YieldingMarketCard({ market }: YieldingMarketCardProps) {
                   <Badge variant="secondary" className="text-xs">
                     {market.duration} days
                   </Badge>
-                  {market.isResolved ? (
-                    <Badge variant="default">Resolved</Badge>
-                  ) : isOpen ? (
-                    <Badge variant="secondary">Open</Badge>
-                  ) : (
-                    <Badge variant="destructive">Closed</Badge>
-                  )}
+                  <MarketStatusBadge isResolved={market.isResolved} isOpen={isOpen} />
                 </div>
                 <CardTitle className="text-lg leading-tight">
                   {market.statement}
@@ -150,14 +136,10 @@ export function YieldingMarketCard({ market }: YieldingMarketCardProps) {
 
             {/* Footer */}
             <div className="flex items-center justify-between pt-2 border-t border-border/50">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Clock className="h-3.5 w-3.5" />
-                {market.isResolved
-                  ? "Resolved"
-                  : isOpen
-                  ? `${formatTime(timeRemaining)} left`
-                  : "Voting closed"}
-              </div>
+              <MarketTimeDisplay
+                closeTime={market.closeTime}
+                isResolved={market.isResolved}
+              />
               <div className="flex items-center gap-1 text-xs">
                 <TrendingUp className="h-3 w-3 text-primary" />
                 <span className="text-muted-foreground">Long-term bet</span>

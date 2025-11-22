@@ -1,6 +1,8 @@
+// Local Market model for oracle service
+// This uses the oracle's mongoose instance instead of the backend's
+// We only include fields needed for auto-resolution queries
+
 import mongoose, { Schema, Document } from "mongoose";
-import type { ITrade } from "./Trade";
-import type { IPosition } from "./Position";
 
 export interface IMarket extends Document {
   marketId: string;
@@ -11,53 +13,41 @@ export interface IMarket extends Document {
   resolveTime: number;
   walrusCid: string;
   liquidityParam: number;
-  initialFunding?: number; // Initial funding amount
+  initialFunding?: number;
   isResolved: boolean;
   finalProbability?: number;
   hasEarlyResolutionRequest?: boolean;
   earlyResolutionRequestedAt?: number;
   earlyResolutionRequester?: string;
   earlyResolutionSealUrl?: string;
-  resolutionRequestedAt?: number; // Timestamp when resolution was requested (prevents duplicate requests)
-  category?: string; // Any category string value
-  privacyMode?: string; // public, anonymous, private, tee_compute
-  sealEnabled?: boolean; // Use SEAL encryption
-  nautilusEnabled?: boolean; // Use Nautilus TEE
-  anonymizeTraders?: boolean; // Hide trader identities
-
-  // SEAL configuration (for private markets)
-  keyServers?: string[]; // SEAL key server addresses
-  publicKeys?: string[]; // Base64-encoded public keys for each key server
-  sealThreshold?: number; // Number of key servers required for decryption (e.g., 2 out of 3)
-
-  // Multi-outcome market fields
+  resolutionRequestedAt?: number;
+  category?: string;
+  privacyMode?: string;
+  sealEnabled?: boolean;
+  nautilusEnabled?: boolean;
+  anonymizeTraders?: boolean;
+  keyServers?: string[];
+  publicKeys?: string[];
+  sealThreshold?: number;
   marketType?: "binary" | "multi-outcome" | "price-prediction" | "yielding";
-  outcomes?: string[]; // List of outcome options (for multi-outcome)
-  outcomeCount?: number; // Number of outcomes
-  winningOutcomeIndex?: number; // Index of winning outcome (for resolved multi-outcome)
-
-  // Price prediction fields
-  asset?: string; // BTC, ETH, SUI, SOL
-  timeframe?: number; // Timeframe in milliseconds
-  currentPrice?: number; // Current price when market was created
-
-  // Yielding market fields
-  yieldEnabled?: boolean; // Whether bets earn yield
-  duration?: number; // Market duration in days
-  totalYieldDistributed?: number; // Total yield distributed to users
-  estimatedYield?: number; // Estimated APR for the market
-
-  // Additional market state fields
-  outcome?: boolean; // Binary outcome (true = YES, false = NO) - for backward compatibility
-  endTime?: number; // Market end time (alias for closeTime)
-  currentProbability?: number; // Current probability of YES outcome (0-1)
-  totalVolume?: number; // Total trading volume
-  description?: string; // Market description
-  qYes?: number; // Current quantity of YES shares
-  qNo?: number; // Current quantity of NO shares
-  trades?: Array<Partial<Omit<ITrade, keyof Document>>>; // Array of trades (for sealed markets, may be hidden)
-  positions?: Array<Partial<Omit<IPosition, keyof Document>>>; // Array of user positions
-  totalFeesPaid?: number; // Total fees paid in the market
+  outcomes?: string[];
+  outcomeCount?: number;
+  winningOutcomeIndex?: number;
+  asset?: string;
+  timeframe?: number;
+  currentPrice?: number;
+  yieldEnabled?: boolean;
+  duration?: number;
+  totalYieldDistributed?: number;
+  estimatedYield?: number;
+  outcome?: boolean;
+  endTime?: number;
+  currentProbability?: number;
+  totalVolume?: number;
+  description?: string;
+  qYes?: number;
+  qNo?: number;
+  totalFeesPaid?: number;
 }
 
 const MarketSchema: Schema = new Schema({
@@ -69,17 +59,18 @@ const MarketSchema: Schema = new Schema({
   resolveTime: { type: Number, required: true },
   walrusCid: { type: String, required: true },
   liquidityParam: { type: Number, required: true },
-  initialFunding: { type: Number }, // Initial funding amount
+  initialFunding: { type: Number },
   isResolved: { type: Boolean, default: false },
   finalProbability: { type: Number },
   hasEarlyResolutionRequest: { type: Boolean, default: false },
   earlyResolutionRequestedAt: { type: Number },
   earlyResolutionRequester: { type: String },
   earlyResolutionSealUrl: { type: String },
+  resolutionRequestedAt: { type: Number },
   category: {
     type: String,
     default: "other",
-    index: true, // Index for efficient category filtering
+    index: true,
   },
   privacyMode: {
     type: String,
@@ -90,45 +81,35 @@ const MarketSchema: Schema = new Schema({
   sealEnabled: { type: Boolean, default: false },
   nautilusEnabled: { type: Boolean, default: false },
   anonymizeTraders: { type: Boolean, default: false },
-
-  // SEAL configuration
   keyServers: { type: [String] },
   publicKeys: { type: [String] },
   sealThreshold: { type: Number },
-
-  // Multi-outcome market fields
   marketType: {
     type: String,
     enum: ["binary", "multi-outcome", "price-prediction", "yielding"],
     default: "binary",
     index: true,
   },
-  outcomes: { type: [String] }, // Array of outcome strings
+  outcomes: { type: [String] },
   outcomeCount: { type: Number },
   winningOutcomeIndex: { type: Number },
-
-  // Price prediction fields
-  asset: { type: String, index: true }, // For filtering price prediction markets
+  asset: { type: String, index: true },
   timeframe: { type: Number },
   currentPrice: { type: Number },
-
-  // Yielding market fields
   yieldEnabled: { type: Boolean, default: false },
-  duration: { type: Number }, // Market duration in days
+  duration: { type: Number },
   totalYieldDistributed: { type: Number },
-  estimatedYield: { type: Number }, // APR in percentage
-
-  // Additional market state fields
-  outcome: { type: Boolean }, // Binary outcome (for backward compatibility)
-  endTime: { type: Number }, // Market end time (alias for closeTime)
-  currentProbability: { type: Number }, // Current probability of YES outcome (0-1)
-  totalVolume: { type: Number, default: 0 }, // Total trading volume
-  description: { type: String }, // Market description
-  qYes: { type: Number, default: 0 }, // Current quantity of YES shares
-  qNo: { type: Number, default: 0 }, // Current quantity of NO shares
-  trades: { type: [Schema.Types.Mixed] }, // Array of trades
-  positions: { type: [Schema.Types.Mixed] }, // Array of user positions
-  totalFeesPaid: { type: Number, default: 0 }, // Total fees paid
+  estimatedYield: { type: Number },
+  outcome: { type: Boolean },
+  endTime: { type: Number },
+  currentProbability: { type: Number },
+  totalVolume: { type: Number, default: 0 },
+  description: { type: String },
+  qYes: { type: Number, default: 0 },
+  qNo: { type: Number, default: 0 },
+  totalFeesPaid: { type: Number, default: 0 },
 });
 
-export default mongoose.model<IMarket>("Market", MarketSchema);
+// Use the oracle's mongoose instance to create the model
+// Check if model already exists to avoid OverwriteModelError
+export default mongoose.models.Market || mongoose.model<IMarket>("Market", MarketSchema);

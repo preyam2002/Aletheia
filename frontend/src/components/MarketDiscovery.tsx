@@ -14,6 +14,12 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFavoriteMarkets } from '@/hooks/useFavoriteMarkets';
+import { SearchInput } from './SearchInput';
+import { FilterTabs } from './FilterTabs';
+import { CardGrid } from './CardGrid';
+import { StatCard } from './StatCard';
+import { IconButton } from './IconButton';
+import { EmptyState } from './EmptyState';
 
 interface MarketDiscoveryProps {
   markets: Market[];
@@ -163,23 +169,13 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
         <CardContent className="pt-6">
           <div className="flex flex-col md:flex-row gap-4">
             {/* Search */}
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search markets by statement or creator..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 pr-10"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
+            <SearchInput
+              placeholder="Search markets by statement or creator..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              showClearButton
+              onClear={() => setSearchQuery('')}
+            />
 
             {/* Sort */}
             <div className="w-full md:w-64">
@@ -201,14 +197,13 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
 
             {/* Clear Filters */}
             {activeFiltersCount > 0 && (
-              <Button
-                variant="outline"
+              <IconButton
+                icon={X}
+                label={`Clear (${activeFiltersCount})`}
                 onClick={clearFilters}
+                variant="outline"
                 className="w-full md:w-auto"
-              >
-                <X className="h-4 w-4 mr-2" />
-                Clear ({activeFiltersCount})
-              </Button>
+              />
             )}
           </div>
         </CardContent>
@@ -216,38 +211,24 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
 
       {/* Quick Stats */}
       <div className="grid gap-4 md:grid-cols-3">
-        <Card className="glassmorphic">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Markets</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{activeMarkets.length}</div>
-            <p className="text-xs text-muted-foreground">Open for trading</p>
-          </CardContent>
-        </Card>
-
-        <Card className="glassmorphic">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Ending Soon</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{endingSoonMarkets.length}</div>
-            <p className="text-xs text-muted-foreground">Within 24 hours</p>
-          </CardContent>
-        </Card>
-
-        <Card className="glassmorphic">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">New Markets</CardTitle>
-            <Sparkles className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{newMarkets.length}</div>
-            <p className="text-xs text-muted-foreground">Last 7 days</p>
-          </CardContent>
-        </Card>
+        <StatCard
+          label="Active Markets"
+          value={activeMarkets.length}
+          icon={TrendingUp}
+          className="glassmorphic"
+        />
+        <StatCard
+          label="Ending Soon"
+          value={endingSoonMarkets.length}
+          icon={Clock}
+          className="glassmorphic"
+        />
+        <StatCard
+          label="New Markets"
+          value={newMarkets.length}
+          icon={Sparkles}
+          className="glassmorphic"
+        />
       </div>
 
       {/* Category Filters */}
@@ -321,7 +302,7 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
 
         <TabsContent value="all" className="mt-6">
           {filteredMarkets.length > 0 ? (
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <CardGrid columns={{ default: 1, md: 2, lg: 3 }} gap={6}>
               {filteredMarkets.map((market) => (
                 <BinaryMarketCard
                   key={market.id}
@@ -329,32 +310,23 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
                   onRefresh={onRefresh}
                 />
               ))}
-            </div>
+            </CardGrid>
           ) : (
-            <Card className="glassmorphic">
-              <CardContent className="text-center py-12">
-                <p className="text-muted-foreground">
-                  {searchQuery || selectedCategories.length > 0
-                    ? 'No markets match your search criteria'
-                    : 'No markets available'}
-                </p>
-                {(searchQuery || selectedCategories.length > 0) && (
-                  <Button
-                    variant="outline"
-                    onClick={clearFilters}
-                    className="mt-4"
-                  >
-                    Clear Filters
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
+            <EmptyState
+              title={
+                searchQuery || selectedCategories.length > 0
+                  ? 'No markets match your search criteria'
+                  : 'No markets available'
+              }
+              actionLabel={searchQuery || selectedCategories.length > 0 ? "Clear Filters" : undefined}
+              onAction={searchQuery || selectedCategories.length > 0 ? clearFilters : undefined}
+            />
           )}
         </TabsContent>
 
         <TabsContent value="favorites" className="mt-6">
           {favoriteMarkets.length > 0 ? (
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <CardGrid columns={{ default: 1, md: 2, lg: 3 }} gap={6}>
               {favoriteMarkets.map((market) => (
                 <BinaryMarketCard
                   key={market.id}
@@ -362,23 +334,19 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
                   onRefresh={onRefresh}
                 />
               ))}
-            </div>
+            </CardGrid>
           ) : (
-            <Card className="glassmorphic">
-              <CardContent className="text-center py-12">
-                <Star className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                <p className="text-muted-foreground mb-2">No saved markets yet</p>
-                <p className="text-sm text-muted-foreground">
-                  Click the star icon on any market to save it here
-                </p>
-              </CardContent>
-            </Card>
+            <EmptyState
+              icon={Star}
+              title="No saved markets yet"
+              message="Click the star icon on any market to save it here"
+            />
           )}
         </TabsContent>
 
         <TabsContent value="trending" className="mt-6">
           {trendingMarkets.length > 0 ? (
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <CardGrid columns={{ default: 1, md: 2, lg: 3 }} gap={6}>
               {trendingMarkets.map((market) => (
                 <BinaryMarketCard
                   key={market.id}
@@ -386,21 +354,17 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
                   onRefresh={onRefresh}
                 />
               ))}
-            </div>
+            </CardGrid>
           ) : (
-            <Card className="glassmorphic">
-              <CardContent className="text-center py-12">
-                <p className="text-muted-foreground">
-                  No trending markets at the moment
-                </p>
-              </CardContent>
-            </Card>
+            <EmptyState
+              title="No trending markets at the moment"
+            />
           )}
         </TabsContent>
 
         <TabsContent value="ending" className="mt-6">
           {endingSoonMarkets.length > 0 ? (
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <CardGrid columns={{ default: 1, md: 2, lg: 3 }} gap={6}>
               {endingSoonMarkets.map((market) => (
                 <BinaryMarketCard
                   key={market.id}
@@ -408,21 +372,17 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
                   onRefresh={onRefresh}
                 />
               ))}
-            </div>
+            </CardGrid>
           ) : (
-            <Card className="glassmorphic">
-              <CardContent className="text-center py-12">
-                <p className="text-muted-foreground">
-                  No markets ending soon
-                </p>
-              </CardContent>
-            </Card>
+            <EmptyState
+              title="No markets ending soon"
+            />
           )}
         </TabsContent>
 
         <TabsContent value="new" className="mt-6">
           {newMarkets.length > 0 ? (
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <CardGrid columns={{ default: 1, md: 2, lg: 3 }} gap={6}>
               {newMarkets.map((market) => (
                 <BinaryMarketCard
                   key={market.id}
@@ -430,15 +390,11 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
                   onRefresh={onRefresh}
                 />
               ))}
-            </div>
+            </CardGrid>
           ) : (
-            <Card className="glassmorphic">
-              <CardContent className="text-center py-12">
-                <p className="text-muted-foreground">
-                  No new markets in the last 7 days
-                </p>
-              </CardContent>
-            </Card>
+            <EmptyState
+              title="No new markets in the last 7 days"
+            />
           )}
         </TabsContent>
       </Tabs>

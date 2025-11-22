@@ -99,7 +99,7 @@ async function testCreateMarket(): Promise<string> {
   const tx = new Transaction();
 
   const statement = "Auto-distribution test market";
-  const closeTime = Date.now() + 5 * 1000; // 5 seconds
+  const closeTime = Date.now() + 60 * 1000; // 60 seconds (safer for test execution)
   const resolveTime = 0; // Immediately resolvable
   const walrusCid = `auto_test_${Date.now()}`;
   const liquidityParam = 1_000_000; // b parameter for liquidity (minimum: 0.001 SUI)
@@ -148,6 +148,9 @@ async function testCreateMarket(): Promise<string> {
   console.log(`   ✅ Market created: ${marketId}`);
   console.log(`   💰 Initial funding: ${Number(initialFunding) / 1e9} SUI\n`);
 
+  // Small delay to ensure market is available
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+
   return marketId;
 }
 
@@ -164,12 +167,14 @@ async function testBuyShares(
     throw new Error("TREASURY_ID environment variable is required for buy operations");
   }
   const tx1 = new Transaction();
-  const [payment1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(10_000_000)]); // 0.01 SUI
+  const paymentAmount = 10_000_000; // 0.01 SUI payment amount
+  // Split slightly more to ensure we have enough after fees
+  const [payment1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(paymentAmount + 1_000_000)]);
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx1.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
-    arguments: [tx1.object(marketId), tx1.object(TREASURY_ID), tx1.object(CLOCK_OBJECT_ID), tx1.pure.u64(1_000_000), payment1], // Minimum trade quantity
+    arguments: [tx1.object(marketId), tx1.object(TREASURY_ID), tx1.object(CLOCK_OBJECT_ID), tx1.pure.u64(paymentAmount), payment1],
   });
 
   const result1 = await suiClient.signAndExecuteTransaction({
@@ -195,12 +200,14 @@ async function testBuyShares(
   while (retries > 0) {
     try {
       const tx2 = new Transaction();
-      const [payment2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(10_000_000)]); // 0.01 SUI
+      const paymentAmount2 = 10_000_000; // 0.01 SUI payment amount
+      // Split slightly more to ensure we have enough after fees
+      const [payment2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(paymentAmount2 + 1_000_000)]);
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
       tx2.moveCall({
-        // Clock object ID is 0x6 (well-known shared object in Sui)
-        const CLOCK_OBJECT_ID = "0x6";
         target: `${PACKAGE_ID}::lmsr_market::buy_no`,
-        arguments: [tx2.object(marketId), tx2.object(TREASURY_ID), tx2.object(CLOCK_OBJECT_ID), tx2.pure.u64(1_000_000), payment2], // Minimum trade quantity
+        arguments: [tx2.object(marketId), tx2.object(TREASURY_ID), tx2.object(CLOCK_OBJECT_ID), tx2.pure.u64(paymentAmount2), payment2],
       });
 
       result2 = await suiClient.signAndExecuteTransaction({
@@ -258,11 +265,12 @@ async function testBuyShares(
 async function testResolveMarket(marketId: string): Promise<boolean> {
   console.log("⚖️  Step 3: Resolving market...");
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
+
   // Request resolution
   const tx1 = new Transaction();
   tx1.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
     arguments: [
       tx1.object(marketId),
@@ -285,8 +293,6 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
   const outcome = true; // YES wins
   const tx2 = new Transaction();
   tx2.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
       tx2.object(marketId),

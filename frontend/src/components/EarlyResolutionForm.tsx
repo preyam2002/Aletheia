@@ -12,6 +12,9 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
+import { TransactionButton } from './TransactionButton';
+import { FormTextarea } from './FormFieldGroup';
+import { ProgressWithSteps } from './ProgressWithSteps';
 
 interface EarlyResolutionFormProps {
   marketId: string;
@@ -143,31 +146,25 @@ export function EarlyResolutionForm({
             </ol>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="evidence">Evidence</Label>
-            <Textarea
-              id="evidence"
-              value={evidence}
-              onChange={(e) => setEvidence(e.target.value)}
-              placeholder="Provide conclusive evidence for early resolution (e.g., official announcement, verified data source, etc.)"
-              required
-              className="min-h-[120px]"
-              disabled={isSubmitting}
-            />
-          </div>
+          <FormTextarea
+            label="Evidence"
+            value={evidence}
+            onChange={(e) => setEvidence(e.target.value)}
+            placeholder="Provide conclusive evidence for early resolution (e.g., official announcement, verified data source, etc.)"
+            required
+            className="min-h-[120px]"
+            disabled={isSubmitting}
+          />
 
-          <div className="space-y-2">
-            <Label htmlFor="justification">Justification for Early Resolution</Label>
-            <Textarea
-              id="justification"
-              value={justification}
-              onChange={(e) => setJustification(e.target.value)}
-              placeholder="Why should this market be resolved early? What makes this evidence conclusive?"
-              required
-              className="min-h-[80px]"
-              disabled={isSubmitting}
-            />
-          </div>
+          <FormTextarea
+            label="Justification for Early Resolution"
+            value={justification}
+            onChange={(e) => setJustification(e.target.value)}
+            placeholder="Why should this market be resolved early? What makes this evidence conclusive?"
+            required
+            className="min-h-[80px]"
+            disabled={isSubmitting}
+          />
 
           {isSubmitting && (
             <div className="space-y-2">
@@ -179,23 +176,19 @@ export function EarlyResolutionForm({
             </div>
           )}
 
-          <Button
+          <TransactionButton
             type="submit"
-            disabled={!account || isSubmitting || !evidence || !justification}
+            disabled={!account || !evidence || !justification}
+            loading={isSubmitting}
             className="w-full"
             variant="default"
           >
-            {isSubmitting ? (
-              <span className="flex items-center gap-2">
-                <Spinner size="sm" />
-                {currentStep || 'Processing...'}
-              </span>
-            ) : account ? (
+            {account ? (
               'Submit Early Resolution Evidence'
             ) : (
               'Connect Wallet to Submit'
             )}
-          </Button>
+          </TransactionButton>
 
           <div className="text-xs text-muted-foreground text-center">
             Oracle will analyze the evidence to determine if early resolution is possible.

@@ -19,6 +19,7 @@ import { Clock, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { PACKAGE_ID } from "@/lib/suiClient";
 import { useToast } from "@/hooks/useToast";
 import { useTransactionError } from "@/contexts/TransactionErrorContext";
+import { IconButton } from "@/components/IconButton";
 
 interface EarlyResolutionButtonProps {
   marketId: string;
@@ -151,16 +152,16 @@ export function EarlyResolutionButton({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button
+        <IconButton
+          icon={Clock}
+          label="Request Early Resolution"
+          onClick={() => {}}
+          disabled={buttonDisabled}
           variant="outline"
           size="sm"
-          disabled={buttonDisabled}
           className="gap-2"
-          title={isResolutionClosed ? `Early resolution not available after ${resolveTimeStr}` : undefined}
-        >
-          <Clock className="h-4 w-4" />
-          Request Early Resolution
-        </Button>
+          type="button"
+        />
       </DialogTrigger>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>

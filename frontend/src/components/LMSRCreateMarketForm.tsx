@@ -13,6 +13,9 @@ import { useToast } from "@/hooks/useToast";
 import { useTransactionError } from "@/contexts/TransactionErrorContext";
 import { isTransactionSuccessful, extractTransactionResultError } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { TransactionButton } from "./TransactionButton";
+import { ProgressWithSteps } from "./ProgressWithSteps";
+import { DatePickerField } from "./DatePickerField";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -506,47 +509,37 @@ export function LMSRCreateMarketForm() {
           )}
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="closeTime">Close Date & Time (Trading Stops)</Label>
-              <DatePicker
-                id="closeTime"
-                value={formData.closeTime}
-                onChange={(value) =>
-                  setFormData({ ...formData, closeTime: value })
-                }
-                placeholder="Select close date & time"
-                required
-                disabled={isSubmitting}
-                showTimeSelect
-              />
-            </div>
+            <DatePickerField
+              label="Close Date & Time (Trading Stops)"
+              value={formData.closeTime}
+              onChange={(value) =>
+                setFormData({ ...formData, closeTime: value })
+              }
+              placeholder="Select close date & time"
+              required
+              disabled={isSubmitting}
+              showTimeSelect
+            />
 
-            <div className="space-y-2">
-              <Label htmlFor="resolveTime">
-                Resolve Date & Time (Oracle Resolves)
-              </Label>
-              <DatePicker
-                id="resolveTime"
-                value={formData.resolveTime}
-                onChange={(value) =>
-                  setFormData({ ...formData, resolveTime: value })
-                }
-                placeholder="Select resolve date & time"
-                required
-                disabled={isSubmitting}
-                showTimeSelect
-              />
-            </div>
+            <DatePickerField
+              label="Resolve Date & Time (Oracle Resolves)"
+              value={formData.resolveTime}
+              onChange={(value) =>
+                setFormData({ ...formData, resolveTime: value })
+              }
+              placeholder="Select resolve date & time"
+              required
+              disabled={isSubmitting}
+              showTimeSelect
+            />
           </div>
 
           {isSubmitting && (
-            <div className="space-y-2 mb-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">{currentStep}</span>
-                <span className="text-muted-foreground">{uploadProgress}%</span>
-              </div>
-              <Progress value={uploadProgress} className="h-2" />
-            </div>
+            <ProgressWithSteps
+              currentStep={currentStep}
+              progress={uploadProgress}
+              className="mb-4"
+            />
           )}
 
           <div className="p-4 bg-muted/50 rounded-lg border text-sm">
@@ -560,23 +553,19 @@ export function LMSRCreateMarketForm() {
             </ul>
           </div>
 
-          <Button
+          <TransactionButton
             type="submit"
-            disabled={!account || isSubmitting}
+            disabled={!account}
+            loading={isSubmitting}
             className="w-full"
             size="lg"
           >
-            {isSubmitting ? (
-              <span className="flex items-center gap-2">
-                <Spinner size="sm" />
-                {currentStep || "Processing..."}
-              </span>
-            ) : account ? (
+            {account ? (
               "Create LMSR Market"
             ) : (
               "Connect Wallet to Create"
             )}
-          </Button>
+          </TransactionButton>
         </form>
       </CardContent>
     </Card>

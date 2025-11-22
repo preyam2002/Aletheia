@@ -211,7 +211,7 @@ async function testCreateMarket(): Promise<string> {
   // Create LMSR market parameters
   const statement = "Bitcoin will reach $100,000 by end of 2024";
   const now = Date.now();
-  const closeTime = now + 5 * 1000; // 5 seconds from now (for testing)
+  const closeTime = now + 60 * 1000; // 60 seconds from now (safer for test execution)
   // Set resolve time to 0 (epoch start) so it's always in the past and immediately resolvable
   // This ensures the market can be resolved immediately for testing
   const resolveTime = 0; // Epoch start (for testing - immediately resolvable)
@@ -303,8 +303,9 @@ async function testBuyYes(marketId: string): Promise<void> {
   const tx = new Transaction();
 
   // Buy YES shares (spend SUI to get shares)
-  const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
-  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
+  const paymentAmount = 10_000_000; // 0.01 SUI payment amount
+  // Split slightly more to ensure we have enough after fees
+  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(paymentAmount + 1_000_000)]);
 
   // Buy YES shares using LMSR
   if (!TREASURY_ID) {
@@ -320,7 +321,7 @@ async function testBuyYes(marketId: string): Promise<void> {
       tx.object(marketId),
       tx.object(TREASURY_ID),
       tx.object(CLOCK_OBJECT_ID), // Clock object
-      tx.pure.u64(sharesAmount),
+      tx.pure.u64(paymentAmount),
       payment,
     ],
   });
@@ -373,7 +374,7 @@ async function testBuyYes(marketId: string): Promise<void> {
   console.log(
     `   💰 Cost: ${
       Number(cost) / 1_000_000_000
-    } SUI for ${sharesAmount} YES shares`
+    } SUI (payment amount: ${paymentAmount / 1e9} SUI)`
   );
   console.log(`   ✅ YES shares purchased`);
   console.log(
@@ -390,8 +391,9 @@ async function testBuyNo(marketId: string): Promise<void> {
   const tx = new Transaction();
 
   // Buy NO shares (spend SUI to get shares)
-  const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
-  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
+  const paymentAmount = 10_000_000; // 0.01 SUI payment amount
+  // Split slightly more to ensure we have enough after fees
+  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(paymentAmount + 1_000_000)]);
 
   // Buy NO shares using LMSR
   if (!TREASURY_ID) {
@@ -407,7 +409,7 @@ async function testBuyNo(marketId: string): Promise<void> {
       tx.object(marketId),
       tx.object(TREASURY_ID),
       tx.object(CLOCK_OBJECT_ID), // Clock object
-      tx.pure.u64(sharesAmount),
+      tx.pure.u64(paymentAmount),
       payment,
     ],
   });
@@ -460,7 +462,7 @@ async function testBuyNo(marketId: string): Promise<void> {
   console.log(
     `   💰 Cost: ${
       Number(cost) / 1_000_000_000
-    } SUI for ${sharesAmount} NO shares`
+    } SUI (payment amount: ${paymentAmount / 1e9} SUI)`
   );
   console.log(`   ✅ NO shares purchased`);
   console.log(
@@ -1075,10 +1077,10 @@ async function testEarlyResolution(): Promise<void> {
     const earlyOutcome = true; // Resolve as YES
     const evidenceSummary =
       "Test evidence analyzed - conclusive for early resolution";
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
 
     resolveTx.moveCall({
-      // Clock object ID is 0x6 (well-known shared object in Sui)
-      const CLOCK_OBJECT_ID = "0x6";
       target: `${PACKAGE_ID}::early_resolution::resolve_early`,
       arguments: [
         resolveTx.object(earlyMarketId),
@@ -1128,9 +1130,9 @@ async function testEarlyResolution(): Promise<void> {
             await new Promise((resolve) => setTimeout(resolve, 500));
             // Rebuild the transaction
             resolveTx = new Transaction();
+            // Clock object ID is 0x6 (well-known shared object in Sui)
+            const CLOCK_OBJECT_ID = "0x6";
             resolveTx.moveCall({
-              // Clock object ID is 0x6 (well-known shared object in Sui)
-              const CLOCK_OBJECT_ID = "0x6";
               target: `${PACKAGE_ID}::early_resolution::resolve_early`,
               arguments: [
                 resolveTx.object(earlyMarketId),

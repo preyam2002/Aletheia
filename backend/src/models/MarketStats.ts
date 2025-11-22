@@ -5,10 +5,17 @@ export interface IMarketStats extends Document {
   totalVolume: number; // Total SUI traded
   totalTrades: number; // Number of trades
   uniqueTraders: number; // Number of unique traders
-  volumeYes: number; // Volume on YES side
-  volumeNo: number; // Volume on NO side
-  tradesYes: number; // Number of YES trades
-  tradesNo: number; // Number of NO trades
+
+  // Legacy binary market fields (kept for backward compatibility)
+  volumeYes: number; // Volume on YES side (outcome 0)
+  volumeNo: number; // Volume on NO side (outcome 1)
+  tradesYes: number; // Number of YES trades (outcome 0)
+  tradesNo: number; // Number of NO trades (outcome 1)
+
+  // Multi-outcome market fields
+  volumeByOutcome?: Map<string, number>; // outcome_index -> volume
+  tradesByOutcome?: Map<string, number>; // outcome_index -> trade_count
+
   averageTradeSize: number; // Average trade size in SUI
   largestTrade: number; // Largest single trade
   volume24h: number; // Volume in last 24 hours
@@ -24,10 +31,17 @@ const MarketStatsSchema: Schema = new Schema({
   totalVolume: { type: Number, default: 0, index: true }, // Index for sorting by volume
   totalTrades: { type: Number, default: 0 },
   uniqueTraders: { type: Number, default: 0 },
+
+  // Legacy binary fields
   volumeYes: { type: Number, default: 0 },
   volumeNo: { type: Number, default: 0 },
   tradesYes: { type: Number, default: 0 },
   tradesNo: { type: Number, default: 0 },
+
+  // Multi-outcome fields
+  volumeByOutcome: { type: Map, of: Number, default: () => new Map() },
+  tradesByOutcome: { type: Map, of: Number, default: () => new Map() },
+
   averageTradeSize: { type: Number, default: 0 },
   largestTrade: { type: Number, default: 0 },
   volume24h: { type: Number, default: 0 },
