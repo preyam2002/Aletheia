@@ -23,12 +23,11 @@ import {
 import { uploadToWalrus } from "@/lib/walrus";
 import { fetchFromWalrus } from "@/lib/walrus";
 import {
-  encryptComment,
+  postEncryptedComment,
+  purchaseCommentAccess,
   decryptComment,
-  encryptKeyForPurchaser,
-  EncryptedComment,
-} from "@/lib/commentEncryption";
-import { EncryptedData } from "@/lib/seal";
+  checkAccess,
+} from "@/lib/encryptedComments";
 import { suiClient } from "@/lib/suiClient";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -37,20 +36,19 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
 interface Comment {
   _id: string;
-  commentId: string; // Now an object ID (string) instead of number
+  commentId: string; // Object ID from blockchain
   marketId: string;
   author: string;
   walrusCid: string;
   content?: string;
   timestamp: number;
-  parentId?: string; // Now an object ID (string) instead of number
+  parentId?: string;
   isEncrypted?: boolean;
   unlockPrice?: number;
   purchasers?: string[];
-  authorKeyBlobId?: string; // Walrus CID for author's SEAL-encrypted key
-  purchaserKeyBlobId?: string; // Walrus CID for purchaser's SEAL-encrypted key
   upvotes?: number;
   upvoters?: string[];
+  // Note: SEAL handles key management automatically, no key blob IDs needed
 }
 
 interface CommentSectionProps {
@@ -144,151 +142,51 @@ export function CommentSection({ marketId }: CommentSectionProps) {
     try {
       setSubmitting(true);
 
-      let blobId: string;
-      let authorKeyBlobId: string | undefined;
+      // Calculate unlock price in MIST
+      // If not a premium comment (isEncrypted = false), price is 0 (free)
+      const priceMist = isEncrypted && unlockPrice
+        ? Math.floor(parseFloat(unlockPrice) * 1e9)
+        : 0;
 
-      if (isEncrypted && unlockPrice) {
-        // Encrypt comment with SEAL
-        const { encrypted, aesKey } = await encryptComment(
-          newComment,
-          account.address
-        );
-
-        // Encrypt AES key with SEAL for author
-        const sealEncryptedKey = await encryptKeyForPurchaser(
-          aesKey,
-          account.address
-        );
-
-        // Upload encrypted content to Walrus
-        const encryptedContent = JSON.stringify(encrypted);
-        const { cid } = await uploadToWalrus(encryptedContent);
-        blobId = cid;
-
-        // Upload author's SEAL-encrypted key to Walrus
-        const keyBlob = JSON.stringify(sealEncryptedKey);
-        const { cid: keyCid } = await uploadToWalrus(keyBlob);
-        authorKeyBlobId = keyCid;
-      } else {
-        // Regular unencrypted comment
-        const { cid } = await uploadToWalrus(newComment);
-        blobId = cid;
-      }
-
-      // Call Sui contract - comment is automatically shared
-      const tx = new Transaction();
-
-      if (isEncrypted && unlockPrice) {
-        const priceMist = parseFloat(unlockPrice) * 1e9; // Convert SUI to mist
-        tx.moveCall({
-          target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::post_encrypted_comment`,
-          arguments: [
-            tx.pure.id(marketId),
-            tx.pure.string(blobId),
-            replyingTo !== null
-              ? tx.pure.option("address", replyingTo)
-              : tx.pure.option("address", null),
-            tx.pure.u64(priceMist),
-          ],
-        });
-
-        // Note: Author key storage is handled via backend indexing
-        // Backend listens for CommentPosted events and stores SEAL-encrypted keys
-        // This allows purchasers to decrypt content after payment
-      } else {
-        tx.moveCall({
-          target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::post_comment`,
-          arguments: [
-            tx.pure.id(marketId),
-            tx.pure.string(blobId),
-            replyingTo !== null
-              ? tx.pure.option("address", replyingTo)
-              : tx.pure.option("address", null),
-          ],
-        });
-      }
-
-      await new Promise<void>((resolve, reject) => {
-        signAndExecute(
-          {
-            transaction: tx,
-            chain: 'sui:testnet', // or mainnet, depending on env. But usually just transaction is enough.
-            // We need events to get the comment ID
-          },
-          {
-            onSuccess: async (result) => {
-              // Extract comment ID from events
-              let commentId: string | undefined;
-              
-              // Check if we have events directly in result (SuiSignAndExecuteTransactionOutput)
-              // The type might vary depending on the SDK version, but usually it returns the full response if options are set?
-              // Actually useSignAndExecuteTransaction returns { digest, ... } by default.
-              // We need to fetch the transaction details if they are not returned.
-              // But let's try to see if we can get it.
-              
-              // Wait, the dApp kit signAndExecute might not return the full response with events unless we wait for it?
-              // The `result` in onSuccess is `SuiSignAndExecuteTransactionOutput`.
-              // It has `digest`.
-              
-              // We should fetch the transaction to get events.
-              try {
-                const txDetails = await suiClient.waitForTransaction({
-                  digest: result.digest,
-                  options: { showEvents: true },
-                });
-
-                if (txDetails.events) {
-                  const postedEvent = txDetails.events.find((e) =>
-                    e.type.includes("::comments::CommentPosted")
-                  );
-                  if (postedEvent && postedEvent.parsedJson) {
-                    const json = postedEvent.parsedJson as any;
-                    commentId = json.comment_id;
-                  }
-                }
-              } catch (e) {
-                console.error("Error fetching tx details:", e);
+      // Post encrypted comment using SEAL
+      // ALL comments use SEAL encryption for privacy
+      // Free comments have unlock_price = 0
+      const { commentId } = await postEncryptedComment(
+        newComment,
+        marketId,
+        priceMist,
+        suiClient,
+        (tx: Transaction) =>
+          new Promise((resolve, reject) => {
+            signAndExecute(
+              { transaction: tx },
+              {
+                onSuccess: (result) => resolve(result),
+                onError: (error) => {
+                  console.error("Transaction failed:", error);
+                  alert("Failed to post comment. Please try again.");
+                  reject(error);
+                },
               }
+            );
+          })
+      );
 
-              if (commentId && authorKeyBlobId && account) {
-                try {
-                  await fetch(`${API_URL}/api/comments/store-key`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      commentId,
-                      keyType: "author",
-                      keyBlobId: authorKeyBlobId,
-                      userAddress: account.address,
-                    }),
-                  });
-                  console.log("✅ Author key stored successfully");
-                } catch (e) {
-                  console.error("Error storing author key:", e);
-                }
-              }
+      console.log("✅ Comment posted successfully:", commentId);
 
-              setNewComment("");
-              setIsEncrypted(false);
-              setUnlockPrice("");
-              setReplyingTo(null);
-              // Refresh comments after a short delay to allow indexing
-              setTimeout(() => {
-                fetch(`${API_URL}/api/comments/${marketId}`)
-                  .then((res) => res.json())
-                  .then((data) => setComments(data))
-                  .catch(console.error);
-              }, 2000);
-              resolve();
-            },
-            onError: (error) => {
-              console.error("Transaction failed:", error);
-              alert("Failed to post comment. Please try again.");
-              reject(error);
-            },
-          }
-        );
-      });
+      // Reset form
+      setNewComment("");
+      setIsEncrypted(false);
+      setUnlockPrice("");
+      setReplyingTo(null);
+
+      // Refresh comments after a short delay to allow indexing
+      setTimeout(() => {
+        fetch(`${API_URL}/api/comments/${marketId}`)
+          .then((res) => res.json())
+          .then((data) => setComments(data))
+          .catch(console.error);
+      }, 2000);
     } catch (error) {
       console.error("Error submitting comment:", error);
       alert("Failed to post comment. Please try again.");
@@ -303,50 +201,35 @@ export function CommentSection({ marketId }: CommentSectionProps) {
     try {
       setPurchasing((prev) => new Set(prev).add(comment.commentId));
 
-      // Price is already in mist from backend
-      const priceMist = BigInt(comment.unlockPrice);
-
-      const tx = new Transaction();
-      const [coin] = tx.splitCoins(tx.gas, [priceMist]);
-
-      // Set gas budget to prevent automatic budget calculation issues
-      tx.setGasBudget(20_000_000); // 0.02 SUI
-
-      // Purchase access - takes Comment object directly
-      tx.moveCall({
-        target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::purchase_comment_access`,
-        arguments: [
-          tx.object(comment.commentId), // Comment object ID
-          coin,
-        ],
-      });
-
-      await new Promise<void>((resolve, reject) => {
-        signAndExecute(
-          {
-            transaction: tx,
-          },
-          {
-            onSuccess: async () => {
-              // After purchase, backend will encrypt the AES key with SEAL for this purchaser
-              // Backend listens for CommentPurchased events and calls store_purchaser_key
-              // This enables the purchaser to decrypt content using their Sui wallet
-              setTimeout(() => {
-                fetch(`${API_URL}/api/comments/${marketId}`)
-                  .then((res) => res.json())
-                  .then((data) => setComments(data))
-                  .catch(console.error);
-              }, 2000);
-              resolve();
-            },
-            onError: (error) => {
-              console.error("Purchase failed:", error);
-              alert("Failed to purchase comment access.");
-              reject(error);
-            },
-          }
-        );
-      });
+      // Purchase access using new SEAL-based system
+      await purchaseCommentAccess(
+        comment.commentId,
+        comment.unlockPrice,
+        (tx: Transaction) =>
+          new Promise((resolve, reject) => {
+            signAndExecute(
+              { transaction: tx },
+              {
+                onSuccess: (result) => {
+                  console.log("✅ Access purchased successfully");
+                  // Refresh comments to update purchasers list
+                  setTimeout(() => {
+                    fetch(`${API_URL}/api/comments/${marketId}`)
+                      .then((res) => res.json())
+                      .then((data) => setComments(data))
+                      .catch(console.error);
+                  }, 2000);
+                  resolve(result);
+                },
+                onError: (error) => {
+                  console.error("Purchase failed:", error);
+                  alert("Failed to purchase comment access.");
+                  reject(error);
+                },
+              }
+            );
+          })
+      );
     } catch (error) {
       console.error("Error purchasing comment:", error);
       alert("Failed to purchase comment access.");
@@ -365,50 +248,22 @@ export function CommentSection({ marketId }: CommentSectionProps) {
     try {
       setDecrypting((prev) => new Set(prev).add(comment.commentId));
 
-      // Check if user has access
+      // Check if user has access (optional check - SEAL will verify on-chain)
       const hasAccess =
         comment.author === account.address ||
         (comment.purchasers && comment.purchasers.includes(account.address));
 
       if (!hasAccess) {
-        // Don't show alert - the purchase button should be visible in the UI
-        // Just return early
+        console.log("No access to comment - purchase or claim free access first");
         return;
       }
 
-      // Fetch encrypted content from Walrus
-      const encryptedContentStr = await fetchFromWalrus(comment.walrusCid);
-      const encrypted: EncryptedComment = JSON.parse(encryptedContentStr);
-
-      // Fetch SEAL-encrypted key
-      // For author: use authorKeyBlobId
-      // For purchaser: need to fetch their encrypted key from the comment's purchaser_keys table
-      let sealEncryptedKey: EncryptedData;
-
-      if (comment.author === account.address) {
-        // Author: fetch their key from authorKeyBlobId
-        if (!comment.authorKeyBlobId) {
-          throw new Error(
-            "Author key not found. The comment author needs to store their key."
-          );
-        }
-        const keyBlob = await fetchFromWalrus(comment.authorKeyBlobId);
-        sealEncryptedKey = JSON.parse(keyBlob);
-      } else {
-        // Purchaser: fetch their key from purchaserKeyBlobId
-        if (!comment.purchaserKeyBlobId) {
-          throw new Error(
-            "Your decryption key is not yet available. Please contact the comment author or wait for key distribution."
-          );
-        }
-        const keyBlob = await fetchFromWalrus(comment.purchaserKeyBlobId);
-        sealEncryptedKey = JSON.parse(keyBlob);
-      }
-
-      // Decrypt comment
+      // Decrypt comment using SEAL
+      // SEAL key servers will verify on-chain access via seal_approve()
       const decryptedContent = await decryptComment(
-        encrypted,
-        sealEncryptedKey,
+        comment.commentId,
+        comment.walrusCid,
+        account.address,
         suiClient
       );
 
@@ -418,6 +273,8 @@ export function CommentSection({ marketId }: CommentSectionProps) {
           c._id === comment._id ? { ...c, content: decryptedContent } : c
         )
       );
+
+      console.log("✅ Comment decrypted successfully");
     } catch (error) {
       console.error("Error decrypting comment:", error);
       const errorMessage =
@@ -444,9 +301,9 @@ export function CommentSection({ marketId }: CommentSectionProps) {
       setUpvoting((prev) => new Set(prev).add(comment.commentId));
 
       const tx = new Transaction();
-      // Upvote takes Comment object by mutable reference
+      // Upvote takes EncryptedComment object by mutable reference
       tx.moveCall({
-        target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::upvote_comment`,
+        target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::encrypted_comments::upvote_comment`,
         arguments: [
           tx.object(comment.commentId), // Comment object ID
         ],
@@ -506,9 +363,9 @@ export function CommentSection({ marketId }: CommentSectionProps) {
 
     try {
       const tx = new Transaction();
-      // Delete takes Comment object directly (by value, not reference)
+      // Delete takes EncryptedComment object directly (by value, not reference)
       tx.moveCall({
-        target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::comments::delete_comment`,
+        target: `${process.env.NEXT_PUBLIC_PACKAGE_ID}::encrypted_comments::delete_comment`,
         arguments: [
           tx.object(commentId), // Comment object ID
         ],
