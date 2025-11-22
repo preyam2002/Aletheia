@@ -104,6 +104,7 @@ export class AutoResolutionHandler {
 
       // Fetch on-chain market state to verify resolve_time
       let onChainResolveTime: number | null = null;
+      let blockchainTimestamp: number | null = null;
       try {
         const marketObject = await this.client.getObject({
           id: marketId,
@@ -121,18 +122,78 @@ export class AutoResolutionHandler {
             console.log(`      ⏳ Time until resolve: ${timeUntilResolve > 0 ? `${Math.ceil(timeUntilResolve / 1000)}s` : `${Math.floor(timeUntilResolve / 1000)}s ago`}`);
           }
         }
+
+        // Try to get blockchain timestamp from latest checkpoint
+        // This helps diagnose timestamp lag issues
+        try {
+          const latestCheckpoint = await this.client.getLatestCheckpointSequenceNumber();
+          const checkpoint = await this.client.getCheckpoint({
+            id: latestCheckpoint,
+          });
+          // Checkpoint timestamp may be in different formats depending on SDK version
+          const timestamp = (checkpoint as any).timestampMs || (checkpoint as any).timestamp_ms || (checkpoint as any).timestamp;
+          if (timestamp) {
+            blockchainTimestamp = Number(timestamp);
+            const localTime = Date.now();
+            const lag = localTime - blockchainTimestamp;
+            console.log(`      🔗 Blockchain timestamp: ${new Date(blockchainTimestamp).toISOString()}`);
+            console.log(`      ⚠️  Blockchain lag: ${Math.floor(lag / 1000)}s behind local time`);
+            if (onChainResolveTime !== null) {
+              const timeUntilResolveOnChain = onChainResolveTime - blockchainTimestamp;
+              console.log(`      ⏳ Time until resolve (blockchain time): ${timeUntilResolveOnChain > 0 ? `${Math.ceil(timeUntilResolveOnChain / 1000)}s` : `${Math.floor(timeUntilResolveOnChain / 1000)}s ago`}`);
+            }
+          }
+        } catch (checkpointError) {
+          // Ignore checkpoint errors, not critical - retries will still work
+          console.log(`      ⚠️  Could not fetch blockchain timestamp: ${checkpointError instanceof Error ? checkpointError.message : String(checkpointError)}`);
+        }
       } catch (error) {
         console.log(`      ⚠️  Could not fetch on-chain market state: ${error instanceof Error ? error.message : String(error)}`);
       }
 
       // Retry logic to handle blockchain timestamp lag
-      // The blockchain's epoch_timestamp_ms() can lag behind local time
-      // Even with the buffer, we still retry in case of edge cases
+      // The blockchain's epoch_timestamp_ms() can lag behind local time significantly
+      // We check the blockchain timestamp before each attempt to avoid unnecessary failures
       let retries = 0;
-      const maxRetries = 20; // Try for up to 100 seconds (20 * 5 seconds)
+      const maxRetries = 60; // Try for up to 5 minutes (60 * 5 seconds) to handle significant lag
       const retryDelay = 5000; // 5 seconds between retries
 
+      // Helper function to get current blockchain timestamp
+      const getCurrentBlockchainTimestamp = async (): Promise<number | null> => {
+        try {
+          const latestCheckpoint = await this.client.getLatestCheckpointSequenceNumber();
+          const checkpoint = await this.client.getCheckpoint({
+            id: latestCheckpoint,
+          });
+          const timestamp = (checkpoint as any).timestampMs || (checkpoint as any).timestamp_ms || (checkpoint as any).timestamp;
+          return timestamp ? Number(timestamp) : null;
+        } catch {
+          return null;
+        }
+      };
+
       while (retries < maxRetries) {
+        // Check blockchain timestamp before attempting
+        const currentBlockchainTimestamp = await getCurrentBlockchainTimestamp();
+        
+        if (onChainResolveTime !== null && currentBlockchainTimestamp !== null) {
+          const timeUntilResolveOnChain = onChainResolveTime - currentBlockchainTimestamp;
+          
+          // If blockchain timestamp hasn't reached resolve_time yet, wait
+          if (timeUntilResolveOnChain > 0) {
+            const waitTime = Math.min(timeUntilResolveOnChain + 1000, retryDelay); // Wait until ready, but max retryDelay
+            console.log(
+              `      ⏳ Blockchain timestamp not ready yet. ` +
+              `Resolve time: ${new Date(onChainResolveTime).toISOString()}, ` +
+              `Blockchain time: ${new Date(currentBlockchainTimestamp).toISOString()}, ` +
+              `Waiting ${Math.ceil(waitTime / 1000)}s... (attempt ${retries + 1}/${maxRetries})`
+            );
+            await new Promise((resolve) => setTimeout(resolve, waitTime));
+            retries++;
+            continue;
+          }
+        }
+
         const tx = new Transaction();
 
         tx.moveCall({
@@ -163,23 +224,43 @@ export class AutoResolutionHandler {
             retries++;
             if (retries < maxRetries) {
               // Log diagnostic info on first retry
-              if (retries === 1 && onChainResolveTime !== null) {
+              if (retries === 1) {
                 const localTime = Date.now();
-                const timeUntilResolve = onChainResolveTime - localTime;
                 console.log(
                   `      ⏳ Market not yet resolvable by chain (MoveAbort 2)`
                 );
-                console.log(
-                  `         On-chain resolve_time: ${new Date(onChainResolveTime).toISOString()}`
-                );
-                console.log(
-                  `         Local time: ${new Date(localTime).toISOString()}`
-                );
-                console.log(
-                  `         Time difference: ${timeUntilResolve > 0 ? `${Math.ceil(timeUntilResolve / 1000)}s remaining` : `${Math.floor(Math.abs(timeUntilResolve) / 1000)}s past`}`
-                );
+                if (onChainResolveTime !== null) {
+                  const timeUntilResolve = onChainResolveTime - localTime;
+                  console.log(
+                    `         On-chain resolve_time: ${new Date(onChainResolveTime).toISOString()}`
+                  );
+                  console.log(
+                    `         Local time: ${new Date(localTime).toISOString()}`
+                  );
+                  console.log(
+                    `         Time difference: ${timeUntilResolve > 0 ? `${Math.ceil(timeUntilResolve / 1000)}s remaining` : `${Math.floor(Math.abs(timeUntilResolve) / 1000)}s past`}`
+                  );
+                }
+                if (currentBlockchainTimestamp !== null) {
+                  const lag = localTime - currentBlockchainTimestamp;
+                  console.log(
+                    `         Blockchain timestamp: ${new Date(currentBlockchainTimestamp).toISOString()}`
+                  );
+                  console.log(
+                    `         Blockchain lag: ${Math.floor(lag / 1000)}s behind local time`
+                  );
+                  if (onChainResolveTime !== null) {
+                    const timeUntilResolveOnChain = onChainResolveTime - currentBlockchainTimestamp;
+                    console.log(
+                      `         Time until resolve (blockchain time): ${timeUntilResolveOnChain > 0 ? `${Math.ceil(timeUntilResolveOnChain / 1000)}s` : `${Math.floor(timeUntilResolveOnChain / 1000)}s ago`}`
+                    );
+                  }
+                }
                 console.log(
                   `         ⚠️  Blockchain timestamp may be lagging behind local time`
+                );
+                console.log(
+                  `         🔄 Will retry up to ${maxRetries} times (${Math.floor(maxRetries * retryDelay / 1000)}s total)`
                 );
               }
               console.log(
@@ -191,8 +272,9 @@ export class AutoResolutionHandler {
               console.warn(
                 `      ⚠️  Market failed max retries (${maxRetries}) - blockchain timestamp may be lagging significantly`
               );
+              const localTime = Date.now();
+              const finalBlockchainTimestamp = await getCurrentBlockchainTimestamp();
               if (onChainResolveTime !== null) {
-                const localTime = Date.now();
                 const timeUntilResolve = onChainResolveTime - localTime;
                 console.warn(
                   `         On-chain resolve_time: ${new Date(onChainResolveTime).toISOString()}`
@@ -204,6 +286,24 @@ export class AutoResolutionHandler {
                   `         Difference: ${timeUntilResolve > 0 ? `${Math.ceil(timeUntilResolve / 1000)}s remaining` : `${Math.floor(Math.abs(timeUntilResolve) / 1000)}s past`}`
                 );
               }
+              if (finalBlockchainTimestamp !== null) {
+                const lag = localTime - finalBlockchainTimestamp;
+                console.warn(
+                  `         Blockchain timestamp: ${new Date(finalBlockchainTimestamp).toISOString()}`
+                );
+                console.warn(
+                  `         Blockchain lag: ${Math.floor(lag / 1000)}s behind local time`
+                );
+                if (onChainResolveTime !== null) {
+                  const timeUntilResolveOnChain = onChainResolveTime - finalBlockchainTimestamp;
+                  console.warn(
+                    `         Time until resolve (blockchain time): ${timeUntilResolveOnChain > 0 ? `${Math.ceil(timeUntilResolveOnChain / 1000)}s` : `${Math.floor(timeUntilResolveOnChain / 1000)}s ago`}`
+                  );
+                }
+              }
+              console.warn(
+                `         💡 Consider increasing TIMESTAMP_BUFFER_MS or maxRetries if this persists`
+              );
               return;
             }
           }

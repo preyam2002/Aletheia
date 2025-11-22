@@ -7,6 +7,7 @@
     "test": "for file in src/*.e2e.test.ts; do echo \"Running $file...\"; tsx \"$file\" || exit 1; done",
     "test:market": "tsx src/market.e2e.test.ts",
     "test:multi": "tsx src/multi-user.e2e.test.ts",
+    "test:timestamp-lag": "tsx src/timestamp-lag.e2e.test.ts",
     "setup": "tsx src/setup.ts",
     "recover-funds": "tsx src/recover-funds.ts",
     "auto-redeem-all": "tsx src/auto-redeem-all.ts",

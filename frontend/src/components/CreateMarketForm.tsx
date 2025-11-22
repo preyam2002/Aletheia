@@ -155,7 +155,7 @@ export function CreateMarketForm() {
       });
 
       // Set gas budget to prevent automatic budget calculation issues
-      tx.setGasBudget(10_000_000); // 0.01 SUI
+      tx.setGasBudget(200_000_000); // 0.2 SUI
 
       setCurrentStep("Waiting for wallet approval...");
       setUploadProgress(80);

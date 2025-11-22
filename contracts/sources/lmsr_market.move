@@ -586,6 +586,11 @@ public fun get_probability_yes(market: &LMSRMarket): u64 {
 }
 
 /// Request market resolution (anyone can call after resolve_time)
+/// 
+/// Note: This function uses ctx.epoch_timestamp_ms() which may lag behind real-world time.
+/// Callers should implement retry logic to handle cases where local time indicates
+/// resolve_time has passed but the blockchain timestamp hasn't caught up yet.
+/// Typical lag can be 30-180 seconds, so retries should wait at least 5 minutes.
 public fun request_resolution(market: &LMSRMarket, ctx: &mut TxContext) {
     assert!(ctx.epoch_timestamp_ms() >= market.resolve_time, EMarketNotResolved);
     assert!(!market.is_resolved, EMarketAlreadyResolved);

@@ -1049,25 +1049,25 @@ export async function handleEarlyResolutionCompletedEvents(
 
 // Comment event interfaces
 interface CommentPostedEvent {
-  comment_id: number;
+  comment_id: string;
   market_id: string;
   author: string;
   walrus_cid: string;
   timestamp: number;
-  parent_id?: number;
+  parent_id?: string;
   is_encrypted: boolean;
   unlock_price: number;
 }
 
 interface CommentUpvotedEvent {
-  comment_id: number;
+  comment_id: string;
   market_id: string;
   voter: string;
   new_total: number;
 }
 
 interface CommentPurchasedEvent {
-  comment_id: number;
+  comment_id: string;
   market_id: string;
   purchaser: string;
   price_paid: number;
@@ -1075,7 +1075,7 @@ interface CommentPurchasedEvent {
 }
 
 interface CommentDeletedEvent {
-  comment_id: number;
+  comment_id: string;
   market_id: string;
   author: string;
 }

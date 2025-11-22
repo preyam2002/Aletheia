@@ -292,7 +292,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
       const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(totalWithFee)]);
 
       // Set gas budget to prevent automatic budget calculation issues
-      tx.setGasBudget(20_000_000); // 0.02 SUI
+      tx.setGasBudget(200_000_000); // 0.2 SUI
 
       // Log transaction details for debugging
       console.log("Buy transaction details:", {
@@ -470,7 +470,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
       });
 
       const tx = new Transaction();
-      tx.setGasBudget(20_000_000); // 0.02 SUI
+      tx.setGasBudget(200_000_000); // 0.2 SUI
 
       if (sellingSide) {
         tx.moveCall({

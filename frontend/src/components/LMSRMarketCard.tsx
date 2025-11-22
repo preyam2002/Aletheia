@@ -295,7 +295,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
       const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(totalWithFee)]);
 
       // Set gas budget to prevent automatic budget calculation issues
-      tx.setGasBudget(20_000_000); // 0.02 SUI
+      tx.setGasBudget(200_000_000); // 0.2 SUI
 
       // Log transaction details for debugging
       console.log("Buy transaction details:", {

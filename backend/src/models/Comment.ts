@@ -1,12 +1,12 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
 export interface IComment extends Document {
-  commentId: number;
+  commentId: string;
   marketId: string;
   author: string;
   walrusCid: string;
   timestamp: number;
-  parentId?: number;
+  parentId?: string;
   isEncrypted: boolean;
   unlockPrice: number;
   upvotes: number;
@@ -18,12 +18,12 @@ export interface IComment extends Document {
 }
 
 const CommentSchema: Schema = new Schema({
-  commentId: { type: Number, required: true, index: true },
+  commentId: { type: String, required: true, index: true },
   marketId: { type: String, required: true, index: true },
   author: { type: String, required: true, index: true },
   walrusCid: { type: String, required: true },
   timestamp: { type: Number, required: true },
-  parentId: { type: Number, required: false },
+  parentId: { type: String, required: false },
   isEncrypted: { type: Boolean, required: true, default: false },
   unlockPrice: { type: Number, required: true, default: 0 },
   upvotes: { type: Number, required: true, default: 0 },
