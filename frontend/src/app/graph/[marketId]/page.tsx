@@ -309,12 +309,18 @@ export default function GraphPage() {
       const data = await response.json();
       const positions = data.positions || [];
 
-      // Map outcome names to indices and build shares object
+      // Map outcome indices to shares object
       const sharesMap: {
         [key: number]: { shares: number; totalCost: number };
       } = {};
       positions.forEach((pos: any) => {
-        const outcomeIndex = market.outcomes?.indexOf(pos.position);
+        // Use outcomeIndex from position data if available, otherwise look up by name
+        let outcomeIndex = pos.outcomeIndex;
+        if (outcomeIndex === undefined) {
+          // Fallback: look up by outcome name for backward compatibility
+          outcomeIndex = market.outcomes?.indexOf(pos.position);
+        }
+
         if (outcomeIndex !== undefined && outcomeIndex >= 0) {
           sharesMap[outcomeIndex] = {
             shares: pos.shares || 0,
