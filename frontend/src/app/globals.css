@@ -259,14 +259,14 @@ span:lang(el),
     --accent: 0 0% 0%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 0% 0%;
+    --destructive: 0 84% 35%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 0 0% 0%;
+    --success: 142 76% 36%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 0 0% 0%;
-    --warning-foreground: 0 0% 100%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 0 0% 0%;
 
     --border: 0 0% 0%;
     --input: 0 0% 0%;
@@ -314,13 +314,13 @@ span:lang(el),
     --accent: 0 0% 100%;
     --accent-foreground: 0 0% 0%;
 
-    --destructive: 0 0% 100%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 0%;
 
-    --success: 0 0% 100%;
+    --success: 142 76% 46%;
     --success-foreground: 0 0% 0%;
 
-    --warning: 0 0% 100%;
+    --warning: 38 92% 60%;
     --warning-foreground: 0 0% 0%;
 
     --border: 0 0% 100%;
@@ -1156,6 +1156,56 @@ pre code {
   }
 }
 
+/* Shimmer effect */
+@keyframes shimmer {
+  0% {
+    background-position: -1000px 0;
+  }
+  100% {
+    background-position: 1000px 0;
+  }
+}
+
+/* Scale pulse */
+@keyframes scalePulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+/* Fade in up */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Bounce in */
+@keyframes bounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 /* Utility classes for animations */
 .animate-typewriter {
   overflow: hidden;
@@ -1191,6 +1241,29 @@ pre code {
   animation: flash 1s ease-in-out infinite;
 }
 
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.1),
+    transparent
+  );
+  background-size: 1000px 100%;
+  animation: shimmer 2s infinite;
+}
+
+.animate-scale-pulse {
+  animation: scalePulse 2s ease-in-out infinite;
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.5s ease-out;
+}
+
+.animate-bounce-in {
+  animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
 /* Delay utilities for staggered animations */
 .delay-100 {
   animation-delay: 100ms;
@@ -1210,6 +1283,72 @@ pre code {
 
 .delay-500 {
   animation-delay: 500ms;
+}
+
+/* Color utility classes for dynamic states */
+.text-success {
+  color: hsl(var(--success));
+}
+
+.text-warning {
+  color: hsl(var(--warning));
+}
+
+.text-destructive {
+  color: hsl(var(--destructive));
+}
+
+.bg-success {
+  background-color: hsl(var(--success));
+}
+
+.bg-warning {
+  background-color: hsl(var(--warning));
+}
+
+.bg-destructive {
+  background-color: hsl(var(--destructive));
+}
+
+.border-success {
+  border-color: hsl(var(--success));
+}
+
+.border-warning {
+  border-color: hsl(var(--warning));
+}
+
+.border-destructive {
+  border-color: hsl(var(--destructive));
+}
+
+/* Hover lift effect */
+.hover-lift {
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* Smooth transitions */
+.transition-smooth {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.transition-smooth-fast {
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Interactive focus ring */
+.focus-ring {
+  transition: box-shadow 0.2s ease-out;
+}
+
+.focus-ring:focus {
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.2);
+  outline: none;
 }
 
 /* Text reveal with block overlay */

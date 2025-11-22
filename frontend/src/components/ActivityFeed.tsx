@@ -92,10 +92,24 @@ export function ActivityFeed({ address, limit = 20 }: ActivityFeedProps) {
     if (activity.type === 'trade' || activity.type === 'position_closed') {
       const profit = activity.details.profit;
       if (profit !== undefined) {
-        return profit >= 0 ? 'text-green-500' : 'text-red-500';
+        return profit >= 0 ? 'text-success' : 'text-destructive';
       }
     }
+    if (activity.type === 'market_created') return 'text-primary';
+    if (activity.type === 'comment') return 'text-warning';
     return 'text-primary';
+  };
+
+  const getActivityBgColor = (activity: Activity) => {
+    if (activity.type === 'trade' || activity.type === 'position_closed') {
+      const profit = activity.details.profit;
+      if (profit !== undefined) {
+        return profit >= 0 ? 'bg-success/10' : 'bg-destructive/10';
+      }
+    }
+    if (activity.type === 'market_created') return 'bg-primary/10';
+    if (activity.type === 'comment') return 'bg-warning/10';
+    return 'bg-muted';
   };
 
   const formatActivityText = (activity: Activity) => {
@@ -123,7 +137,7 @@ export function ActivityFeed({ address, limit = 20 }: ActivityFeedProps) {
         return (
           <>
             <span className="font-semibold">{username}</span> closed position with{' '}
-            <span className={profit >= 0 ? 'text-green-500 font-semibold' : 'text-red-500 font-semibold'}>
+            <span className={profit >= 0 ? 'text-success font-semibold' : 'text-destructive font-semibold'}>
               {profit >= 0 ? '+' : ''}{profit.toFixed(2)} SUI
             </span>
           </>
@@ -200,18 +214,32 @@ export function ActivityFeed({ address, limit = 20 }: ActivityFeedProps) {
               const Icon = getActivityIcon(activity.type);
               const color = getActivityColor(activity);
 
+              const bgColor = getActivityBgColor(activity);
+
               return (
                 <motion.div
                   key={activity._id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: idx * 0.05 }}
-                  className="flex items-start gap-3 p-3 rounded-lg border border-border/50 hover:border-primary/30 transition-all group"
+                  initial={{ opacity: 0, x: -20, scale: 0.95 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  whileHover={{ scale: 1.02, x: 4 }}
+                  transition={{
+                    delay: idx * 0.05,
+                    type: "spring",
+                    stiffness: 200,
+                    damping: 20
+                  }}
+                  className={`flex items-start gap-3 p-3 rounded-lg border-2 border-border/50 hover:border-primary/50 hover:shadow-md transition-all duration-200 group cursor-pointer ${bgColor}`}
+                  onClick={() => activity.marketId && router.push(`/graph/${activity.marketId}`)}
                 >
                   {/* Icon */}
-                  <div className={`p-2 rounded-full bg-muted ${color}`}>
+                  <motion.div
+                    initial={{ scale: 0, rotate: -180 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={{ delay: idx * 0.05 + 0.2, type: "spring" }}
+                    className={`p-2 rounded-full ${bgColor} border-2 border-border/30 ${color}`}
+                  >
                     <Icon className="h-4 w-4" />
-                  </div>
+                  </motion.div>
 
                   {/* Content */}
                   <div className="flex-1 min-w-0">
@@ -220,29 +248,42 @@ export function ActivityFeed({ address, limit = 20 }: ActivityFeedProps) {
                     </p>
 
                     {activity.marketStatement && (
-                      <p className="text-xs text-muted-foreground mb-2 truncate">
+                      <motion.p
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ delay: idx * 0.05 + 0.3 }}
+                        className="text-xs text-muted-foreground mb-2 truncate group-hover:text-foreground/70 transition-colors"
+                      >
                         {activity.marketStatement}
-                      </p>
+                      </motion.p>
                     )}
 
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <span>{formatTimeAgo(activity.timestamp)}</span>
                       {activity.isOwnActivity && (
-                        <Badge variant="outline" className="text-xs">You</Badge>
+                        <Badge variant="outline" className="text-xs bg-primary/10">You</Badge>
                       )}
                     </div>
                   </div>
 
                   {/* Action */}
                   {activity.marketId && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      whileHover={{ opacity: 1, x: 2 }}
                       className="opacity-0 group-hover:opacity-100 transition-opacity"
-                      onClick={() => router.push(`/graph/${activity.marketId}`)}
                     >
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          router.push(`/graph/${activity.marketId}`);
+                        }}
+                      >
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </motion.div>
                   )}
                 </motion.div>
               );

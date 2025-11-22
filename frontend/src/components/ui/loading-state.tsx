@@ -1,5 +1,6 @@
 'use client';
 
+import { motion } from 'framer-motion';
 import { Spinner } from '@/components/ui/spinner';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -15,12 +16,28 @@ export function LoadingState({
   fullScreen = false,
 }: LoadingStateProps) {
   const content = (
-    <div className="flex flex-col items-center justify-center gap-4">
-      <Spinner size={size} />
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="flex flex-col items-center justify-center gap-4"
+    >
+      <motion.div
+        animate={{ rotate: 360 }}
+        transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+      >
+        <Spinner size={size} />
+      </motion.div>
       {message && (
-        <p className="brutalist-mono text-sm font-bold uppercase">{message}</p>
+        <motion.p
+          animate={{ opacity: [0.5, 1, 0.5] }}
+          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          className="brutalist-mono text-sm font-bold uppercase"
+        >
+          {message}
+        </motion.p>
       )}
-    </div>
+    </motion.div>
   );
 
   if (fullScreen) {
@@ -50,27 +67,45 @@ interface SkeletonProps {
 
 export function Skeleton({ className = '' }: SkeletonProps) {
   return (
-    <div className={`bg-foreground/20 border-2 border-foreground ${className}`} />
+    <motion.div
+      animate={{
+        opacity: [0.3, 0.6, 0.3],
+      }}
+      transition={{
+        duration: 1.5,
+        repeat: Infinity,
+        ease: "easeInOut",
+      }}
+      className={`bg-foreground/20 border-2 border-foreground rounded-md relative overflow-hidden ${className}`}
+    >
+      <div className="absolute inset-0 animate-shimmer" />
+    </motion.div>
   );
 }
 
 export function MarketCardSkeleton() {
   return (
-    <Card>
-      <CardContent className="p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-5 w-24" />
-          <Skeleton className="h-5 w-20" />
-        </div>
-        <Skeleton className="h-6 w-full" />
-        <Skeleton className="h-4 w-3/4" />
-        <div className="grid grid-cols-2 gap-3 mt-4">
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
-        </div>
-        <Skeleton className="h-10 w-full" />
-      </CardContent>
-    </Card>
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+    >
+      <Card>
+        <CardContent className="p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-5 w-24" />
+            <Skeleton className="h-5 w-20" />
+          </div>
+          <Skeleton className="h-6 w-full" />
+          <Skeleton className="h-4 w-3/4" />
+          <div className="grid grid-cols-2 gap-3 mt-4">
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+          <Skeleton className="h-10 w-full" />
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }
 

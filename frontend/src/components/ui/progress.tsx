@@ -18,9 +18,12 @@ const Progress = React.forwardRef<
     {...props}
   >
     <ProgressPrimitive.Indicator
-      className="h-full w-full flex-1 bg-foreground/90 transition-all"
+      className="h-full w-full flex-1 bg-foreground/90 transition-all duration-500 ease-out"
       style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
     />
+    {value && value >= 50 && (
+      <div className="absolute inset-0 animate-shimmer pointer-events-none" />
+    )}
   </ProgressPrimitive.Root>
 ))
 Progress.displayName = ProgressPrimitive.Root.displayName
