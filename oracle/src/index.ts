@@ -1,4 +1,8 @@
 import dotenv from "dotenv";
+
+// Load environment variables FIRST, before any other imports that use them
+dotenv.config();
+
 import { SuiClient } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { EventListener } from "./eventListener";
@@ -10,8 +14,6 @@ import { AutoDistributionService } from "./autoDistribution";
 import { MarketResolvedHandler } from "./marketResolvedHandler";
 import { OracleReputationService } from "./oracleReputationService";
 import mongoDB from "./mongodb/index";
-
-dotenv.config();
 
 const SUI_RPC_URL =
   process.env.SUI_RPC_URL || "https://fullnode.testnet.sui.io:443";

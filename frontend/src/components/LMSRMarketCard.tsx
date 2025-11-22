@@ -8,7 +8,7 @@ import {
   useCurrentAccount,
 } from "@mysten/dapp-kit";
 import { Transaction } from "@mysten/sui/transactions";
-import { PACKAGE_ID } from "@/lib/suiClient";
+import { PACKAGE_ID, suiClient } from "@/lib/suiClient";
 import { LMSRMarket } from "@/hooks/useLMSRMarkets";
 import { useToast } from "@/hooks/useToast";
 import { extractTransactionError } from "@/lib/utils";
@@ -84,6 +84,53 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     fetchOracleId();
   }, []);
 
+  // Helper function to check on-chain shares (source of truth)
+  const checkOnChainShares = async (
+    marketId: string,
+    address: string,
+    outcome: boolean
+  ): Promise<number> => {
+    try {
+      const functionName = outcome
+        ? "get_user_yes_shares"
+        : "get_user_no_shares";
+      const tx = new Transaction();
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_market::${functionName}`,
+        arguments: [tx.object(marketId), tx.pure.address(address)],
+      });
+
+      const result = await suiClient.devInspectTransactionBlock({
+        sender: address,
+        transactionBlock: await tx.build({ client: suiClient }),
+      });
+
+      if (result.results?.[0]?.returnValues?.[0]) {
+        const [bytes] = result.results[0].returnValues[0];
+        // Decode u64 from base64 bytes (little-endian)
+        const base64String =
+          typeof bytes === "string"
+            ? bytes
+            : Buffer.from(bytes).toString("base64");
+        const binaryString = atob(base64String);
+        const uint8Array = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          uint8Array[i] = binaryString.charCodeAt(i);
+        }
+        // Read as little-endian u64 (8 bytes)
+        let shares = BigInt(0);
+        for (let i = 0; i < Math.min(8, uint8Array.length); i++) {
+          shares += BigInt(uint8Array[i]) << (BigInt(i) * BigInt(8));
+        }
+        return Number(shares);
+      }
+    } catch (error) {
+      console.error("Error checking on-chain shares:", error);
+      // Return 0 if check fails (assume no shares)
+    }
+    return 0;
+  };
+
   // Fetch user shares when market is resolved
   useEffect(() => {
     if (!account || !market.isResolved || market.outcome === undefined) {
@@ -136,14 +183,37 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
             winningPosition.shares > 1_000_000_000
               ? Math.floor(winningPosition.shares) // Already in MIST
               : Math.floor(winningPosition.shares * 1_000_000_000); // Convert SUI to MIST
-          console.log("[LMSRMarketCard] Winning shares:", {
-            raw: winningPosition.shares,
-            sharesInMist,
-            sharesInSui: (sharesInMist / 1_000_000_000).toFixed(4),
-            winningSide,
-          });
-          setUserWinningShares(sharesInMist);
-          setSharesError(null);
+
+          // Verify on-chain shares (source of truth) - if already redeemed, on-chain will be 0
+          // market.outcome is guaranteed to be defined here due to the useEffect condition
+          const onChainShares = await checkOnChainShares(
+            market.id,
+            account.address,
+            market.outcome as boolean
+          );
+
+          if (cancelled) return;
+
+          // Only set shares if on-chain verification confirms they exist
+          // If on-chain is 0, shares have been redeemed
+          if (onChainShares > 0) {
+            console.log("[LMSRMarketCard] Winning shares:", {
+              raw: winningPosition.shares,
+              sharesInMist,
+              onChainShares,
+              sharesInSui: (sharesInMist / 1_000_000_000).toFixed(4),
+              winningSide,
+            });
+            setUserWinningShares(onChainShares);
+            setSharesError(null);
+          } else {
+            // On-chain shows 0, meaning already redeemed
+            console.log(
+              "[LMSRMarketCard] Shares already redeemed (on-chain: 0)"
+            );
+            setUserWinningShares(0);
+            setSharesError(null);
+          }
         } else {
           // No winning shares
           setUserWinningShares(0);
@@ -567,6 +637,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                 compact={true}
               />
 
+              {/* REDEEM UI COMMENTED OUT
               {userWinningShares !== null && userWinningShares > 0 && (
                 <div className="bg-gray-800/50 border border-gray-700/50 rounded-lg p-4">
                   <div className="flex items-center justify-between mb-3">
@@ -644,6 +715,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   </Button>
                 </div>
               )}
+              */}
             </div>
           ) : (
             <>
@@ -745,6 +817,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                 </div>
               )}
 
+              {/* Propose Resolution card commented out for now
               {canRequestResolution && (
                 <Button
                   onClick={handleRequestResolution}
@@ -762,6 +835,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
                   )}
                 </Button>
               )}
+              */}
 
               {isClosed && !market.isResolved && !canRequestResolution && (
                 <Card className="text-center py-3 px-4 bg-gray-800/50 border-gray-700/50">

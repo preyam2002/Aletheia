@@ -1,24 +1,18 @@
 import { EventId } from "@mysten/sui/client";
-import { MongoDB } from "./index";
-import { Collection } from "mongodb";
+import EventCursor from "../models/EventCursor";
 
-const CURSOR_COLLECTION = "cursor_tracker";
-
-class CursorDbClient extends MongoDB {
-  private cursorCollection: Collection;
-
-  constructor() {
-    super();
-    this.cursorCollection = this.cursorDB.collection(CURSOR_COLLECTION);
-  }
-
+class CursorDbClient {
   getLatestCursor = async (eventType: string): Promise<EventId | undefined> => {
-    const cursor = await this.cursorCollection.findOne({ id: eventType });
-    if (cursor && cursor.eventSeq && cursor.txDigest) {
-      return {
-        eventSeq: cursor.eventSeq,
-        txDigest: cursor.txDigest,
-      };
+    try {
+      const cursor = await EventCursor.findOne({ eventType });
+      if (cursor && cursor.eventSeq && cursor.txDigest) {
+        return {
+          eventSeq: cursor.eventSeq,
+          txDigest: cursor.txDigest,
+        };
+      }
+    } catch (error) {
+      console.error(`❌ Error fetching cursor for ${eventType}:`, error);
     }
     return undefined;
   };
@@ -27,15 +21,18 @@ class CursorDbClient extends MongoDB {
     eventType: string,
     cursor: EventId
   ): Promise<void> => {
-    const data = {
-      eventSeq: cursor.eventSeq,
-      txDigest: cursor.txDigest,
-    };
-    await this.cursorCollection.updateOne(
-      { id: eventType },
-      { $set: data },
-      { upsert: true }
-    );
+    try {
+      await EventCursor.findOneAndUpdate(
+        { eventType },
+        {
+          eventSeq: cursor.eventSeq,
+          txDigest: cursor.txDigest,
+        },
+        { upsert: true, new: true }
+      );
+    } catch (error) {
+      console.error(`❌ Error saving cursor for ${eventType}:`, error);
+    }
   };
 }
 

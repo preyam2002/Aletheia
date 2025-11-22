@@ -19,6 +19,7 @@ import {
   Calendar,
   User,
   Star,
+  Target,
 } from "lucide-react";
 import { useProbabilityHistory } from "@/hooks/useProbabilityHistory";
 import { CommentSection } from "@/components/CommentSection";
@@ -93,11 +94,13 @@ export default function GraphPage() {
   // User position state
   const [userYesShares, setUserYesShares] = useState<number>(0);
   const [userNoShares, setUserNoShares] = useState<number>(0);
+  const [userYesCost, setUserYesCost] = useState<number>(0);
+  const [userNoCost, setUserNoCost] = useState<number>(0);
   const [isLoadingPosition, setIsLoadingPosition] = useState(false);
 
   // Multi-outcome market state
   const [outcomeProbabilities, setOutcomeProbabilities] = useState<number[]>([]);
-  const [userOutcomeShares, setUserOutcomeShares] = useState<{ [key: number]: number }>({});
+  const [userOutcomeShares, setUserOutcomeShares] = useState<{ [key: number]: { shares: number, totalCost: number } }>({});
 
   const isFavorited = marketId ? isFavorite(marketId) : false;
 
@@ -151,6 +154,8 @@ export default function GraphPage() {
     if (!account || !marketId) {
       setUserYesShares(0);
       setUserNoShares(0);
+      setUserYesCost(0);
+      setUserNoCost(0);
       return;
     }
 
@@ -162,9 +167,10 @@ export default function GraphPage() {
 
       if (!response.ok) {
         if (response.status === 404) {
-          // User has no positions
           setUserYesShares(0);
           setUserNoShares(0);
+          setUserYesCost(0);
+          setUserNoCost(0);
           return;
         }
         throw new Error("Failed to fetch user position");
@@ -178,39 +184,74 @@ export default function GraphPage() {
 
       setUserYesShares(yesPosition?.shares || 0);
       setUserNoShares(noPosition?.shares || 0);
+      setUserYesCost(yesPosition?.totalCost || 0);
+      setUserNoCost(noPosition?.totalCost || 0);
     } catch (error) {
       console.error("Error fetching user position:", error);
       setUserYesShares(0);
       setUserNoShares(0);
+      setUserYesCost(0);
+      setUserNoCost(0);
     } finally {
       setIsLoadingPosition(false);
     }
   };
 
   const fetchOutcomeProbabilities = async () => {
-    if (!market || !isMultiOutcomeMarket || !market.outcomeCount) return;
+    if (!market || !isMultiOutcomeMarket) return;
+    
+    // Ensure outcome count is consistent
+    const outcomeCount = market.outcomeCount || market.outcomes?.length || 0;
+    if (!outcomeCount) return;
 
     try {
-      // FIXME: Backend doesn't currently store outcome-specific probabilities
-      // ProbabilitySnapshot model only stores probabilityYes/qYes/qNo for binary markets
-      // For now, use equal probability distribution as fallback
-      // TODO: Either:
-      //   1. Extend backend to store/calculate outcome-specific probabilities
-      //   2. Call the contract directly to get probabilities
-      //   3. Calculate from trades/positions stored in database
+      console.log(`Fetching probabilities for market ${marketId} (Expected outcomes: ${outcomeCount})`);
+      const response = await fetch(`${API_URL}/api/markets/${marketId}/probability/current`);
 
-      const equalProb = Math.round(10000 / market.outcomeCount);
-      setOutcomeProbabilities(Array(market.outcomeCount).fill(equalProb));
+      if (!response.ok) {
+        throw new Error(`Failed to fetch probabilities: ${response.statusText}`);
+      }
 
-      console.warn(
-        `Multi-outcome market probabilities not yet fetched from backend. Using equal distribution (${equalProb / 100}% each)`
-      );
+      const data = await response.json();
+      console.log("Raw probability data:", data);
+
+      // Check if we have multi-outcome probabilities
+      if (data.outcomeProbabilities && Array.isArray(data.outcomeProbabilities) && data.outcomeProbabilities.length > 0) {
+        const probs = data.outcomeProbabilities;
+        const sum = probs.reduce((a: number, b: number) => a + b, 0);
+        
+        console.log(`Validation: Length ${probs.length} vs ${outcomeCount}, Sum ${sum}`);
+
+        // Validate: Must have correct number of outcomes and sum to approx 100% (10000 basis points)
+        // Allow some tolerance for rounding (e.g., 9900 to 10100)
+        if (probs.length !== outcomeCount || sum < 9900 || sum > 10100) {
+          console.warn(`⚠️ Invalid probability data received (length: ${probs.length}, sum: ${sum}). Falling back to equal distribution.`);
+          const equalProb = Math.round(10000 / outcomeCount);
+          const fallbackProbs = Array(outcomeCount).fill(equalProb);
+          console.log("Setting fallback probabilities:", fallbackProbs);
+          setOutcomeProbabilities(fallbackProbs);
+        } else {
+          console.log("✅ Probability data valid. Setting state:", probs);
+          setOutcomeProbabilities(probs);
+        }
+      } else if (data.probabilityYes !== undefined) {
+        // Fallback for binary market data
+        console.warn(`Binary market data received for multi-outcome market. Using equal distribution.`);
+        const equalProb = Math.round(10000 / outcomeCount);
+        setOutcomeProbabilities(Array(outcomeCount).fill(equalProb));
+      } else {
+        // No probability data, use equal distribution
+        console.warn("No probability data found. Using equal distribution.");
+        const equalProb = Math.round(10000 / outcomeCount);
+        setOutcomeProbabilities(Array(outcomeCount).fill(equalProb));
+      }
     } catch (error) {
       console.error("Error fetching outcome probabilities:", error);
       // Set equal probability distribution as fallback
-      if (market.outcomeCount) {
-        const equalProb = Math.round(10000 / market.outcomeCount);
-        setOutcomeProbabilities(Array(market.outcomeCount).fill(equalProb));
+      if (outcomeCount) {
+        const equalProb = Math.round(10000 / outcomeCount);
+        setOutcomeProbabilities(Array(outcomeCount).fill(equalProb));
+        console.warn(`Using fallback equal probability distribution (${equalProb / 100}% each)`);
       }
     }
   };
@@ -240,11 +281,14 @@ export default function GraphPage() {
       const positions = data.positions || [];
 
       // Map outcome names to indices and build shares object
-      const sharesMap: { [key: number]: number } = {};
+      const sharesMap: { [key: number]: { shares: number, totalCost: number } } = {};
       positions.forEach((pos: any) => {
         const outcomeIndex = market.outcomes?.indexOf(pos.position);
         if (outcomeIndex !== undefined && outcomeIndex >= 0) {
-          sharesMap[outcomeIndex] = pos.shares || 0;
+          sharesMap[outcomeIndex] = {
+            shares: pos.shares || 0,
+            totalCost: pos.totalCost || 0
+          };
         }
       });
 
@@ -274,11 +318,34 @@ export default function GraphPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [market?.id, isMultiOutcomeMarket, account]);
 
-  const currentYes =
-    data.length > 0 ? data[data.length - 1].probabilityYes / 100 : 50;
-  const currentNo =
-    data.length > 0 ? (10000 - data[data.length - 1].probabilityYes) / 100 : 50;
-  const change24h = data.length > 1 ? (data[data.length - 1].probabilityYes - data[0].probabilityYes) / 100 : 0;
+  // Calculate current probabilities - handle both binary and multi-outcome markets
+  let currentYes = 50;
+  let currentNo = 50;
+  let change24h = 0;
+
+  if (data.length > 0) {
+    const lastData = data[data.length - 1];
+    if (isMultiOutcomeMarket && lastData.outcomeProbabilities && lastData.outcomeProbabilities.length > 0) {
+      // Multi-outcome: use first outcome as "YES" equivalent for display
+      currentYes = lastData.outcomeProbabilities[0] / 100;
+      currentNo = lastData.outcomeProbabilities.length > 1 
+        ? lastData.outcomeProbabilities[1] / 100 
+        : (100 - currentYes);
+      
+      // Calculate change from first data point
+      if (data.length > 1 && data[0].outcomeProbabilities && data[0].outcomeProbabilities.length > 0) {
+        const firstProb = data[0].outcomeProbabilities[0] / 100;
+        change24h = currentYes - firstProb;
+      }
+    } else if (lastData.probabilityYes !== undefined) {
+      // Binary market
+      currentYes = lastData.probabilityYes / 100;
+      currentNo = (10000 - lastData.probabilityYes) / 100;
+      change24h = data.length > 1 && data[0].probabilityYes !== undefined
+        ? (lastData.probabilityYes - data[0].probabilityYes) / 100
+        : 0;
+    }
+  }
 
   const isClosed = market ? Date.now() > market.closeTime : false;
   const isResolved = market?.isResolved || false;
@@ -666,69 +733,133 @@ export default function GraphPage() {
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {[
-                  {
-                    label: "YES Probability",
-                    value: `${currentYes.toFixed(1)}%`,
-                    change:
-                      change24h !== 0
-                        ? `${change24h > 0 ? "+" : ""}${change24h.toFixed(1)}%`
-                        : null,
-                    icon: TrendingUp,
-                    color: "text-green-500",
-                    bgColor: "bg-green-500/10",
-                  },
-                  {
-                    label: "NO Probability",
-                    value: `${currentNo.toFixed(1)}%`,
-                    icon: TrendingDown,
-                    color: "text-red-500",
-                    bgColor: "bg-red-500/10",
-                  },
-                  {
-                    label: "Data Points",
-                    value: data.length,
-                    icon: BarChart3,
-                    color: "text-blue-500",
-                    bgColor: "bg-blue-500/10",
-                  },
-                ].map((stat, index) => {
-                  const Icon = stat.icon;
-                  return (
+                {isMultiOutcomeMarket ? (
+                  <>
+                    {/* Multi-outcome: Show top 2 outcomes and Data Points */}
+                    {outcomeProbabilities
+                      .map((prob, index) => ({ prob, index, name: market.outcomes?.[index] || `Outcome ${index + 1}` }))
+                      .sort((a, b) => b.prob - a.prob)
+                      .slice(0, 2)
+                      .map((item, i) => (
+                        <motion.div
+                          key={item.index}
+                          initial={{ opacity: 0, scale: 0.9 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          transition={{
+                            duration: 0.4,
+                            delay: 0.2 + i * 0.1,
+                            ease: [0.22, 1, 0.36, 1] as any,
+                          }}
+                        >
+                          <div className="p-4 rounded-lg transition-all duration-300 border border-border/50">
+                            <div className="flex items-center justify-between mb-3">
+                              <span className="text-sm text-muted-foreground truncate max-w-[120px]" title={item.name}>
+                                {item.name}
+                              </span>
+                              <div className={`p-2 rounded-lg bg-primary/10`}>
+                                <Target className="w-4 h-4 text-primary" />
+                              </div>
+                            </div>
+                            <div className="text-3xl font-bold text-primary">
+                              {(item.prob / 100).toFixed(1)}%
+                            </div>
+                          </div>
+                        </motion.div>
+                      ))}
+                    
+                    {/* Data Points (3rd box) */}
                     <motion.div
-                      key={stat.label}
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{
                         duration: 0.4,
-                        delay: 0.2 + index * 0.1,
+                        delay: 0.4,
                         ease: [0.22, 1, 0.36, 1] as any,
                       }}
                     >
                       <div className="p-4 rounded-lg transition-all duration-300 border border-border/50">
                         <div className="flex items-center justify-between mb-3">
                           <span className="text-sm text-muted-foreground">
-                            {stat.label}
+                            Data Points
                           </span>
-                          <div className={`p-2 rounded-lg ${stat.bgColor}`}>
-                            <Icon className={`w-4 h-4 ${stat.color}`} />
+                          <div className="p-2 rounded-lg bg-blue-500/10">
+                            <BarChart3 className="w-4 h-4 text-blue-500" />
                           </div>
                         </div>
-                        <div className={`text-3xl font-bold ${stat.color}`}>
-                          {stat.value}
+                        <div className="text-3xl font-bold text-blue-500">
+                          {data.length}
                         </div>
-                        {stat.change && (
-                          <Badge
-                            variant={change24h > 0 ? "default" : "destructive"}
-                            className="mt-2"
-                          >
-                            {stat.change} change
-                          </Badge>
-                        )}
                       </div>
                     </motion.div>
-                  );
-                })}
+                  </>
+                ) : (
+                  // Binary Market Display
+                  [
+                    {
+                      label: "YES Probability",
+                      value: `${currentYes.toFixed(1)}%`,
+                      change:
+                        change24h !== 0
+                          ? `${change24h > 0 ? "+" : ""}${change24h.toFixed(1)}%`
+                          : null,
+                      icon: TrendingUp,
+                      color: "text-green-500",
+                      bgColor: "bg-green-500/10",
+                    },
+                    {
+                      label: "NO Probability",
+                      value: `${currentNo.toFixed(1)}%`,
+                      change: null, // Only show change on YES for simplicity or calculate for NO too
+                      icon: TrendingDown,
+                      color: "text-red-500",
+                      bgColor: "bg-red-500/10",
+                    },
+                    {
+                      label: "Data Points",
+                      value: data.length,
+                      change: null,
+                      icon: BarChart3,
+                      color: "text-blue-500",
+                      bgColor: "bg-blue-500/10",
+                    },
+                  ].map((stat, index) => {
+                    const Icon = stat.icon;
+                    return (
+                      <motion.div
+                        key={stat.label}
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{
+                          duration: 0.4,
+                          delay: 0.2 + index * 0.1,
+                          ease: [0.22, 1, 0.36, 1] as any,
+                        }}
+                      >
+                        <div className="p-4 rounded-lg transition-all duration-300 border border-border/50">
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="text-sm text-muted-foreground">
+                              {stat.label}
+                            </span>
+                            <div className={`p-2 rounded-lg ${stat.bgColor}`}>
+                              <Icon className={`w-4 h-4 ${stat.color}`} />
+                            </div>
+                          </div>
+                          <div className={`text-3xl font-bold ${stat.color}`}>
+                            {stat.value}
+                          </div>
+                          {stat.change && (
+                            <Badge
+                              variant={change24h > 0 ? "default" : "destructive"}
+                              className="mt-2"
+                            >
+                              {stat.change} change
+                            </Badge>
+                          )}
+                        </div>
+                      </motion.div>
+                    );
+                  })
+                )}
               </div>
             </CardContent>
           </Card>
@@ -755,45 +886,242 @@ export default function GraphPage() {
                     <Spinner size="md" />
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-lg border border-green-500/30 bg-green-500/5">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-muted-foreground">
-                          YES Shares
-                        </span>
-                        <Badge variant="default" className="bg-green-600">
-                          YES
-                        </Badge>
-                      </div>
-                      <div className="text-2xl font-bold text-green-500">
-                        {formatSuiAmount(userYesShares * (currentYes / 100))} SUI
-                      </div>
-                      {userYesShares > 0 && (
-                        <div className="text-sm text-muted-foreground mt-1">
-                          {formatSuiAmount(userYesShares)} shares
+                  isMultiOutcomeMarket ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {Object.entries(userOutcomeShares).map(([indexStr, position]) => {
+                      const index = parseInt(indexStr);
+                      const outcomeName = market.outcomes?.[index] || `Outcome ${index + 1}`;
+                      const shares = position.shares;
+                      const totalCost = position.totalCost;
+                      const currentProbability = (outcomeProbabilities[index] || 0) / 100;
+                      const currentValue = shares * (currentProbability / 100);
+                      const profitLoss = currentValue - totalCost;
+                      const profitLossPercent = totalCost > 0 ? (profitLoss / totalCost) * 100 : 0;
+                      
+                      // Simple color cycling for border/bg
+                      const colors = [
+                        "border-blue-500/30 bg-blue-500/5",
+                        "border-purple-500/30 bg-purple-500/5",
+                        "border-orange-500/30 bg-orange-500/5",
+                        "border-pink-500/30 bg-pink-500/5",
+                        "border-cyan-500/30 bg-cyan-500/5",
+                      ];
+                      const colorClass = colors[index % colors.length];
+                      // Extract base color for text (e.g., text-blue-600)
+                      const baseColor = colorClass.includes("blue") ? "text-blue-600" : 
+                                       colorClass.includes("purple") ? "text-purple-600" :
+                                       colorClass.includes("orange") ? "text-orange-600" :
+                                       colorClass.includes("pink") ? "text-pink-600" : "text-cyan-600";
+
+                      return (
+                        <div key={index} className={`rounded-lg border ${colorClass} overflow-hidden`}>
+                          <div className={`px-4 py-3 border-b ${colorClass.split(' ')[0].replace('/30', '/20')} bg-white/5`}>
+                            <div className="flex items-center justify-between">
+                              <h3 className="font-semibold text-base truncate max-w-[150px]" title={outcomeName}>
+                                {outcomeName}
+                              </h3>
+                              <div className="text-right">
+                                <div className="text-xs text-muted-foreground">Probability</div>
+                                <div className={`text-lg font-bold ${baseColor}`}>
+                                  {currentProbability.toFixed(1)}%
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="p-4">
+                            {shares > 0 ? (
+                              <div className="space-y-4">
+                                {/* Current Value - Main Display */}
+                                <div className="bg-white/50 dark:bg-white/5 rounded-lg p-3">
+                                  <div className="text-xs text-muted-foreground mb-1 font-medium">CURRENT VALUE</div>
+                                  <div className={`text-3xl font-bold ${baseColor}`}>
+                                    {formatSuiAmount(currentValue)} <span className="text-base text-muted-foreground">SUI</span>
+                                  </div>
+                                </div>
+
+                                {/* P/L */}
+                                {totalCost > 0 && (
+                                  <div>
+                                    <div className="text-xs text-muted-foreground font-medium mb-1">PROFIT / LOSS</div>
+                                    <div className="flex items-baseline gap-2">
+                                      <span className={`text-xl font-bold ${profitLoss >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                        {profitLoss >= 0 ? '+' : ''}{formatSuiAmount(profitLoss)}
+                                      </span>
+                                      <span className={`text-sm ${profitLoss >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                        ({profitLossPercent.toFixed(1)}%)
+                                      </span>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Details Grid */}
+                                <div className={`grid grid-cols-2 gap-3 pt-2 border-t ${colorClass.split(' ')[0].replace('/30', '/20')}`}>
+                                  <div>
+                                    <div className="text-xs text-muted-foreground mb-1 font-medium">SHARES HELD</div>
+                                    <div className="text-sm font-medium">{formatSuiAmount(shares)}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-xs text-muted-foreground mb-1 font-medium">INVESTED</div>
+                                    <div className="text-sm font-medium">{formatSuiAmount(totalCost)} SUI</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-xs text-muted-foreground mb-1 font-medium">AVG ENTRY</div>
+                                    <div className="text-sm font-medium">{formatSuiAmount(totalCost / shares)}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-xs text-muted-foreground mb-1 font-medium">CURRENT PRICE</div>
+                                    <div className="text-sm font-medium">{(currentProbability / 100).toFixed(4)}</div>
+                                  </div>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="py-8 text-center text-muted-foreground">
+                                <div className="text-sm">No shares held</div>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      )}
+                      );
+                    })}
+                    {Object.keys(userOutcomeShares).length === 0 && (
+                      <div className="col-span-full text-center py-8 text-muted-foreground">
+                        You don't have any positions in this market yet.
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* YES Position Card */}
+                    <div className="rounded-lg border border-green-500/30 bg-green-500/5 overflow-hidden">
+                      <div className="bg-green-600/10 px-4 py-3 border-b border-green-500/20">
+                        <div className="flex items-center justify-between">
+                          <h3 className="font-semibold text-base">YES Position</h3>
+                          <div className="text-right">
+                            <div className="text-xs text-muted-foreground">Probability</div>
+                            <div className="text-lg font-bold text-green-600">{(currentYes).toFixed(1)}%</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="p-4">
+                        {userYesShares > 0 ? (
+                          <div className="space-y-4">
+                            {/* Current Value - Main Display */}
+                            <div className="bg-white/50 dark:bg-white/5 rounded-lg p-3">
+                              <div className="text-xs text-muted-foreground mb-1 font-medium">CURRENT VALUE</div>
+                              <div className="text-3xl font-bold text-green-600">
+                                {formatSuiAmount(userYesShares * (currentYes / 100))} <span className="text-base text-muted-foreground">SUI</span>
+                              </div>
+                            </div>
+
+                            {/* P/L */}
+                            {userYesCost > 0 && (
+                              <div>
+                                <div className="text-xs text-muted-foreground font-medium mb-1">PROFIT / LOSS</div>
+                                <div className="flex items-baseline gap-2">
+                                  <span className={`text-xl font-bold ${(userYesShares * (currentYes / 100)) - userYesCost >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                    {(userYesShares * (currentYes / 100)) - userYesCost >= 0 ? '+' : ''}{formatSuiAmount((userYesShares * (currentYes / 100)) - userYesCost)}
+                                  </span>
+                                  <span className={`text-sm ${(userYesShares * (currentYes / 100)) - userYesCost >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                    ({userYesCost > 0 ? (((userYesShares * (currentYes / 100)) - userYesCost) / userYesCost * 100).toFixed(1) : '0'}%)
+                                  </span>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Details Grid */}
+                            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-green-500/20">
+                              <div>
+                                <div className="text-xs text-muted-foreground mb-1 font-medium">SHARES HELD</div>
+                                <div className="text-sm font-medium">{formatSuiAmount(userYesShares)}</div>
+                              </div>
+                              <div>
+                                <div className="text-xs text-muted-foreground mb-1 font-medium">INVESTED</div>
+                                <div className="text-sm font-medium">{formatSuiAmount(userYesCost)} SUI</div>
+                              </div>
+                              <div>
+                                <div className="text-xs text-muted-foreground mb-1 font-medium">AVG ENTRY</div>
+                                <div className="text-sm font-medium">{userYesShares > 0 ? formatSuiAmount(userYesCost / userYesShares) : '0'}</div>
+                              </div>
+                              <div>
+                                <div className="text-xs text-muted-foreground mb-1 font-medium">CURRENT PRICE</div>
+                                <div className="text-sm font-medium">{(currentYes / 100).toFixed(4)}</div>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="py-8 text-center text-muted-foreground">
+                            <div className="text-sm">No YES shares held</div>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="p-4 rounded-lg border border-red-500/30 bg-red-500/5">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-muted-foreground">
-                          NO Shares
-                        </span>
-                        <Badge variant="destructive" className="bg-red-600">
-                          NO
-                        </Badge>
-                      </div>
-                      <div className="text-2xl font-bold text-red-500">
-                        {formatSuiAmount(userNoShares * (currentNo / 100))} SUI
-                      </div>
-                      {userNoShares > 0 && (
-                        <div className="text-sm text-muted-foreground mt-1">
-                          {formatSuiAmount(userNoShares)} shares
+                    {/* NO Position Card */}
+                    <div className="rounded-lg border border-red-500/30 bg-red-500/5 overflow-hidden">
+                      <div className="bg-red-600/10 px-4 py-3 border-b border-red-500/20">
+                        <div className="flex items-center justify-between">
+                          <h3 className="font-semibold text-base">NO Position</h3>
+                          <div className="text-right">
+                            <div className="text-xs text-muted-foreground">Probability</div>
+                            <div className="text-lg font-bold text-red-600">{(currentNo).toFixed(1)}%</div>
+                          </div>
                         </div>
-                      )}
+                      </div>
+                      <div className="p-4">
+                        {userNoShares > 0 ? (
+                          <div className="space-y-4">
+                            {/* Current Value - Main Display */}
+                            <div className="bg-white/50 dark:bg-white/5 rounded-lg p-3">
+                              <div className="text-xs text-muted-foreground mb-1 font-medium">CURRENT VALUE</div>
+                              <div className="text-3xl font-bold text-red-600">
+                                {formatSuiAmount(userNoShares * (currentNo / 100))} <span className="text-base text-muted-foreground">SUI</span>
+                              </div>
+                            </div>
+
+                            {/* P/L */}
+                            {userNoCost > 0 && (
+                              <div>
+                                <div className="text-xs text-muted-foreground font-medium mb-1">PROFIT / LOSS</div>
+                                <div className="flex items-baseline gap-2">
+                                  <span className={`text-xl font-bold ${(userNoShares * (currentNo / 100)) - userNoCost >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                    {(userNoShares * (currentNo / 100)) - userNoCost >= 0 ? '+' : ''}{formatSuiAmount((userNoShares * (currentNo / 100)) - userNoCost)}
+                                  </span>
+                                  <span className={`text-sm ${(userNoShares * (currentNo / 100)) - userNoCost >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                    ({userNoCost > 0 ? (((userNoShares * (currentNo / 100)) - userNoCost) / userNoCost * 100).toFixed(1) : '0'}%)
+                                  </span>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Details Grid */}
+                            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-red-500/20">
+                              <div>
+                                <div className="text-xs text-muted-foreground mb-1 font-medium">SHARES HELD</div>
+                                <div className="text-sm font-medium">{formatSuiAmount(userNoShares)}</div>
+                              </div>
+                              <div>
+                                <div className="text-xs text-muted-foreground mb-1 font-medium">INVESTED</div>
+                                <div className="text-sm font-medium">{formatSuiAmount(userNoCost)} SUI</div>
+                              </div>
+                              <div>
+                                <div className="text-xs text-muted-foreground mb-1 font-medium">AVG ENTRY</div>
+                                <div className="text-sm font-medium">{userNoShares > 0 ? formatSuiAmount(userNoCost / userNoShares) : '0'}</div>
+                              </div>
+                              <div>
+                                <div className="text-xs text-muted-foreground mb-1 font-medium">CURRENT PRICE</div>
+                                <div className="text-sm font-medium">{(currentNo / 100).toFixed(4)}</div>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="py-8 text-center text-muted-foreground">
+                            <div className="text-sm">No NO shares held</div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
+                  )
                 )}
               </CardContent>
             </Card>
@@ -809,8 +1137,9 @@ export default function GraphPage() {
             className="mb-6"
           >
             {isBinaryMarket ? (
-              /* Binary Market Trading UI */
-              <Card className="shadow-xl2xl transition-shadow duration-300">
+              <>
+                {/* Binary Market Trading UI */}
+                <Card className="shadow-xl2xl transition-shadow duration-300">
                 <CardHeader>
                   <CardTitle className="text-xl md:text-2xl font-bold">
                     Place a Trade
@@ -871,9 +1200,11 @@ export default function GraphPage() {
                   </div>
                 </CardContent>
               </Card>
+              </>
             ) : (
-              /* Multi-Outcome Market Trading UI */
-              <MultiOutcomeTradingPanel
+              <>
+                {/* Multi-Outcome Market Trading UI */}
+                <MultiOutcomeTradingPanel
                 market={{
                   marketId: market.id,
                   outcomes: market.outcomes || [],
@@ -882,13 +1213,14 @@ export default function GraphPage() {
                   closeTime: market.closeTime,
                 }}
                 probabilities={outcomeProbabilities}
-                userShares={userOutcomeShares}
+                userShares={Object.fromEntries(Object.entries(userOutcomeShares).map(([k, v]) => [k, v.shares]))}
                 onRefresh={() => {
                   fetchMarket();
                   fetchOutcomeProbabilities();
                   fetchMultiOutcomeUserPositions();
                 }}
               />
+              </>
             )}
           </motion.div>
         )}
@@ -993,6 +1325,7 @@ export default function GraphPage() {
                   <EarlyResolutionButton
                     marketId={marketId}
                     marketStatement={market.statement}
+                    resolveTime={market.resolveTime}
                     disabled={!account}
                   />
                 </div>
@@ -1026,7 +1359,13 @@ export default function GraphPage() {
           transition={{ duration: 0.5, delay: 0.4 }}
           className="mb-6"
         >
-          <ProbabilityGraph marketId={marketId} data={data} loading={historyLoading} />
+          <ProbabilityGraph 
+            marketId={marketId} 
+            data={data} 
+            loading={historyLoading}
+            outcomes={market.outcomes}
+            outcomeCount={market.outcomeCount}
+          />
         </motion.div>
 
         {/* AI Market Advice */}

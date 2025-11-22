@@ -461,6 +461,7 @@ export function MarketCard({ market }: MarketCardProps) {
               </p>
             </div>
 
+            {/* REDEEM UI COMMENTED OUT
             {(yesBalanceSui > 0 || noBalanceSui > 0) && (
               <div className="mt-4 space-y-2">
                 {market.outcome === true && yesBalanceSui > 0 && (
@@ -499,6 +500,7 @@ export function MarketCard({ market }: MarketCardProps) {
                 )}
               </div>
             )}
+            */}
           </div>
         ) : (
           <>

@@ -4,9 +4,14 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
 
 export interface ProbabilitySnapshot {
   timestamp: number;
-  probabilityYes: number;
-  qYes: number;
-  qNo: number;
+  // Binary market fields (for backward compatibility)
+  probabilityYes?: number;
+  qYes?: number;
+  qNo?: number;
+  // Multi-outcome market fields
+  outcomeProbabilities?: number[]; // Array of probabilities in basis points (0-10000) for each outcome
+  outcomeShares?: number[]; // Array of share quantities for each outcome
+  outcomeCount?: number; // Number of outcomes for this market
 }
 
 export function useProbabilityHistory(marketId: string, limit: number = 100) {

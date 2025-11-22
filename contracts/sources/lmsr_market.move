@@ -752,6 +752,72 @@ public fun get_market_fees_paid(market: &LMSRMarket): u64 {
     market.total_fees_paid
 }
 
+/// Calculate the actual refund value if a user sells all their shares of an outcome
+/// This uses the LMSR cost function to determine fair value
+/// Returns: (refund_before_fee, fee, refund_after_fee)
+public fun calculate_position_refund(
+    market: &LMSRMarket,
+    user: address,
+    outcome_index: u64,
+): (u64, u64, u64) {
+    assert!(outcome_index < market.outcome_count, EInvalidOutcome);
+
+    // Get user's current shares
+    let user_shares = get_user_shares(market, user, outcome_index);
+
+    if (user_shares == 0) {
+        return (0, 0, 0)
+    };
+
+    // Calculate current cost C(q)
+    let current_cost = calculate_lmsr_cost(market);
+
+    // Calculate cost after removing user's shares C(q - user_shares)
+    let new_shares = *vec_map::get(&market.outcome_shares, &outcome_index) - user_shares;
+    let mut mut_outcome_shares = market.outcome_shares;
+    vec_map::remove(&mut mut_outcome_shares, &outcome_index);
+    vec_map::insert(&mut mut_outcome_shares, outcome_index, new_shares);
+
+    let new_cost = calculate_lmsr_cost_with_shares(market, &mut_outcome_shares);
+    let refund_before_fee = if (current_cost > new_cost) {
+        current_cost - new_cost
+    } else {
+        1
+    };
+
+    // Calculate fee
+    let fee = protocol_treasury::calculate_fee(refund_before_fee);
+    let refund_after_fee = if (refund_before_fee > fee) {
+        refund_before_fee - fee
+    } else {
+        0
+    };
+
+    (refund_before_fee, fee, refund_after_fee)
+}
+
+/// Get the position value for a user's shares of an outcome (after fees)
+public fun get_position_value(
+    market: &LMSRMarket,
+    user: address,
+    outcome_index: u64,
+): u64 {
+    let (_before_fee, _fee, after_fee) = calculate_position_refund(market, user, outcome_index);
+    after_fee
+}
+
+/// Get all position values for a user in a binary market
+/// Returns: (yes_value, no_value) both after fees
+public fun get_binary_position_values(
+    market: &LMSRMarket,
+    user: address,
+): (u64, u64) {
+    assert!(market.outcome_count == 2, EInvalidOutcome);
+    let yes_value = get_position_value(market, user, 0);
+    let no_value = get_position_value(market, user, 1);
+    (yes_value, no_value)
+}
+
 // Test helpers
 #[test_only]
 public fun market_balance_for_testing(market: &LMSRMarket): u64 {

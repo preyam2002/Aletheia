@@ -32,6 +32,7 @@ export interface Market {
   outcomes?: string[];
   outcomeCount?: number;
   winningOutcomeIndex?: number;
+  outcomeProbabilities?: number[]; // For multi-outcome markets
 }
 
 interface BackendMarket {
@@ -58,9 +59,11 @@ interface BackendMarket {
 }
 
 interface ProbabilityData {
-  probabilityYes: number;
-  qYes: number;
-  qNo: number;
+  probabilityYes?: number;
+  qYes?: number;
+  qNo?: number;
+  outcomeProbabilities?: number[];
+  outcomeCount?: number;
 }
 
 export function useMarkets() {
@@ -112,14 +115,24 @@ export function useMarkets() {
               probabilityData = await probResponse.json();
             } else {
               // Fallback to 50/50 if no probability data yet
-              probabilityData = {
-                probabilityYes: 5000,
-                qYes: 0,
-                qNo: 0,
-              };
+              if (market.outcomeCount && market.outcomeCount > 2) {
+                // Multi-outcome market fallback
+                const equalProb = Math.round(10000 / market.outcomeCount);
+                probabilityData = {
+                  outcomeProbabilities: Array(market.outcomeCount).fill(equalProb),
+                  outcomeCount: market.outcomeCount,
+                };
+              } else {
+                // Binary market fallback
+                probabilityData = {
+                  probabilityYes: 5000,
+                  qYes: 0,
+                  qNo: 0,
+                };
+              }
             }
 
-            return {
+            const marketData: Market = {
               id: market.marketId,
               statement: market.statement,
               creator: market.creator,
@@ -128,11 +141,11 @@ export function useMarkets() {
               resolveTime: market.resolveTime,
               walrusCid: market.walrusCid,
               liquidityParam: market.liquidityParam,
-              qYes: probabilityData.qYes,
-              qNo: probabilityData.qNo,
+              qYes: probabilityData.qYes || 0,
+              qNo: probabilityData.qNo || 0,
               isResolved: market.isResolved,
               outcome: market.outcome,
-              probabilityYes: probabilityData.probabilityYes,
+              probabilityYes: probabilityData.probabilityYes || 5000,
               category: market.category,
               privacyMode: market.privacyMode,
               sealEnabled: market.sealEnabled,
@@ -143,13 +156,22 @@ export function useMarkets() {
               outcomes: market.outcomes,
               outcomeCount: market.outcomeCount,
               winningOutcomeIndex: market.winningOutcomeIndex,
+              outcomeProbabilities: probabilityData.outcomeProbabilities,
             };
+
+            return marketData;
           } catch (err) {
             console.warn(
               `Failed to fetch probability for market ${market.marketId}:`,
               err
             );
             // Return market with default probability
+            let defaultOutcomeProbabilities: number[] | undefined;
+            if (market.outcomeCount && market.outcomeCount > 2) {
+              const equalProb = Math.round(10000 / market.outcomeCount);
+              defaultOutcomeProbabilities = Array(market.outcomeCount).fill(equalProb);
+            }
+
             return {
               id: market.marketId,
               statement: market.statement,
@@ -174,6 +196,7 @@ export function useMarkets() {
               outcomes: market.outcomes,
               outcomeCount: market.outcomeCount,
               winningOutcomeIndex: market.winningOutcomeIndex,
+              outcomeProbabilities: defaultOutcomeProbabilities,
             };
           }
         })

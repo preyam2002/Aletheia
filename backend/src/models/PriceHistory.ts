@@ -2,8 +2,12 @@ import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IPriceHistory extends Document {
   marketId: string;
-  probabilityYes: number; // in basis points (0-10000)
-  probabilityNo: number; // in basis points (0-10000)
+  // Binary market fields
+  probabilityYes?: number; // in basis points (0-10000)
+  probabilityNo?: number; // in basis points (0-10000)
+  // Multi-outcome market fields
+  outcomeProbabilities?: number[]; // Array of probabilities for each outcome
+  outcomeCount?: number; // Number of outcomes
   volume24h: number;
   trades24h: number;
   liquidity: number;
@@ -13,8 +17,10 @@ export interface IPriceHistory extends Document {
 const PriceHistorySchema = new Schema<IPriceHistory>(
   {
     marketId: { type: String, required: true, index: true },
-    probabilityYes: { type: Number, required: true },
-    probabilityNo: { type: Number, required: true },
+    probabilityYes: { type: Number },
+    probabilityNo: { type: Number },
+    outcomeProbabilities: { type: [Number] },
+    outcomeCount: { type: Number },
     volume24h: { type: Number, default: 0 },
     trades24h: { type: Number, default: 0 },
     liquidity: { type: Number, default: 0 },

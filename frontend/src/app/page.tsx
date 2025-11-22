@@ -41,6 +41,8 @@ export default function Home() {
     RecommendedMarket[]
   >([]);
   const [isCreatingQuickMarket, setIsCreatingQuickMarket] = useState(false);
+  const [isCreatingMultiOutcomeMarket, setIsCreatingMultiOutcomeMarket] =
+    useState(false);
 
   useEffect(() => {
     if (account?.address) {
@@ -121,6 +123,79 @@ export default function Home() {
       console.error("Error in quick market creation:", error);
       showToast("Failed to create quick market: " + error.message, "error");
       setIsCreatingQuickMarket(false);
+    }
+  };
+
+  const createQuickMultiOutcomeMarket = async () => {
+    if (!account) {
+      showToast("Please connect your wallet first", "error");
+      return;
+    }
+
+    setIsCreatingMultiOutcomeMarket(true);
+
+    try {
+      // Default values: b=1, sui=2, 3 outcomes
+      const now = Date.now();
+      const closeTime = now + 10 * 60 * 1000; // 10 minutes from now
+      const resolveTime = now + 15 * 60 * 1000; // 15 minutes from now
+      const testStatement = `Quick Multi-Outcome Market ${new Date().toLocaleString()}`;
+      const testWalrusCid = "quick-multi-market-" + Date.now();
+      const liquidityParam = Math.floor(1 * 1_000_000_000); // b = 1 SUI = 1,000,000,000 MIST
+      const fundingSUI = 2_500_000_000; // 2 SUI
+      const outcomes = ["Option A", "Option B", "Option C"]; // Default 3 outcomes
+
+      const tx = new Transaction();
+      const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(fundingSUI)]);
+
+      // Set gas budget before moveCall to prevent automatic budget calculation issues
+      tx.setGasBudget(20_000_000); // 0.02 SUI
+
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_market::create_market`,
+        arguments: [
+          tx.pure.string(testStatement),
+          tx.pure.vector("string", outcomes),
+          tx.pure.u64(closeTime),
+          tx.pure.u64(resolveTime),
+          tx.pure.string(testWalrusCid),
+          tx.pure.u64(liquidityParam),
+          fundingCoin,
+        ],
+      });
+
+      signAndExecute(
+        { transaction: tx },
+        {
+          onSuccess: (result) => {
+            console.log("Quick multi-outcome market created:", result);
+            showToast(
+              "Quick multi-outcome market created successfully! 🎉",
+              "success"
+            );
+            setIsCreatingMultiOutcomeMarket(false);
+            // Refresh the page or markets list after a short delay
+            setTimeout(() => {
+              window.location.reload();
+            }, 2000);
+          },
+          onError: (error) => {
+            console.error("Error creating quick multi-outcome market:", error);
+            showToast(
+              "Error creating quick multi-outcome market: " + error.message,
+              "error"
+            );
+            setIsCreatingMultiOutcomeMarket(false);
+          },
+        }
+      );
+    } catch (error: any) {
+      console.error("Error in quick multi-outcome market creation:", error);
+      showToast(
+        "Failed to create quick multi-outcome market: " + error.message,
+        "error"
+      );
+      setIsCreatingMultiOutcomeMarket(false);
     }
   };
 
@@ -237,6 +312,28 @@ export default function Home() {
                       ⚡ QUICK MARKET (b=1, sui=1)
                     </span>
                     <span className="sm:hidden">⚡ QUICK MARKET</span>
+                  </>
+                )}
+              </Button>
+              <Button
+                onClick={createQuickMultiOutcomeMarket}
+                disabled={!account || isCreatingMultiOutcomeMarket}
+                size="lg"
+                variant="outline"
+                className="w-full sm:w-auto text-xs sm:text-sm"
+              >
+                {isCreatingMultiOutcomeMarket ? (
+                  <span className="flex items-center gap-2 justify-center">
+                    <Spinner size="sm" />
+                    <span className="hidden xs:inline">Creating...</span>
+                    <span className="xs:hidden">...</span>
+                  </span>
+                ) : (
+                  <>
+                    <span className="hidden sm:inline">
+                      🎯 QUICK MULTI-OUTCOME (3 options)
+                    </span>
+                    <span className="sm:hidden">🎯 MULTI-OUTCOME</span>
                   </>
                 )}
               </Button>

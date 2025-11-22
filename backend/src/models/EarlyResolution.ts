@@ -88,6 +88,7 @@ const EarlyResolutionSchema = new Schema<IEarlyResolution>(
 // Indexes
 EarlyResolutionSchema.index({ marketId: 1, status: 1 });
 EarlyResolutionSchema.index({ requester: 1, createdAt: -1 });
+EarlyResolutionSchema.index({ status: 1, createdAt: -1 }); // For pending early resolutions query
 
 export const EarlyResolution = mongoose.model<IEarlyResolution>(
   'EarlyResolution',

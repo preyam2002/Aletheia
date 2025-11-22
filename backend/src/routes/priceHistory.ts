@@ -53,15 +53,25 @@ router.get('/:marketId', async (req, res) => {
           .lean(),
       ]);
       if (market && latestProb) {
-        const snapshot = {
+        // Handle both binary and multi-outcome markets
+        let snapshot: any = {
           marketId,
-          probabilityYes: latestProb.probabilityYes,
-          probabilityNo: 10000 - latestProb.probabilityYes,
           volume24h: 0,
           trades24h: 0,
           liquidity: market.liquidityParam || 0,
           timestamp: market.createdAt || new Date(),
         };
+
+        if (latestProb.outcomeProbabilities && latestProb.outcomeProbabilities.length > 0) {
+          // Multi-outcome market
+          snapshot.outcomeProbabilities = latestProb.outcomeProbabilities;
+          snapshot.outcomeCount = latestProb.outcomeCount;
+        } else {
+          // Binary market (backward compatible)
+          snapshot.probabilityYes = latestProb.probabilityYes || 5000;
+          snapshot.probabilityNo = 10000 - (latestProb.probabilityYes || 5000);
+        }
+
         return res.json([snapshot]);
       }
     }
@@ -104,15 +114,26 @@ router.post('/snapshot/:marketId', async (req, res) => {
       return res.status(404).json({ error: 'No probability data found for market' });
     }
 
-    const snapshot = new PriceHistory({
+    // Handle both binary and multi-outcome markets
+    let snapshotData: any = {
       marketId,
-      probabilityYes: latestProb.probabilityYes,
-      probabilityNo: 10000 - latestProb.probabilityYes,
       volume24h,
       trades24h,
       liquidity: market.liquidityParam || 0,
       timestamp: new Date(),
-    });
+    };
+
+    if (latestProb.outcomeProbabilities && latestProb.outcomeProbabilities.length > 0) {
+      // Multi-outcome market
+      snapshotData.outcomeProbabilities = latestProb.outcomeProbabilities;
+      snapshotData.outcomeCount = latestProb.outcomeCount;
+    } else {
+      // Binary market (backward compatible)
+      snapshotData.probabilityYes = latestProb.probabilityYes || 5000;
+      snapshotData.probabilityNo = 10000 - (latestProb.probabilityYes || 5000);
+    }
+
+    const snapshot = new PriceHistory(snapshotData);
 
     await snapshot.save();
 
@@ -152,15 +173,26 @@ router.post('/snapshot-all', async (req, res) => {
       const volume24h = recentTrades.reduce((sum: number, trade) => sum + (trade.cost || 0), 0);
       const trades24h = recentTrades.length;
 
-      const snapshot = new PriceHistory({
+      // Handle both binary and multi-outcome markets
+      let snapshotData: any = {
         marketId: market.marketId,
-        probabilityYes: latestProb.probabilityYes,
-        probabilityNo: 10000 - latestProb.probabilityYes,
         volume24h,
         trades24h,
         liquidity: market.liquidityParam || 0,
         timestamp: new Date(),
-      });
+      };
+
+      if (latestProb.outcomeProbabilities && latestProb.outcomeProbabilities.length > 0) {
+        // Multi-outcome market
+        snapshotData.outcomeProbabilities = latestProb.outcomeProbabilities;
+        snapshotData.outcomeCount = latestProb.outcomeCount;
+      } else {
+        // Binary market (backward compatible)
+        snapshotData.probabilityYes = latestProb.probabilityYes || 5000;
+        snapshotData.probabilityNo = 10000 - (latestProb.probabilityYes || 5000);
+      }
+
+      const snapshot = new PriceHistory(snapshotData);
 
       await snapshot.save();
       snapshots.push(snapshot);

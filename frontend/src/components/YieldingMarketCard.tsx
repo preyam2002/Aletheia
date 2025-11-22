@@ -43,7 +43,7 @@ export function YieldingMarketCard({ market }: YieldingMarketCardProps) {
   const exampleYield = calculatePotentialYield(exampleBet);
 
   return (
-    <Link href={`/market/${market.marketId}`} className="h-full">
+    <Link href={`/graph/${market.marketId}`} className="h-full">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}

@@ -192,22 +192,37 @@ router.get('/pending/oracle/:oracleId', async (req, res) => {
   try {
     const { oracleId } = req.params;
 
-    // Find all voting early resolutions
-    const votingResolutions = await EarlyResolution.find({ status: 'voting' })
-      .sort({ createdAt: -1 });
-
-    // Filter out ones the oracle has already voted on
-    const pendingVotes = [];
-    for (const resolution of votingResolutions) {
-      const hasVoted = await EarlyResolutionVote.findOne({
-        earlyResolutionId: resolution._id,
-        oracleId,
-      });
-
-      if (!hasVoted) {
-        pendingVotes.push(resolution);
-      }
-    }
+    // Use aggregation pipeline to get voting resolutions and filter by oracle votes in a single query
+    const pendingVotes = await EarlyResolution.aggregate([
+      // Match voting resolutions
+      { $match: { status: 'voting' } },
+      // Left join with votes to find if this oracle voted
+      {
+        $lookup: {
+          from: 'earlyresolutionvotes',
+          let: { resolutionId: '$_id' },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ['$earlyResolutionId', '$$resolutionId'] },
+                    { $eq: ['$oracleId', oracleId] },
+                  ],
+                },
+              },
+            },
+          ],
+          as: 'oracleVote',
+        },
+      },
+      // Filter out resolutions where oracle already voted
+      { $match: { oracleVote: { $size: 0 } } },
+      // Remove the oracleVote field from output
+      { $project: { oracleVote: 0 } },
+      // Sort by creation date
+      { $sort: { createdAt: -1 } },
+    ]);
 
     res.json({ pendingVotes });
   } catch (error) {

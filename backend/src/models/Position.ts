@@ -5,7 +5,8 @@ export interface IPosition extends Document {
   marketId: string;
   statement: string;
   category?: string;
-  position: 'YES' | 'NO';
+  position: 'YES' | 'NO' | string; // For multi-outcome, can be "Outcome 0", "Outcome 1", etc. or outcome name
+  outcomeIndex?: number; // For multi-outcome markets, the index of the outcome
   shares: number;
   avgEntryPrice: number; // average price paid per share
   totalCost: number; // total SUI spent
@@ -23,7 +24,8 @@ const PositionSchema = new Schema<IPosition>(
     marketId: { type: String, required: true, index: true },
     statement: { type: String, required: true },
     category: { type: String },
-    position: { type: String, enum: ['YES', 'NO'], required: true },
+    position: { type: String, required: true },
+    outcomeIndex: { type: Number }, // For multi-outcome markets
     shares: { type: Number, required: true, default: 0 },
     avgEntryPrice: { type: Number, required: true },
     totalCost: { type: Number, required: true },

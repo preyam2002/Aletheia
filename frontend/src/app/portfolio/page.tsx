@@ -78,7 +78,7 @@ export default function PortfolioPage() {
               <p className="text-muted-foreground mb-4">
                 Start trading on prediction markets to build your portfolio
               </p>
-              <Link href="/lmsr">
+              <Link href="/">
                 <Button>Browse Markets</Button>
               </Link>
             </CardContent>
@@ -416,7 +416,7 @@ export default function PortfolioPage() {
                   <p className="text-muted-foreground mb-4">
                     You don&apos;t have any positions yet
                   </p>
-                  <Link href="/lmsr">
+                  <Link href="/">
                     <Button>Browse Markets</Button>
                   </Link>
                 </CardContent>

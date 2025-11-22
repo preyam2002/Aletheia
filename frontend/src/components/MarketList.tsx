@@ -180,10 +180,17 @@ export function MarketList({ leftAction }: MarketListProps) {
           } else if (marketType === "multi-outcome") {
             // Multi-outcome market card
             const outcomeCount = (market as any).outcomeCount || (market as any).outcomes?.length || 0;
-            // For now, use equal probability distribution as fallback
-            // TODO: Backend should store per-outcome probabilities
-            const equalProb = outcomeCount > 0 ? Math.round(10000 / outcomeCount) : 0;
-            const probabilities = Array(outcomeCount).fill(equalProb);
+            // Try to use actual probabilities from market data, fall back to equal distribution
+            let probabilities: number[] = [];
+
+            if ((market as any).outcomeProbabilities && Array.isArray((market as any).outcomeProbabilities)) {
+              // Use actual probabilities from backend
+              probabilities = (market as any).outcomeProbabilities;
+            } else {
+              // Fallback: equal probability distribution
+              const equalProb = outcomeCount > 0 ? Math.round(10000 / outcomeCount) : 0;
+              probabilities = Array(outcomeCount).fill(equalProb);
+            }
             
             return (
               <MultiOutcomeMarketCard

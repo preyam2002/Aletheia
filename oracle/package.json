@@ -20,6 +20,7 @@
     "axios": "^1.13.2",
     "dotenv": "^16.4.0",
     "mongodb": "^6.3.0",
+    "mongoose": "^9.0.0",
     "openai": "^4.68.0"
   },
   "devDependencies": {

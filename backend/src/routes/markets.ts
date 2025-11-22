@@ -75,13 +75,25 @@ router.get('/:marketId/probability/current', async (req, res) => {
       return res.status(404).json({ error: 'No probability data found' });
     }
 
-    res.json({
-      probabilityYes: latest.probabilityYes,
-      probabilityNo: 10000 - latest.probabilityYes,
-      timestamp: latest.timestamp,
-      qYes: latest.qYes,
-      qNo: latest.qNo,
-    });
+    // Handle both binary and multi-outcome markets
+    if (latest.outcomeProbabilities && latest.outcomeProbabilities.length > 0) {
+      // Multi-outcome market response
+      res.json({
+        outcomeProbabilities: latest.outcomeProbabilities,
+        outcomeCount: latest.outcomeCount,
+        timestamp: latest.timestamp,
+        outcomeShares: latest.outcomeShares,
+      });
+    } else {
+      // Binary market response (backward compatible)
+      res.json({
+        probabilityYes: latest.probabilityYes || 5000,
+        probabilityNo: (10000 - (latest.probabilityYes || 5000)),
+        timestamp: latest.timestamp,
+        qYes: latest.qYes,
+        qNo: latest.qNo,
+      });
+    }
   } catch {
     res.status(500).json({ error: 'Failed to fetch current probability' });
   }
@@ -351,25 +363,52 @@ router.get('/:marketId/early-resolution', async (req, res) => {
 // Get all pending early resolution requests (for oracles)
 router.get('/early-resolution/pending', async (req, res) => {
   try {
-    const requests = await EarlyResolution.find({ status: 'pending' })
-      .sort({ createdAt: -1 })
-      .limit(50);
-
-    // Get market details for each request
-    const marketIds = requests.map((r) => r.marketId);
-    const markets = await Market.find({ marketId: { $in: marketIds } });
-
-    const requestsWithMarkets = requests.map((req) => {
-      const market = markets.find((m) => m.marketId === req.marketId);
-      return {
-        ...req.toObject(),
-        market: market ? {
-          statement: market.statement,
-          category: market.category,
-          closeTime: market.closeTime,
-        } : null,
-      };
-    });
+    // Use aggregation to join markets in a single query
+    const requestsWithMarkets = await EarlyResolution.aggregate([
+      // Match pending resolutions
+      { $match: { status: 'pending' } },
+      // Sort by creation date
+      { $sort: { createdAt: -1 } },
+      // Limit to 50 results
+      { $limit: 50 },
+      // Left join with Market collection
+      {
+        $lookup: {
+          from: 'markets',
+          localField: 'marketId',
+          foreignField: 'marketId',
+          as: 'market',
+        },
+      },
+      // Unwind market array (it will be empty array if no match)
+      {
+        $unwind: {
+          path: '$market',
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+      // Project only necessary fields
+      {
+        $project: {
+          _id: 1,
+          marketId: 1,
+          requester: 1,
+          sealBlobId: 1,
+          depositAmount: 1,
+          status: 1,
+          votingDeadline: 1,
+          requiredVotes: 1,
+          requiredConsensus: 1,
+          approveVotes: 1,
+          rejectVotes: 1,
+          abstainVotes: 1,
+          createdAt: 1,
+          'market.statement': 1,
+          'market.category': 1,
+          'market.closeTime': 1,
+        },
+      },
+    ]);
 
     res.json({ requests: requestsWithMarkets });
   } catch (error) {

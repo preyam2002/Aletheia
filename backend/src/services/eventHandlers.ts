@@ -211,14 +211,26 @@ export async function handleMarketCreatedEvents(
         throw saveError; // Re-throw to be caught by outer try-catch
       }
 
-      // Create initial probability snapshot (50/50)
-      await new ProbabilitySnapshot({
+      // Create initial probability snapshot
+      const initialSnapshotData: any = {
         marketId: parsedEvent.market_id,
         timestamp: parseInt(event.timestampMs || "0"),
-        probabilityYes: 5000, // 50%
-        qYes: 0,
-        qNo: 0,
-      }).save();
+      };
+
+      if (parsedEvent.outcome_count > 2) {
+        // Multi-outcome market: equal probability for all outcomes (1/N each)
+        initialSnapshotData.outcomeCount = parsedEvent.outcome_count;
+        const equalProb = Math.round(10000 / parsedEvent.outcome_count);
+        initialSnapshotData.outcomeProbabilities = Array(parsedEvent.outcome_count).fill(equalProb);
+        initialSnapshotData.outcomeShares = Array(parsedEvent.outcome_count).fill(0);
+      } else {
+        // Binary market: 50/50
+        initialSnapshotData.probabilityYes = 5000;
+        initialSnapshotData.qYes = 0;
+        initialSnapshotData.qNo = 0;
+      }
+
+      await new ProbabilitySnapshot(initialSnapshotData).save();
 
       // Broadcast market creation via WebSocket
       const wsService = getWebSocketService();
@@ -303,13 +315,25 @@ export async function handleSharesPurchasedEvents(
       await new Trade(tradeData).save();
 
       // Update Position record - add shares for the purchased outcome
-      const positionSide = buyOutcomeIndex === 0 ? "YES" : "NO";
-      console.log(
-        `📍 Buy position side calculation: outcome_index=${buyOutcomeIndex} => side=${positionSide}`
-      );
       const market = await Market.findOne({ marketId: parsedEvent.market_id });
 
       if (market) {
+        // Determine position label for binary vs multi-outcome markets
+        let positionSide: string;
+        if (market.outcomeCount && market.outcomeCount > 2) {
+          // Multi-outcome market: use outcome name or index
+          positionSide = market.outcomes && market.outcomes[buyOutcomeIndex]
+            ? market.outcomes[buyOutcomeIndex]
+            : `Outcome ${buyOutcomeIndex}`;
+        } else {
+          // Binary market: use YES/NO
+          positionSide = buyOutcomeIndex === 0 ? "YES" : "NO";
+        }
+
+        console.log(
+          `📍 Buy position side calculation: outcome_index=${buyOutcomeIndex} => side=${positionSide}`
+        );
+
         const quantity =
           typeof parsedEvent.quantity === "string"
             ? parseInt(parsedEvent.quantity)
@@ -323,6 +347,7 @@ export async function handleSharesPurchasedEvents(
           trader: parsedEvent.buyer,
           marketId: parsedEvent.market_id,
           position: positionSide,
+          outcomeIndex: market.outcomeCount && market.outcomeCount > 2 ? buyOutcomeIndex : undefined,
         });
 
         if (existingPosition) {
@@ -361,7 +386,7 @@ export async function handleSharesPurchasedEvents(
           const isActive = !market.isResolved && now < market.closeTime;
           const avgEntryPrice = cost / quantity;
 
-          const newPos = await Position.create({
+          const newPosData: any = {
             trader: parsedEvent.buyer,
             marketId: parsedEvent.market_id,
             statement: market.statement || "",
@@ -378,7 +403,14 @@ export async function handleSharesPurchasedEvents(
               ? "active"
               : "closed",
             lastUpdated: new Date(timestamp),
-          });
+          };
+
+          // Add outcomeIndex for multi-outcome markets
+          if (market.outcomeCount && market.outcomeCount > 2) {
+            newPosData.outcomeIndex = buyOutcomeIndex;
+          }
+
+          const newPos = await Position.create(newPosData);
           console.log(
             `✅ Created new position: id=${newPos._id}, shares=${quantity}`
           );
@@ -426,47 +458,66 @@ export async function handleSharesPurchasedEvents(
           ? parseInt(parsedEvent.new_probability)
           : parsedEvent.new_probability;
 
-      // For binary markets, new_probability is the probability of the outcome_index that was traded
-      // We need to convert it to YES probability (outcome 0)
-      // If outcome_index is 0 (YES), use probValue directly
-      // If outcome_index is 1 (NO), YES probability = 10000 - probValue
       const outcomeIndex =
         typeof parsedEvent.outcome_index === "string"
           ? parseInt(parsedEvent.outcome_index)
           : parsedEvent.outcome_index;
 
-      let probabilityYes: number;
-      if (outcomeIndex === 0) {
-        // Trading YES, new_probability is YES probability
-        probabilityYes = probValue;
-      } else if (outcomeIndex === 1) {
-        // Trading NO, new_probability is NO probability, so YES = 10000 - NO
-        probabilityYes = 10000 - probValue;
-      } else {
-        // Multi-outcome market, for now use probValue (would need market to determine YES index)
-        // For binary markets, this shouldn't happen
-        console.warn(
-          `   ⚠️  Unexpected outcome_index ${outcomeIndex}, using probValue as-is`
-        );
-        probabilityYes = probValue;
-      }
-
-      // Validate probabilityYes is in valid range [0, 10000]
-      if (probabilityYes < 0 || probabilityYes > 10000) {
-        console.error(
-          `❌ Calculated probabilityYes (${probabilityYes}) is out of range [0, 10000]. Using clamped value.`
-        );
-        probabilityYes = Math.max(0, Math.min(10000, probabilityYes));
-      }
-
+      let probabilityYes: number | null = null; // For binary markets or broadcast
       try {
-        await new ProbabilitySnapshot({
+        // Fetch market to check if it's binary or multi-outcome
+        const market = await Market.findOne({
+          marketId: parsedEvent.market_id,
+        });
+
+        const snapshotData: any = {
           marketId: parsedEvent.market_id,
           timestamp: parseInt(event.timestampMs || "0"),
-          probabilityYes: probabilityYes,
-          qYes,
-          qNo,
-        }).save();
+        };
+
+        if (market && market.outcomeCount && market.outcomeCount > 2) {
+          // Multi-outcome market: store probabilities for all outcomes
+          snapshotData.outcomeCount = market.outcomeCount;
+          // Initialize array with equal probabilities as fallback
+          snapshotData.outcomeProbabilities = Array(
+            market.outcomeCount
+          ).fill(Math.round(10000 / market.outcomeCount));
+          snapshotData.outcomeShares = Array(market.outcomeCount).fill(0);
+
+          // We can only reliably set the probability for the outcome that was traded
+          snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
+          // For multi-outcome, use the traded outcome's probability for broadcasts
+          probabilityYes = probValue;
+        } else {
+          // Binary market: store YES/NO probabilities (backward compatible)
+          if (outcomeIndex === 0) {
+            // Trading YES, new_probability is YES probability
+            probabilityYes = probValue;
+          } else if (outcomeIndex === 1) {
+            // Trading NO, new_probability is NO probability, so YES = 10000 - probValue
+            probabilityYes = 10000 - probValue;
+          } else {
+            // Unexpected outcome index for binary market
+            console.warn(
+              `   ⚠️  Unexpected outcome_index ${outcomeIndex} for binary market, using probValue as-is`
+            );
+            probabilityYes = probValue;
+          }
+
+          // Validate probabilityYes is in valid range [0, 10000]
+          if (probabilityYes < 0 || probabilityYes > 10000) {
+            console.error(
+              `❌ Calculated probabilityYes (${probabilityYes}) is out of range [0, 10000]. Using clamped value.`
+            );
+            probabilityYes = Math.max(0, Math.min(10000, probabilityYes));
+          }
+
+          snapshotData.probabilityYes = probabilityYes;
+          snapshotData.qYes = qYes;
+          snapshotData.qNo = qNo;
+        }
+
+        await new ProbabilitySnapshot(snapshotData).save();
       } catch (snapshotError) {
         console.error(`❌ Probability snapshot creation failed:`);
         console.error(
@@ -481,7 +532,7 @@ export async function handleSharesPurchasedEvents(
 
       // Broadcast trade and probability update via WebSocket
       const wsService = getWebSocketService();
-      if (wsService) {
+      if (wsService && probabilityYes !== null) {
         // Get market info for activity feed
         const market = await Market.findOne({
           marketId: parsedEvent.market_id,
@@ -568,17 +619,31 @@ export async function handleSharesSoldEvents(
         typeof parsedEvent.outcome_index === "string"
           ? parseInt(parsedEvent.outcome_index)
           : parsedEvent.outcome_index;
-      const positionSide = sellOutcomeIndex === 0 ? "YES" : "NO";
-      console.log(
-        `📍 Sell position side calculation: outcome_index=${sellOutcomeIndex} => side=${positionSide}`
-      );
+
       const market = await Market.findOne({ marketId: parsedEvent.market_id });
 
       if (market) {
+        // Determine position label for binary vs multi-outcome markets
+        let positionSide: string;
+        if (market.outcomeCount && market.outcomeCount > 2) {
+          // Multi-outcome market: use outcome name or index
+          positionSide = market.outcomes && market.outcomes[sellOutcomeIndex]
+            ? market.outcomes[sellOutcomeIndex]
+            : `Outcome ${sellOutcomeIndex}`;
+        } else {
+          // Binary market: use YES/NO
+          positionSide = sellOutcomeIndex === 0 ? "YES" : "NO";
+        }
+
+        console.log(
+          `📍 Sell position side calculation: outcome_index=${sellOutcomeIndex} => side=${positionSide}`
+        );
+
         const existingPosition = await Position.findOne({
           trader: parsedEvent.seller,
           marketId: parsedEvent.market_id,
           position: positionSide,
+          outcomeIndex: market.outcomeCount && market.outcomeCount > 2 ? sellOutcomeIndex : undefined,
         });
 
         if (existingPosition) {
@@ -669,8 +734,6 @@ export async function handleSharesSoldEvents(
       const qYes = 0;
       const qNo = 0;
 
-      // For binary markets, new_probability is the probability of the outcome_index that was sold
-      // Convert to YES probability (outcome 0)
       const outcomeIndex =
         typeof parsedEvent.outcome_index === "string"
           ? parseInt(parsedEvent.outcome_index)
@@ -681,29 +744,65 @@ export async function handleSharesSoldEvents(
           ? parseInt(parsedEvent.new_probability)
           : parsedEvent.new_probability;
 
-      let probabilityYes: number;
-      if (outcomeIndex === 0) {
-        // Selling YES, new_probability is YES probability
-        probabilityYes = probValue;
-      } else if (outcomeIndex === 1) {
-        // Selling NO, new_probability is NO probability, so YES = 10000 - NO
-        probabilityYes = 10000 - probValue;
-      } else {
-        // Multi-outcome market
-        probabilityYes = probValue;
-      }
+      let probabilityYes: number | null = null; // For broadcasts
+      try {
+        // Fetch market to check if it's binary or multi-outcome
+        const marketForSnapshot = await Market.findOne({
+          marketId: parsedEvent.market_id,
+        });
 
-      await new ProbabilitySnapshot({
-        marketId: parsedEvent.market_id,
-        timestamp: parseInt(event.timestampMs || "0"),
-        probabilityYes: probabilityYes,
-        qYes,
-        qNo,
-      }).save();
+        const snapshotData: any = {
+          marketId: parsedEvent.market_id,
+          timestamp: parseInt(event.timestampMs || "0"),
+        };
+
+        if (marketForSnapshot && marketForSnapshot.outcomeCount && marketForSnapshot.outcomeCount > 2) {
+          // Multi-outcome market: store probabilities for all outcomes
+          snapshotData.outcomeCount = marketForSnapshot.outcomeCount;
+          // Initialize array with equal probabilities as fallback
+          snapshotData.outcomeProbabilities = Array(
+            marketForSnapshot.outcomeCount
+          ).fill(Math.round(10000 / marketForSnapshot.outcomeCount));
+          snapshotData.outcomeShares = Array(marketForSnapshot.outcomeCount).fill(0);
+
+          // Set the probability for the outcome that was sold
+          snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
+          // For multi-outcome, use the traded outcome's probability for broadcasts
+          probabilityYes = probValue;
+        } else {
+          // Binary market: store YES/NO probabilities
+          if (outcomeIndex === 0) {
+            // Selling YES, new_probability is YES probability
+            probabilityYes = probValue;
+          } else if (outcomeIndex === 1) {
+            // Selling NO, new_probability is NO probability, so YES = 10000 - NO
+            probabilityYes = 10000 - probValue;
+          } else {
+            // Unexpected outcome index for binary market
+            probabilityYes = probValue;
+          }
+
+          snapshotData.probabilityYes = probabilityYes;
+          snapshotData.qYes = qYes;
+          snapshotData.qNo = qNo;
+        }
+
+        await new ProbabilitySnapshot(snapshotData).save();
+      } catch (snapshotError) {
+        console.error(`❌ Probability snapshot creation failed in SharesSold:`);
+        console.error(
+          `   Error: ${
+            snapshotError instanceof Error
+              ? snapshotError.message
+              : String(snapshotError)
+          }`
+        );
+        // Don't throw - snapshot failure shouldn't stop trade indexing
+      }
 
       // Broadcast trade and probability update via WebSocket
       const wsService = getWebSocketService();
-      if (wsService) {
+      if (wsService && probabilityYes !== null) {
         // Get market info for activity feed
         const marketInfo = await Market.findOne({
           marketId: parsedEvent.market_id,

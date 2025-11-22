@@ -24,12 +24,14 @@ interface EarlyResolutionButtonProps {
   marketId: string;
   marketStatement: string;
   disabled?: boolean;
+  resolveTime?: number; // Market resolve time in milliseconds
 }
 
 export function EarlyResolutionButton({
   marketId,
   marketStatement,
   disabled = false,
+  resolveTime,
 }: EarlyResolutionButtonProps) {
   const currentAccount = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
@@ -41,6 +43,11 @@ export function EarlyResolutionButton({
   const [justification, setJustification] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Check if market has already passed its resolve time (early resolution cutoff)
+  const isResolutionClosed = resolveTime ? new Date().getTime() >= resolveTime : false;
+  const resolveTimeStr = resolveTime ? new Date(resolveTime).toLocaleString() : null;
+  const buttonDisabled = disabled || isResolutionClosed;
 
   const handleRequestEarlyResolution = async () => {
     if (!currentAccount) {
@@ -144,8 +151,9 @@ export function EarlyResolutionButton({
         <Button
           variant="outline"
           size="sm"
-          disabled={disabled}
+          disabled={buttonDisabled}
           className="gap-2"
+          title={isResolutionClosed ? `Early resolution not available after ${resolveTimeStr}` : undefined}
         >
           <Clock className="h-4 w-4" />
           Request Early Resolution
@@ -169,6 +177,16 @@ export function EarlyResolutionButton({
               {marketStatement}
             </p>
           </div>
+
+          {/* Resolution Closed Alert */}
+          {isResolutionClosed && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                Early resolution is no longer available. This market's resolution deadline ({resolveTimeStr}) has already passed. Please use the standard resolution process instead.
+              </AlertDescription>
+            </Alert>
+          )}
 
           {/* Evidence */}
           <div>
@@ -234,7 +252,7 @@ export function EarlyResolutionButton({
           </Button>
           <Button
             onClick={handleRequestEarlyResolution}
-            disabled={isSubmitting || !evidence.trim() || !justification.trim()}
+            disabled={isSubmitting || !evidence.trim() || !justification.trim() || isResolutionClosed}
           >
             {isSubmitting ? (
               <>

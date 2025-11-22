@@ -1,6 +1,7 @@
 import { SuiClient } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
+import mongoDB from "./mongodb/index";
 
 export class AutoResolutionHandler {
   private client: SuiClient;
@@ -9,7 +10,7 @@ export class AutoResolutionHandler {
   private pollingIntervalMs: number;
   private isRunning: boolean = false;
   private pollTimeout: NodeJS.Timeout | null = null;
-  private processedMarkets: Set<string> = new Set(); // Track markets we've already requested resolution for
+  private pollCount: number = 0;
 
   constructor(
     client: SuiClient,
@@ -21,146 +22,102 @@ export class AutoResolutionHandler {
     this.keypair = keypair;
     this.packageId = packageId;
     this.pollingIntervalMs = pollingIntervalMs;
+    console.log(`🔧 AutoResolutionHandler initialized - polling every ${pollingIntervalMs}ms`);
   }
 
   /**
-   * Check for markets that need resolution
+   * Query MongoDB for markets that need resolution
+   * Replaces SuiClient event querying to avoid 50-market limit
    */
   private async checkMarketsForResolution() {
     try {
-      // Query MarketCreated events to find all markets
-      const eventType = `${this.packageId}::lmsr_market::MarketCreated`;
+      const currentTime = Date.now();
+      const currentDate = new Date(currentTime).toISOString();
 
-      const { data: events } = await this.client.queryEvents({
-        query: {
-          MoveEventType: eventType,
-        },
-        limit: 50, // Query up to 50 markets at a time
-        order: "descending", // Get most recent first
-      });
+      console.log(`\n📋 [Poll #${++this.pollCount}] Checking for markets to auto-resolve at ${currentDate}`);
 
-      if (events.length === 0) {
+      // Query MongoDB for unresolved markets past their resolve_time
+      // Uses indexed fields for efficient filtering
+      console.log(`[DEBUG] Getting Aletheia DB...`);
+      const alethaiaDB = mongoDB.getAlethaiaDB();
+
+      if (!alethaiaDB) {
+        console.warn("⚠️  MongoDB Aletheia DB not available, skipping check");
         return;
       }
 
-      const currentTime = Date.now();
+      // List available collections for debugging
+      const collections = await alethaiaDB.listCollections().toArray();
+      console.log(`[DEBUG] Collections in database: ${collections.length > 0 ? collections.map((c: any) => c.name).join(', ') : '(NONE)'}`);
 
-      for (const event of events) {
-        const eventData = event.parsedJson as {
-          market_id: string;
-          statement: string;
-        };
-        const marketId = eventData.market_id;
+      const marketsCollection = alethaiaDB.collection("markets");
 
-        // Skip if we've already requested resolution for this market
-        if (this.processedMarkets.has(marketId)) {
-          continue;
-        }
+      // Count total documents to verify query
+      const totalCount = await marketsCollection.countDocuments({});
+      console.log(`[DEBUG] Total documents in markets collection: ${totalCount}`);
 
-        // Fetch the market object to check its current state
-        try {
-          const marketObject = await this.client.getObject({
-            id: marketId,
-            options: {
-              showContent: true,
-            },
-          });
+      console.log(`   📊 Querying markets where: isResolved=false AND resolveTime <= ${currentTime}`);
+      console.log(`[DEBUG] About to execute find query...`);
+      console.log(`[DEBUG] Query: { isResolved: false, resolveTime: { $lte: ${currentTime} } }`);
 
-          if (!marketObject.data || !("content" in marketObject.data)) {
-            continue;
-          }
+      const cursor = marketsCollection.find({
+        isResolved: false,
+        resolveTime: { $lte: currentTime },
+      });
 
-          const content = marketObject.data.content as {
-            fields: Record<string, unknown>;
-          };
-          const fields = content.fields;
+      console.log(`[DEBUG] Cursor created, converting to array...`);
+      const unreadyMarkets = await cursor.toArray();
 
-          const isResolved = fields.is_resolved as boolean;
-          const resolveTime = parseInt(fields.resolve_time as string);
+      console.log(`[DEBUG] Query executed, got ${unreadyMarkets.length} results`);
+      if (unreadyMarkets.length > 0) {
+        console.log(`[DEBUG] Sample market: ${JSON.stringify(unreadyMarkets[0], null, 2).slice(0, 200)}`);
+      }
+      console.log(`   📌 Query returned ${unreadyMarkets.length} market(s) needing resolution`);
 
-          // Skip if already resolved
-          if (isResolved) {
-            continue;
-          }
+      if (unreadyMarkets.length === 0) {
+        console.log(`   ✓ No markets ready for auto-resolution`);
+        return;
+      }
 
-          // Check if resolve_time has passed
-          if (currentTime >= resolveTime) {
-            await this.requestResolution(marketId);
-            this.processedMarkets.add(marketId);
-          }
-        } catch (error) {
-          // Continue with next market
-          continue;
-        }
+      // Log details of each market
+      for (const market of unreadyMarkets) {
+        const marketId = (market as any).marketId;
+        const statement = (market as any).statement;
+        const resolveTime = (market as any).resolveTime;
+        const resolveDate = new Date(resolveTime).toISOString();
+        const timePassed = currentTime - resolveTime;
+        const secondsPassed = Math.floor(timePassed / 1000);
+
+        console.log(`   📦 Market: ${marketId.slice(0, 8)}...`);
+        console.log(`      Statement: "${statement}"`);
+        console.log(`      Resolve time: ${resolveDate} (${secondsPassed}s ago)`);
+      }
+
+      console.log(`   🚀 Attempting resolution for ${unreadyMarkets.length} market(s)...`);
+
+      for (const market of unreadyMarkets) {
+        const marketId = (market as any).marketId;
+        await this.requestResolution(marketId);
       }
     } catch (error) {
       console.error(
         "❌ Error checking markets for resolution:",
         error instanceof Error ? error.message : error
       );
-    }
-  }
-
-  /**
-   * Check if resolution has already been requested for a market
-   */
-  private async hasResolutionBeenRequested(marketId: string): Promise<boolean> {
-    try {
-      const eventType = `${this.packageId}::lmsr_market::ResolutionRequested`;
-      const { data: events } = await this.client.queryEvents({
-        query: {
-          MoveEventType: eventType,
-        },
-        limit: 100, // Check up to 100 recent events
-        order: "descending",
-      });
-
-      return events.some(
-        (event) =>
-          (event.parsedJson as { market_id: string })?.market_id === marketId
-      );
-    } catch (error) {
-      return false; // Assume not requested if we can't check
+      if (error instanceof Error) {
+        console.error("[STACK]", error.stack);
+      }
+      console.error("[FULL ERROR]", JSON.stringify(error, null, 2));
     }
   }
 
   /**
    * Call request_resolution on a market
+   * Relies on chain state to handle duplicate requests
    */
   private async requestResolution(marketId: string) {
     try {
-      // Double-check market state before attempting transaction
-      const marketObject = await this.client.getObject({
-        id: marketId,
-        options: {
-          showContent: true,
-        },
-      });
-
-      if (!marketObject.data || !("content" in marketObject.data)) {
-        this.processedMarkets.add(marketId); // Mark as processed to avoid retrying
-        return;
-      }
-
-      const content = marketObject.data.content as {
-        fields: Record<string, unknown>;
-      };
-      const fields = content.fields;
-      const isResolved = fields.is_resolved as boolean;
-
-      // Check if market is already resolved
-      if (isResolved) {
-        this.processedMarkets.add(marketId); // Mark as processed
-        return;
-      }
-
-      // Check if resolution has already been requested
-      const alreadyRequested = await this.hasResolutionBeenRequested(marketId);
-
-      if (alreadyRequested) {
-        this.processedMarkets.add(marketId); // Mark as processed
-        return;
-      }
+      console.log(`\n      → Requesting resolution for market ${marketId.slice(0, 8)}...`);
 
       // Retry logic to handle blockchain timestamp lag
       // The blockchain's epoch_timestamp_ms() can lag behind local time
@@ -176,59 +133,60 @@ export class AutoResolutionHandler {
           arguments: [tx.object(marketId)],
         });
 
+        console.log(`      📤 Attempt ${retries + 1}: Sending tx to ${this.packageId}::lmsr_market::request_resolution`);
+
         try {
-          await this.client.signAndExecuteTransaction({
+          const startTime = Date.now();
+          const result = await this.client.signAndExecuteTransaction({
             signer: this.keypair,
             transaction: tx,
           });
+          const duration = Date.now() - startTime;
+
+          console.log(`      ✅ SUCCESS! Market ${marketId.slice(0, 8)}... resolved`);
+          console.log(`         Digest: ${result.digest}`);
+          console.log(`         Time: ${duration}ms`);
           return; // Success!
         } catch (txError) {
-          // Check if it's the "not resolved yet" error (code 2)
-          if (
-            txError instanceof Error &&
-            txError.message?.includes("MoveAbort") &&
-            txError.message?.includes("2")
-          ) {
+          const errorMsg = txError instanceof Error ? txError.message : String(txError);
+          console.log(`      ❌ Tx failed: ${errorMsg.split('\n')[0]}`);
+
+          // Check if it's the "not resolved yet" error (code 2) - timestamp sync issue
+          if (errorMsg.includes("MoveAbort") && errorMsg.includes("2")) {
             retries++;
             if (retries < maxRetries) {
+              console.log(
+                `      ⏳ Market not yet resolvable by chain (MoveAbort 2), waiting ${retryDelay}ms before retry ${retries}/${maxRetries}`
+              );
               await new Promise((resolve) => setTimeout(resolve, retryDelay));
               continue;
             } else {
-              // Max retries reached, throw the error
-              throw txError;
+              console.warn(
+                `      ⚠️  Market failed max retries (${maxRetries}) - blockchain timestamp may be lagging`
+              );
+              return;
             }
           }
-          // If it's a different error, throw it immediately
+
+          // Check if it's the "already resolved" error (abort code 3)
+          if (
+            errorMsg.includes("MoveAbort") &&
+            (errorMsg.includes("3") || errorMsg.includes("EMarketAlreadyResolved"))
+          ) {
+            console.log(`      ℹ️  Market already resolved (MoveAbort 3), skipping`);
+            return;
+          }
+
+          // For any other error, log and give up
+          console.log(`      ⚠️  Unexpected error, aborting retries: ${errorMsg.slice(0, 100)}`);
           throw txError;
         }
       }
     } catch (error) {
-      if (error instanceof Error) {
-        // Check if it's the "not resolved yet" error (abort code 2) - timestamp sync issue
-        if (
-          error.message.includes("MoveAbort") &&
-          error.message.includes("2")
-        ) {
-          this.processedMarkets.delete(marketId); // Remove so it can be retried
-          return; // Don't throw, allow next poll to retry
-        }
-
-        // Check if it's the "already resolved" error (abort code 3)
-        if (
-          error.message.includes("MoveAbort") &&
-          (error.message.includes("3") ||
-            error.message.includes("EMarketAlreadyResolved"))
-        ) {
-          this.processedMarkets.add(marketId); // Mark as processed to avoid retrying
-          return;
-        }
-      }
       console.error(
-        `❌ Error requesting resolution for market:`,
+        `      ❌ Error requesting resolution for market ${marketId.slice(0, 8)}...`,
         error instanceof Error ? error.message : error
       );
-      // Remove from processed set so we can retry later
-      this.processedMarkets.delete(marketId);
     }
   }
 
@@ -237,11 +195,15 @@ export class AutoResolutionHandler {
    */
   private async runPollingJob(): Promise<void> {
     if (!this.isRunning) {
+      console.log("🛑 Auto-resolution handler is not running, exiting polling job");
       return;
     }
 
     try {
+      const startTime = Date.now();
       await this.checkMarketsForResolution();
+      const duration = Date.now() - startTime;
+      console.log(`   ✓ Poll completed in ${duration}ms\n`);
     } catch (error) {
       console.error(
         "❌ Error in auto-resolution polling job:",
@@ -250,6 +212,7 @@ export class AutoResolutionHandler {
     }
 
     // Schedule next poll
+    console.log(`   ⏰ Next poll scheduled in ${this.pollingIntervalMs}ms`);
     this.pollTimeout = global.setTimeout(() => {
       this.runPollingJob();
     }, this.pollingIntervalMs);
@@ -259,12 +222,29 @@ export class AutoResolutionHandler {
    * Start the auto-resolution handler
    */
   async start() {
+    console.log(`[DEBUG] start() called, isRunning=${this.isRunning}`);
+
     if (this.isRunning) {
+      console.log("⚠️  Auto-resolution handler already running");
       return;
     }
 
-    this.isRunning = true;
-    this.runPollingJob();
+    try {
+      console.log(`\n🚀 Starting AutoResolutionHandler with ${this.pollingIntervalMs}ms polling interval`);
+      this.isRunning = true;
+
+      // Test MongoDB connection
+      const alethaiaDB = mongoDB.getAlethaiaDB();
+      console.log(`[DEBUG] MongoDB DB object: ${alethaiaDB ? 'OK' : 'NULL'}`);
+
+      console.log(`[DEBUG] About to call runPollingJob()`);
+      this.runPollingJob();
+      console.log(`[DEBUG] runPollingJob() has been called`);
+    } catch (error) {
+      console.error(`[ERROR] Exception in start(): ${error instanceof Error ? error.message : error}`);
+      console.error(error);
+      throw error;
+    }
   }
 
   /**

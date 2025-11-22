@@ -191,7 +191,7 @@ export default function BuySuiPage() {
 
         {/* CTA */}
         <div className="mt-8 text-center">
-          <Link href="/lmsr">
+          <Link href="/">
             <Button size="lg" className="min-h-12">
               <Wallet className="w-5 h-5 mr-2" />
               Start Trading Markets

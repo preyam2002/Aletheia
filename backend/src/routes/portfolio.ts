@@ -14,7 +14,7 @@ interface PositionWithCurrentPrice extends Omit<IPosition, keyof Document> {
 
 const router = express.Router();
 
-// Get user's portfolio with real-time P/L calculations
+// Get user's portfolio with P/L calculations
 router.get('/', async (req, res) => {
   try {
     const { address } = req.query;
@@ -25,18 +25,16 @@ router.get('/', async (req, res) => {
 
     console.log(`[Portfolio] Fetching portfolio for address: ${address}`);
 
-    // Get all positions for this user (not just active, to catch all positions)
+    // Get all positions for this user
     let positions = await Position.find({
       trader: address as string,
-      shares: { $gt: 0 }, // Only positions with shares
+      shares: { $gt: 0 },
     }).sort({ lastUpdated: -1 }).lean();
 
     console.log(`[Portfolio] Found ${positions.length} positions in database`);
 
-    // Convert positions from MIST to SUI if they appear to be in MIST (values > 1000)
-    // This handles legacy data that was stored in MIST
+    // Convert MIST to SUI if needed
     positions = positions.map(pos => {
-      // Check if values are in MIST (typically very large numbers)
       if (pos.shares > 1000 || pos.totalCost > 1000) {
         return {
           ...pos,
@@ -48,18 +46,17 @@ router.get('/', async (req, res) => {
       return pos;
     }) as typeof positions;
 
-    // If no positions exist, try to build them from trades
+    // If no positions exist, build from trades
     if (positions.length === 0) {
-      console.log(`[Portfolio] No positions found, building from trades...`);
+      console.log(`[Portfolio] Building positions from trades...`);
       positions = await buildPositionsFromTrades(address as string) as typeof positions;
       console.log(`[Portfolio] Built ${positions.length} positions from trades`);
     }
 
-    // Update positions with current market prices
-    const positionsWithCurrentPrices = await Promise.all(
+    // Add current prices and P/L
+    const positionsWithPrices = await Promise.all(
       positions.map(async (position) => {
         try {
-          // Fetch current market data and probability
           const [market, latestProb] = await Promise.all([
             Market.findOne({ marketId: position.marketId }).lean(),
             ProbabilitySnapshot.findOne({ marketId: position.marketId })
@@ -68,18 +65,31 @@ router.get('/', async (req, res) => {
           ]);
 
           if (market && latestProb) {
-            const currentPrice = position.position === 'YES'
-              ? latestProb.probabilityYes / 10000 // Convert from basis points
-              : (10000 - latestProb.probabilityYes) / 10000;
+            let currentPrice = 0;
 
-            // Shares and totalCost are already in SUI (converted earlier if needed)
-            // Only convert if they appear to still be in MIST (values > 1000)
-            const sharesInSui = position.shares > 1000 
-              ? position.shares / 1_000_000_000 
+            // Get current price based on market type
+            if (latestProb.probabilityYes !== undefined) {
+              // Binary market
+              currentPrice = position.position === 'YES'
+                ? latestProb.probabilityYes / 10000
+                : (10000 - latestProb.probabilityYes) / 10000;
+            } else if (latestProb.outcomeProbabilities && latestProb.outcomeProbabilities.length > 0) {
+              // Multi-outcome market
+              const outcomeIndex = position.outcomeIndex ?? 0;
+              if (outcomeIndex < latestProb.outcomeProbabilities.length) {
+                currentPrice = latestProb.outcomeProbabilities[outcomeIndex] / 10000;
+              } else {
+                currentPrice = 1 / (latestProb.outcomeCount || 2) / 10000;
+              }
+            }
+
+            const sharesInSui = position.shares > 1000
+              ? position.shares / 1_000_000_000
               : position.shares;
             const totalCostInSui = position.totalCost > 1000
               ? position.totalCost / 1_000_000_000
               : position.totalCost;
+
             const currentValue = sharesInSui * currentPrice;
             const unrealizedPnL = currentValue - totalCostInSui;
 
@@ -118,14 +128,14 @@ router.get('/', async (req, res) => {
 
     // Calculate portfolio summary
     const summary = {
-      totalPositions: positionsWithCurrentPrices.length,
-      totalInvested: positionsWithCurrentPrices.reduce((sum: number, p) => sum + ((p as PositionWithCurrentPrice).totalCost || 0), 0),
-      currentValue: positionsWithCurrentPrices.reduce((sum: number, p) => sum + ((p as PositionWithCurrentPrice).currentValue || 0), 0),
-      unrealizedPnL: positionsWithCurrentPrices.reduce((sum: number, p) => sum + ((p as PositionWithCurrentPrice).unrealizedPnL || 0), 0),
+      totalPositions: positionsWithPrices.length,
+      totalInvested: positionsWithPrices.reduce((sum: number, p) => sum + ((p as PositionWithCurrentPrice).totalCost || 0), 0),
+      currentValue: positionsWithPrices.reduce((sum: number, p) => sum + ((p as PositionWithCurrentPrice).currentValue || 0), 0),
+      unrealizedPnL: positionsWithPrices.reduce((sum: number, p) => sum + ((p as PositionWithCurrentPrice).unrealizedPnL || 0), 0),
     };
 
     res.json({
-      positions: positionsWithCurrentPrices,
+      positions: positionsWithPrices,
       summary,
     });
   } catch (error) {
@@ -184,17 +194,15 @@ router.get('/:marketId', async (req, res) => {
       marketId,
     }).lean();
 
-    // If no positions found, try to build from trades for this market
+    // If no positions found, build from trades
     if (positions.length === 0) {
       const allPositions = await buildPositionsFromTrades(address as string);
       const filtered = allPositions.filter(p => p.marketId === marketId);
-      // Convert PositionData to the expected type
       positions = filtered as typeof positions;
     }
 
-    // Convert positions from MIST to SUI for consistency with main portfolio endpoint
+    // Convert MIST to SUI
     positions = positions.map(pos => {
-      // Check if values are in MIST (typically very large numbers)
       if (pos.shares > 1000 || pos.totalCost > 1000) {
         return {
           ...pos,
@@ -206,7 +214,6 @@ router.get('/:marketId', async (req, res) => {
       return pos;
     }) as typeof positions;
 
-    // Return empty array if no positions (instead of 404)
     res.json({ positions });
   } catch (error) {
     console.error('Error fetching position:', error);
@@ -241,13 +248,13 @@ async function buildPositionsFromTrades(address: string) {
     .sort({ timestamp: 1 })
     .lean();
 
-  // Group trades by market and position (YES/NO)
   interface PositionData {
     trader: string;
     marketId: string;
     statement: string;
     category?: string;
-    position: 'YES' | 'NO';
+    position: string;
+    outcomeIndex?: number;
     shares: number;
     totalCost: number;
     avgEntryPrice: number;
@@ -259,16 +266,24 @@ async function buildPositionsFromTrades(address: string) {
   const positionMap = new Map<string, PositionData>();
 
   for (const trade of trades) {
-    const positionSide = trade.outcomeIndex === 0 ? 'YES' : 'NO';
+    const market = await Market.findOne({ marketId: trade.marketId }).lean();
+
+    let positionSide: string;
+    if (market && market.outcomeCount && market.outcomeCount > 2) {
+      positionSide = market.outcomes && market.outcomes[trade.outcomeIndex]
+        ? market.outcomes[trade.outcomeIndex]
+        : `Outcome ${trade.outcomeIndex}`;
+    } else {
+      positionSide = trade.outcomeIndex === 0 ? 'YES' : 'NO';
+    }
+
     const key = `${trade.marketId}-${positionSide}`;
 
     if (!positionMap.has(key)) {
-      const market = await Market.findOne({ marketId: trade.marketId }).lean();
-
       const now = Date.now();
       const isActive = market && !market.isResolved && now < market.closeTime;
 
-      positionMap.set(key, {
+      const posData: PositionData = {
         trader: address,
         marketId: trade.marketId,
         statement: market?.statement || '',
@@ -281,20 +296,24 @@ async function buildPositionsFromTrades(address: string) {
         unrealizedPnL: 0,
         marketStatus: market?.isResolved ? 'resolved' : isActive ? 'active' : 'closed',
         lastUpdated: new Date(trade.timestamp),
-      });
+      };
+
+      if (market && market.outcomeCount && market.outcomeCount > 2) {
+        posData.outcomeIndex = trade.outcomeIndex;
+      }
+
+      positionMap.set(key, posData);
     }
 
     const position = positionMap.get(key);
     if (!position) continue;
 
-    // Convert from MIST to SUI (1 SUI = 1,000,000,000 MIST)
+    // Convert from MIST to SUI
     const tradeQuantityInSui = trade.quantity / 1_000_000_000;
     const tradeCostInSui = trade.cost / 1_000_000_000;
 
-    // Handle buy vs sell trades
     if (trade.isSell) {
-      // For sell trades, subtract shares and reduce totalCost proportionally
-      // Using FIFO: reduce shares and cost proportionally
+      // Sell trade: reduce shares and cost proportionally
       if (position.shares > 0) {
         const sharesRatio = Math.min(1, tradeQuantityInSui / position.shares);
         position.shares = Math.max(0, position.shares - tradeQuantityInSui);
@@ -306,7 +325,7 @@ async function buildPositionsFromTrades(address: string) {
         }
       }
     } else {
-      // For buy trades, add shares and cost
+      // Buy trade: add shares and cost
       position.totalCost += tradeCostInSui;
       position.shares += tradeQuantityInSui;
       if (position.shares > 0) {
@@ -320,12 +339,18 @@ async function buildPositionsFromTrades(address: string) {
   const positions = Array.from(positionMap.values()).filter(p => p.shares > 0);
 
   for (const position of positions) {
+    const query: any = {
+      trader: address,
+      marketId: position.marketId,
+      position: position.position,
+    };
+
+    if (position.outcomeIndex !== undefined) {
+      query.outcomeIndex = position.outcomeIndex;
+    }
+
     await Position.findOneAndUpdate(
-      {
-        trader: address,
-        marketId: position.marketId,
-        position: position.position,
-      },
+      query,
       position,
       { upsert: true, new: true }
     );

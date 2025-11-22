@@ -834,6 +834,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                 compact={true}
               />
 
+              {/* REDEEM UI COMMENTED OUT
               {userWinningShares !== null && userWinningShares > 0 && (
                 <div className="bg-gray-800/50 border border-gray-700/50 rounded-lg p-4">
                   <div className="flex items-center justify-between mb-3">
@@ -903,6 +904,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                   </Button>
                 </div>
               )}
+              */}
             </div>
           ) : (
             <>

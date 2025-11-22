@@ -56,7 +56,8 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
   } else {
     // Binary market
     firstYes = data.length > 0 && data[0].probabilityYes !== undefined ? data[0].probabilityYes / 100 : 0;
-    lastYes = data.length > 0 && data[data.length - 1].probabilityYes !== undefined ? data[data.length - 1].probabilityYes / 100 : 0;
+    const lastItem = data.length > 0 ? data[data.length - 1] : undefined;
+    lastYes = lastItem?.probabilityYes !== undefined ? lastItem.probabilityYes / 100 : 0;
     change = lastYes - firstYes;
     changePercent = firstYes > 0 ? ((change / firstYes) * 100) : 0;
   }
