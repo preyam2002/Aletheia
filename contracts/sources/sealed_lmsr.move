@@ -20,6 +20,7 @@ use seal::bf_hmac_encryption::{
 use std::string::String;
 use sui::balance::{Self, Balance};
 use sui::bls12381::g1_from_bytes;
+use sui::clock::{Self, Clock};
 use sui::coin::{Self, Coin};
 use sui::event;
 use sui::sui::SUI;
@@ -213,12 +214,13 @@ public fun create_sealed_market(
 public fun execute_sealed_trade(
     market: &mut SealedLMSRMarket,
     treasury: &mut ProtocolTreasury,
+    clock: &Clock,
     encrypted_trade: vector<u8>, // BCS-encoded EncryptedObject
     derived_keys: vector<vector<u8>>, // From SEAL key servers
     payment: Coin<SUI>,
     ctx: &mut TxContext,
 ) {
-    assert!(ctx.epoch_timestamp_ms() < market.close_time, EMarketClosed);
+    assert!(clock::timestamp_ms(clock) < market.close_time, EMarketClosed);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
     
     // Validate encrypted trade data is not empty
@@ -322,7 +324,7 @@ public fun execute_sealed_trade(
         market_id: object::uid_to_inner(&market.id),
         outcome_probabilities: probabilities,
         total_volume: total_cost,
-        timestamp: ctx.epoch_timestamp_ms(),
+        timestamp: clock::timestamp_ms(clock),
     });
 
     // FeeCollected event is emitted by protocol_treasury module
@@ -332,12 +334,13 @@ public fun execute_sealed_trade(
 public fun resolve_sealed_market(
     oracle_cap: &OracleCapability,
     market: &mut SealedLMSRMarket,
+    clock: &Clock,
     winning_outcome: u64,
     ctx: &mut TxContext,
 ) {
     // Verify caller has oracle capability
     oracle::assert_is_oracle(oracle_cap, ctx);
-    assert!(ctx.epoch_timestamp_ms() >= market.resolve_time, EMarketNotResolved);
+    assert!(clock::timestamp_ms(clock) >= market.resolve_time, EMarketNotResolved);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
     assert!(winning_outcome < market.outcome_count, EInvalidOutcome);
 
@@ -705,12 +708,13 @@ public fun get_user_no_shares(market: &SealedLMSRMarket, user: address): u64 {
 public fun resolve_binary_sealed_market(
     oracle_cap: &OracleCapability,
     market: &mut SealedLMSRMarket,
+    clock: &Clock,
     outcome: bool, // true = YES wins, false = NO wins
     ctx: &mut TxContext,
 ) {
     assert!(market.outcome_count == 2, EInvalidOutcome);
     let winning_index = if (outcome) { 0 } else { 1 };
-    resolve_sealed_market(oracle_cap, market, winning_index, ctx);
+    resolve_sealed_market(oracle_cap, market, clock, winning_index, ctx);
 }
 
 #[test_only]

@@ -166,8 +166,10 @@ async function testBuyShares(
   const tx1 = new Transaction();
   const [payment1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(10_000_000)]); // 0.01 SUI
   tx1.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
-    arguments: [tx1.object(marketId), tx1.object(TREASURY_ID), tx1.pure.u64(1_000_000), payment1], // Minimum trade quantity
+    arguments: [tx1.object(marketId), tx1.object(TREASURY_ID), tx1.object(CLOCK_OBJECT_ID), tx1.pure.u64(1_000_000), payment1], // Minimum trade quantity
   });
 
   const result1 = await suiClient.signAndExecuteTransaction({
@@ -195,8 +197,10 @@ async function testBuyShares(
       const tx2 = new Transaction();
       const [payment2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(10_000_000)]); // 0.01 SUI
       tx2.moveCall({
+        // Clock object ID is 0x6 (well-known shared object in Sui)
+        const CLOCK_OBJECT_ID = "0x6";
         target: `${PACKAGE_ID}::lmsr_market::buy_no`,
-        arguments: [tx2.object(marketId), tx2.object(TREASURY_ID), tx2.pure.u64(1_000_000), payment2], // Minimum trade quantity
+        arguments: [tx2.object(marketId), tx2.object(TREASURY_ID), tx2.object(CLOCK_OBJECT_ID), tx2.pure.u64(1_000_000), payment2], // Minimum trade quantity
       });
 
       result2 = await suiClient.signAndExecuteTransaction({
@@ -257,8 +261,13 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
   // Request resolution
   const tx1 = new Transaction();
   tx1.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
-    arguments: [tx1.object(marketId)],
+    arguments: [
+      tx1.object(marketId),
+      tx1.object(CLOCK_OBJECT_ID), // Clock object
+    ],
   });
 
   const result1 = await suiClient.signAndExecuteTransaction({
@@ -276,9 +285,12 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
   const outcome = true; // YES wins
   const tx2 = new Transaction();
   tx2.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
       tx2.object(marketId),
+      tx2.object(CLOCK_OBJECT_ID), // Clock object
       tx2.pure.u64(outcome ? 0 : 1), // 0 = YES, 1 = NO
       tx2.object(ORACLE_CAP_ID),
     ],

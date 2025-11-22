@@ -6,6 +6,7 @@ use aletheia::lmsr_market::{Self, LMSRMarket};
 use aletheia::oracle;
 use aletheia::protocol_treasury::{Self, ProtocolTreasury};
 use sui::test_scenario::{Self as ts};
+use sui::clock::{Self, Clock};
 use sui::coin;
 use sui::sui::SUI;
 
@@ -72,12 +73,16 @@ fun test_create_3_outcome_market() {
 fun test_create_4_outcome_market() {
     let mut scenario = ts::begin(ADMIN);
     
-    // Initialize
+    // Initialize and create shared Clock
     {
         ts::next_tx(&mut scenario, ADMIN);
         lmsr_market::init_for_testing(ts::ctx(&mut scenario));
         protocol_treasury::init_for_testing(ts::ctx(&mut scenario));
         oracle::init_for_testing(ts::ctx(&mut scenario));
+        
+        // Create and share Clock object for use in tests
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
+        transfer::share_object(clock);
     };
     
     // Create 4-outcome market
@@ -127,12 +132,16 @@ fun test_create_4_outcome_market() {
 fun test_buy_shares_multiple_outcomes() {
     let mut scenario = ts::begin(ADMIN);
     
-    // Initialize
+    // Initialize and create shared Clock
     {
         ts::next_tx(&mut scenario, ADMIN);
         lmsr_market::init_for_testing(ts::ctx(&mut scenario));
         protocol_treasury::init_for_testing(ts::ctx(&mut scenario));
         oracle::init_for_testing(ts::ctx(&mut scenario));
+        
+        // Create and share Clock object for use in tests
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
+        transfer::share_object(clock);
     };
     
     // Create 3-outcome market
@@ -163,11 +172,13 @@ fun test_buy_shares_multiple_outcomes() {
     {
         let mut market = ts::take_shared<LMSRMarket>(&scenario);
         let mut treasury = ts::take_shared<ProtocolTreasury>(&scenario);
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
         let payment = coin::mint_for_testing<SUI>(10_000_000_000, ts::ctx(&mut scenario));
         
         lmsr_market::buy_shares(
             &mut market,
             &mut treasury,
+            &clock,
             0, // outcome index
             100_000_000, // quantity (must be >= min_trade = liquidity_param / 1000)
             payment,
@@ -185,14 +196,17 @@ fun test_buy_shares_multiple_outcomes() {
         let mut treasury = ts::take_shared<ProtocolTreasury>(&scenario);
         let payment = coin::mint_for_testing<SUI>(10_000_000_000, ts::ctx(&mut scenario));
         
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
         lmsr_market::buy_shares(
             &mut market,
             &mut treasury,
+            &clock,
             1, // outcome index
             100_000_000, // quantity (must be >= min_trade = liquidity_param / 1000)
             payment,
             ts::ctx(&mut scenario),
         );
+        
         
         ts::return_shared(market);
         ts::return_shared(treasury);
@@ -205,14 +219,17 @@ fun test_buy_shares_multiple_outcomes() {
         let mut treasury = ts::take_shared<ProtocolTreasury>(&scenario);
         let payment = coin::mint_for_testing<SUI>(10_000_000_000, ts::ctx(&mut scenario));
         
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
         lmsr_market::buy_shares(
             &mut market,
             &mut treasury,
+            &clock,
             2, // outcome index
             100_000_000, // quantity (must be >= min_trade = liquidity_param / 1000)
             payment,
             ts::ctx(&mut scenario),
         );
+        
         
         // Verify user has shares for all outcomes
         let shares_0 = lmsr_market::get_user_shares(&market, USER, 0);
@@ -234,12 +251,16 @@ fun test_buy_shares_multiple_outcomes() {
 fun test_calculate_probabilities_correctly() {
     let mut scenario = ts::begin(ADMIN);
     
-    // Initialize
+    // Initialize and create shared Clock
     {
         ts::next_tx(&mut scenario, ADMIN);
         lmsr_market::init_for_testing(ts::ctx(&mut scenario));
         protocol_treasury::init_for_testing(ts::ctx(&mut scenario));
         oracle::init_for_testing(ts::ctx(&mut scenario));
+        
+        // Create and share Clock object for use in tests
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
+        transfer::share_object(clock);
     };
     
     // Create 3-outcome market
@@ -274,14 +295,17 @@ fun test_calculate_probabilities_correctly() {
         
         let prob_before = lmsr_market::get_probability(&market, 0);
         
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
         lmsr_market::buy_shares(
             &mut market,
             &mut treasury,
+            &clock,
             0,
             100_000_000, // quantity (must be >= min_trade = liquidity_param / 1000)
             payment,
             ts::ctx(&mut scenario),
         );
+        
         
         let prob_after = lmsr_market::get_probability(&market, 0);
         // Probability should increase or stay the same after buying shares (LMSR guarantees this)
@@ -320,12 +344,16 @@ fun test_calculate_probabilities_correctly() {
 fun test_resolve_and_redeem_winning_shares() {
     let mut scenario = ts::begin(ADMIN);
     
-    // Initialize
+    // Initialize and create shared Clock
     {
         ts::next_tx(&mut scenario, ADMIN);
         lmsr_market::init_for_testing(ts::ctx(&mut scenario));
         protocol_treasury::init_for_testing(ts::ctx(&mut scenario));
         oracle::init_for_testing(ts::ctx(&mut scenario));
+        
+        // Create and share Clock object for use in tests
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
+        transfer::share_object(clock);
     };
     
     // Create 3-outcome market
@@ -358,14 +386,17 @@ fun test_resolve_and_redeem_winning_shares() {
         let mut treasury = ts::take_shared<ProtocolTreasury>(&scenario);
         let payment = coin::mint_for_testing<SUI>(20_000_000_000, ts::ctx(&mut scenario));
         
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
         lmsr_market::buy_shares(
             &mut market,
             &mut treasury,
+            &clock,
             0,
             100_000_000, // quantity (must be >= min_trade = liquidity_param / 1000)
             payment,
             ts::ctx(&mut scenario),
         );
+        
         
         ts::return_shared(market);
         ts::return_shared(treasury);
@@ -409,12 +440,16 @@ fun test_cannot_buy_after_market_closes() {
     // with a close_time, but the actual time-based validation is tested elsewhere.
     let mut scenario = ts::begin(ADMIN);
     
-    // Initialize
+    // Initialize and create shared Clock
     {
         ts::next_tx(&mut scenario, ADMIN);
         lmsr_market::init_for_testing(ts::ctx(&mut scenario));
         protocol_treasury::init_for_testing(ts::ctx(&mut scenario));
         oracle::init_for_testing(ts::ctx(&mut scenario));
+        
+        // Create and share Clock object for use in tests
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
+        transfer::share_object(clock);
     };
     
     // Create market with close_time
@@ -457,12 +492,16 @@ fun test_cannot_buy_after_market_closes() {
 fun test_cannot_buy_invalid_outcome_index() {
     let mut scenario = ts::begin(ADMIN);
     
-    // Initialize
+    // Initialize and create shared Clock
     {
         ts::next_tx(&mut scenario, ADMIN);
         lmsr_market::init_for_testing(ts::ctx(&mut scenario));
         protocol_treasury::init_for_testing(ts::ctx(&mut scenario));
         oracle::init_for_testing(ts::ctx(&mut scenario));
+        
+        // Create and share Clock object for use in tests
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
+        transfer::share_object(clock);
     };
     
     // Create 3-outcome market (indices 0, 1, 2)
@@ -495,14 +534,17 @@ fun test_cannot_buy_invalid_outcome_index() {
         let mut treasury = ts::take_shared<ProtocolTreasury>(&scenario);
         let payment = coin::mint_for_testing<SUI>(10_000_000_000, ts::ctx(&mut scenario));
         
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
         lmsr_market::buy_shares(
             &mut market,
             &mut treasury,
+            &clock,
             3, // Invalid index (only 0, 1, 2 exist)
             100_000_000, // quantity (must be >= min_trade = liquidity_param / 1000)
             payment,
             ts::ctx(&mut scenario),
         );
+        
         
         ts::return_shared(market);
         ts::return_shared(treasury);
@@ -516,12 +558,16 @@ fun test_cannot_buy_invalid_outcome_index() {
 fun test_5_outcome_market_multiple_trades() {
     let mut scenario = ts::begin(ADMIN);
     
-    // Initialize
+    // Initialize and create shared Clock
     {
         ts::next_tx(&mut scenario, ADMIN);
         lmsr_market::init_for_testing(ts::ctx(&mut scenario));
         protocol_treasury::init_for_testing(ts::ctx(&mut scenario));
         oracle::init_for_testing(ts::ctx(&mut scenario));
+        
+        // Create and share Clock object for use in tests
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
+        transfer::share_object(clock);
     };
     
     // Create 5-outcome market
@@ -557,15 +603,17 @@ fun test_5_outcome_market_multiple_trades() {
         
         // Buy outcome 0
         let payment1 = coin::mint_for_testing<SUI>(10_000_000_000, ts::ctx(&mut scenario));
-        lmsr_market::buy_shares(&mut market, &mut treasury, 0, 100_000_000, payment1, ts::ctx(&mut scenario));
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
+        lmsr_market::buy_shares(&mut market, &mut treasury, &clock, 0, 100_000_000, payment1, ts::ctx(&mut scenario));
         
         // Buy outcome 2
         let payment2 = coin::mint_for_testing<SUI>(10_000_000_000, ts::ctx(&mut scenario));
-        lmsr_market::buy_shares(&mut market, &mut treasury, 2, 100_000_000, payment2, ts::ctx(&mut scenario));
+        lmsr_market::buy_shares(&mut market, &mut treasury, &clock, 2, 100_000_000, payment2, ts::ctx(&mut scenario));
         
         // Buy outcome 4
         let payment3 = coin::mint_for_testing<SUI>(10_000_000_000, ts::ctx(&mut scenario));
-        lmsr_market::buy_shares(&mut market, &mut treasury, 4, 100_000_000, payment3, ts::ctx(&mut scenario));
+        lmsr_market::buy_shares(&mut market, &mut treasury, &clock, 4, 100_000_000, payment3, ts::ctx(&mut scenario));
+        
         
         // Verify all probabilities are valid
         let prob_0 = lmsr_market::get_probability(&market, 0);
@@ -599,12 +647,16 @@ fun test_5_outcome_market_multiple_trades() {
 fun test_cannot_resolve_invalid_outcome() {
     let mut scenario = ts::begin(ADMIN);
     
-    // Initialize
+    // Initialize and create shared Clock
     {
         ts::next_tx(&mut scenario, ADMIN);
         lmsr_market::init_for_testing(ts::ctx(&mut scenario));
         protocol_treasury::init_for_testing(ts::ctx(&mut scenario));
         oracle::init_for_testing(ts::ctx(&mut scenario));
+        
+        // Create and share Clock object for use in tests
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
+        transfer::share_object(clock);
     };
     
     // Create 3-outcome market
@@ -647,12 +699,16 @@ fun test_cannot_resolve_invalid_outcome() {
 fun test_cannot_redeem_if_not_winner() {
     let mut scenario = ts::begin(ADMIN);
     
-    // Initialize
+    // Initialize and create shared Clock
     {
         ts::next_tx(&mut scenario, ADMIN);
         lmsr_market::init_for_testing(ts::ctx(&mut scenario));
         protocol_treasury::init_for_testing(ts::ctx(&mut scenario));
         oracle::init_for_testing(ts::ctx(&mut scenario));
+        
+        // Create and share Clock object for use in tests
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
+        transfer::share_object(clock);
     };
     
     // Create 3-outcome market
@@ -685,7 +741,9 @@ fun test_cannot_redeem_if_not_winner() {
         let mut treasury = ts::take_shared<ProtocolTreasury>(&scenario);
         let payment = coin::mint_for_testing<SUI>(10_000_000_000, ts::ctx(&mut scenario));
         
-        lmsr_market::buy_shares(&mut market, &mut treasury, 0, 100_000_000, payment, ts::ctx(&mut scenario));
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
+        lmsr_market::buy_shares(&mut market, &mut treasury, &clock, 0, 100_000_000, payment, ts::ctx(&mut scenario));
+        
         
         ts::return_shared(market);
         ts::return_shared(treasury);

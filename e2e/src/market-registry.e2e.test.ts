@@ -267,10 +267,13 @@ async function resolveMarketAndUpdateRegistry(
 
   // Resolve the market
   const resolveTx = new Transaction();
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   resolveTx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
       resolveTx.object(marketId),
+      resolveTx.object(CLOCK_OBJECT_ID), // Clock object
       resolveTx.pure.u64(0), // YES wins
       resolveTx.object(ORACLE_CAP_ID),
     ],

@@ -115,6 +115,10 @@ export default function GraphPage() {
   const isBinaryMarket = !market?.outcomeCount || market.outcomeCount === 2;
   const isMultiOutcomeMarket = market?.outcomeCount && market.outcomeCount > 2;
 
+  // Market status
+  const isClosed = market ? Date.now() > market.closeTime : false;
+  const isResolved = market?.isResolved || false;
+
   const fetchMarket = async () => {
     setLoading(true);
     setError(null);
@@ -430,9 +434,6 @@ export default function GraphPage() {
     }
   }
 
-  const isClosed = market ? Date.now() > market.closeTime : false;
-  const isResolved = market?.isResolved || false;
-
   const handleBuy = () => {
     if (!account || !buyAmount) {
       showToast("Please connect wallet and enter amount", "error");
@@ -491,12 +492,16 @@ export default function GraphPage() {
         buyingSide,
       });
 
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
+
       if (buyingSide) {
         tx.moveCall({
           target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
           arguments: [
             tx.object(marketId),
             tx.object(treasuryId),
+            tx.object(CLOCK_OBJECT_ID), // Clock object
             tx.pure.u64(paymentMist),
             coin,
           ],
@@ -507,6 +512,7 @@ export default function GraphPage() {
           arguments: [
             tx.object(marketId),
             tx.object(treasuryId),
+            tx.object(CLOCK_OBJECT_ID), // Clock object
             tx.pure.u64(paymentMist),
             coin,
           ],
@@ -639,12 +645,16 @@ export default function GraphPage() {
     const tx = new Transaction();
     tx.setGasBudget(20_000_000); // 0.02 SUI
 
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
+
     if (sellingSide) {
       tx.moveCall({
         target: `${PACKAGE_ID}::lmsr_market::sell_yes`,
         arguments: [
           tx.object(marketId),
           tx.object(treasuryId),
+          tx.object(CLOCK_OBJECT_ID), // Clock object
           tx.pure.u64(amountMist),
         ],
       });
@@ -654,6 +664,7 @@ export default function GraphPage() {
         arguments: [
           tx.object(marketId),
           tx.object(treasuryId),
+          tx.object(CLOCK_OBJECT_ID), // Clock object
           tx.pure.u64(amountMist),
         ],
       });
@@ -1705,8 +1716,13 @@ export default function GraphPage() {
               </CardTitle>
               <p className="text-sm text-muted-foreground mt-1">
                 {isMultiOutcomeMarket
-                  ? `Congratulations! You can redeem your winning shares for ${market.outcomes?.[market.winningOutcomeIndex || 0] || "the winning outcome"}.`
-                  : `Congratulations! You can redeem your ${market.outcome ? "YES" : "NO"} shares.`}
+                  ? `Congratulations! You can redeem your winning shares for ${
+                      market.outcomes?.[market.winningOutcomeIndex || 0] ||
+                      "the winning outcome"
+                    }.`
+                  : `Congratulations! You can redeem your ${
+                      market.outcome ? "YES" : "NO"
+                    } shares.`}
               </p>
             </CardHeader>
             <CardContent>
@@ -1731,7 +1747,9 @@ export default function GraphPage() {
                         Redeeming...
                       </span>
                     ) : (
-                      `Redeem ${(userWinningShares / 1_000_000_000).toFixed(4)} SUI`
+                      `Redeem ${(userWinningShares / 1_000_000_000).toFixed(
+                        4
+                      )} SUI`
                     )}
                   </Button>
                 </div>

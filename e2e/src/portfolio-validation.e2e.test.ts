@@ -420,10 +420,13 @@ async function executeTrades(
   const [paymentCoin1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(payment1)]);
 
   tx1.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx1.object(marketId),
       tx1.object(treasuryId),
+      tx1.object(CLOCK_OBJECT_ID), // Clock object
       tx1.pure.u64(2_000_000), // quantity - above minimum trade size of 1M MIST
       paymentCoin1,
     ],
@@ -459,10 +462,13 @@ async function executeTrades(
   const [paymentCoin2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(payment2)]);
 
   tx2.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx2.object(marketId),
       tx2.object(treasuryId),
+      tx2.object(CLOCK_OBJECT_ID), // Clock object
       tx2.pure.u64(1_200_000), // quantity - above minimum trade size of 1M MIST
       paymentCoin2,
     ],
@@ -498,10 +504,13 @@ async function executeTrades(
   const [paymentCoin3] = tx3.splitCoins(tx3.gas, [tx3.pure.u64(payment3)]);
 
   tx3.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx3.object(marketId),
       tx3.object(treasuryId),
+      tx3.object(CLOCK_OBJECT_ID), // Clock object
       tx3.pure.u64(1_000_000), // quantity - minimum trade size
       paymentCoin3,
     ],
@@ -537,10 +546,13 @@ async function executeTrades(
   const [paymentCoin4] = tx4.splitCoins(tx4.gas, [tx4.pure.u64(payment4)]);
 
   tx4.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx4.object(marketId),
       tx4.object(treasuryId),
+      tx4.object(CLOCK_OBJECT_ID), // Clock object
       tx4.pure.u64(1_200_000), // quantity - small trade (above minimum)
       paymentCoin4,
     ],
@@ -576,10 +588,13 @@ async function executeTrades(
   const [paymentCoin5] = tx5.splitCoins(tx5.gas, [tx5.pure.u64(payment5)]);
 
   tx5.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx5.object(marketId),
       tx5.object(treasuryId),
+      tx5.object(CLOCK_OBJECT_ID), // Clock object
       tx5.pure.u64(1_000_000), // quantity - minimum trade size
       paymentCoin5,
     ],
@@ -615,10 +630,13 @@ async function executeTrades(
   const [paymentCoin6] = tx6.splitCoins(tx6.gas, [tx6.pure.u64(payment6)]);
 
   tx6.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx6.object(marketId),
       tx6.object(treasuryId),
+      tx6.object(CLOCK_OBJECT_ID), // Clock object
       tx6.pure.u64(1_100_000), // quantity - small trade (above 1M minimum)
       paymentCoin6,
     ],
@@ -1285,10 +1303,13 @@ async function testBuySellScenario() {
     ]);
 
     buyTx.moveCall({
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
       target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
       arguments: [
         buyTx.object(marketId),
         buyTx.object(treasuryId),
+        buyTx.object(CLOCK_OBJECT_ID), // Clock object
         buyTx.pure.u64(quantity),
         paymentCoin,
       ],
@@ -1367,10 +1388,13 @@ async function testBuySellScenario() {
   const sellTx = new Transaction();
 
   sellTx.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::sell_yes`,
     arguments: [
       sellTx.object(marketId),
       sellTx.object(treasuryId),
+      sellTx.object(CLOCK_OBJECT_ID), // Clock object
       sellTx.pure.u64(sellAmount),
     ],
   });

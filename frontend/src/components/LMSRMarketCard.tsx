@@ -306,12 +306,16 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
         buyingSide,
       });
 
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
+
       if (buyingSide) {
         tx.moveCall({
           target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
           arguments: [
             tx.object(market.id),
             tx.object(treasuryId),
+            tx.object(CLOCK_OBJECT_ID), // Clock object
             tx.pure.u64(paymentMist),
             coin,
           ],
@@ -322,6 +326,7 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
           arguments: [
             tx.object(market.id),
             tx.object(treasuryId),
+            tx.object(CLOCK_OBJECT_ID), // Clock object
             tx.pure.u64(paymentMist),
             coin,
           ],
@@ -417,9 +422,14 @@ export function LMSRMarketCard({ market, onRefresh }: LMSRMarketCardProps) {
     setIsRequestingResolution(true);
 
     const tx = new Transaction();
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     tx.moveCall({
       target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
-      arguments: [tx.object(market.id)],
+      arguments: [
+        tx.object(market.id),
+        tx.object(CLOCK_OBJECT_ID), // Clock object
+      ],
     });
 
     signAndExecute(

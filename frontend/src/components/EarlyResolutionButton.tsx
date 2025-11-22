@@ -78,11 +78,14 @@ export function EarlyResolutionButton({
       // Create transaction for early resolution request
       const tx = new Transaction();
 
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
       // Call request_early_resolution
       tx.moveCall({
         target: `${PACKAGE_ID}::early_resolution::request_early_resolution`,
         arguments: [
           tx.object(marketId),
+          tx.object(CLOCK_OBJECT_ID), // Clock object
           tx.pure.string(sealBlobId),
         ],
       });

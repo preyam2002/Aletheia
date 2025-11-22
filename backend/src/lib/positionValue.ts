@@ -10,6 +10,7 @@
  */
 
 import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
+import { Transaction } from "@mysten/sui/transactions";
 
 interface PositionValueResult {
   beforeFee: number; // Value before fee (in MIST)
@@ -40,43 +41,20 @@ export async function getActualPositionValue(
     const client = new SuiClient({ url: rpcUrl });
 
     // Create transaction to call the view function
+    const tx = new Transaction();
+    tx.setSender(userAddress);
+    tx.moveCall({
+      target: `${packageId}::lmsr_market::calculate_position_refund`,
+      arguments: [
+        tx.object(marketId),
+        tx.pure.address(userAddress),
+        tx.pure.u64(BigInt(outcomeIndex)),
+      ],
+    });
+
     const response = await client.devInspectTransactionBlock({
-      transactionBlock: {
-        inputs: [
-          {
-            kind: "Input",
-            type: "object",
-            objectId: marketId,
-          },
-          {
-            kind: "Input",
-            type: "pure",
-            valueType: "address",
-            value: userAddress,
-          },
-          {
-            kind: "Input",
-            type: "pure",
-            valueType: "u64",
-            value: outcomeIndex.toString(),
-          },
-        ],
-        transactions: [
-          {
-            kind: "MoveCall",
-            package: packageId,
-            module: "lmsr_market",
-            function: "calculate_position_refund",
-            arguments: [
-              { kind: "Input", index: 0 },
-              { kind: "Input", index: 1 },
-              { kind: "Input", index: 2 },
-            ],
-            typeArguments: [],
-          },
-        ],
-      },
       sender: userAddress,
+      transactionBlock: await tx.build({ client }),
     });
 
     if (!response.results || !response.results[0]) {
@@ -105,9 +83,19 @@ export async function getActualPositionValue(
       return null;
     }
 
-    const beforeFee = parseInt(values[0][0] as string);
-    const fee = parseInt(values[1][0] as string);
-    const afterFee = parseInt(values[2][0] as string);
+    // Decode Uint8Array values as little-endian u64
+    const decodeU64 = (bytes: Uint8Array | number[]): number => {
+      const arr = Array.isArray(bytes) ? new Uint8Array(bytes) : bytes;
+      let value = 0n;
+      for (let i = 0; i < Math.min(8, arr.length); i++) {
+        value += BigInt(arr[i]) << (BigInt(i) * 8n);
+      }
+      return Number(value);
+    };
+
+    const beforeFee = decodeU64(values[0][0] as Uint8Array | number[]);
+    const fee = decodeU64(values[1][0] as Uint8Array | number[]);
+    const afterFee = decodeU64(values[2][0] as Uint8Array | number[]);
 
     // Log if contract returned 0
     if (afterFee === 0) {

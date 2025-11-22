@@ -164,11 +164,14 @@ async function generateFees(marketId: string): Promise<void> {
   const tx = new Transaction();
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(20_000_000)]);
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(1_000_000),
       payment,
     ],

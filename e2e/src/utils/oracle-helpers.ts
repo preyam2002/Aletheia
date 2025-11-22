@@ -47,10 +47,13 @@ export function resolveMarketTx(
   winningOutcome: number,
   oracleCapId: string
 ): void {
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
     target: `${packageId}::lmsr_market::resolve_market`,
     arguments: [
       tx.object(marketId),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(winningOutcome),
       tx.object(oracleCapId),
     ],
@@ -67,10 +70,13 @@ export function resolveBinaryMarketTx(
   outcome: boolean, // true = YES, false = NO
   oracleCapId: string
 ): void {
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
     target: `${packageId}::lmsr_market::resolve_binary_market`,
     arguments: [
       tx.object(marketId),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.bool(outcome),
       tx.object(oracleCapId),
     ],

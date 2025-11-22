@@ -8,6 +8,7 @@ use aletheia::protocol_treasury::{Self, ProtocolTreasury};
 use aletheia::oracle::{Self, OracleCapability};
 use std::string::String;
 use sui::balance::{Self, Balance};
+use sui::clock::{Self, Clock};
 use sui::coin::{Self, Coin};
 use sui::event;
 use sui::sui::SUI;
@@ -321,12 +322,13 @@ fun estimate_shares_for_payment(
 public fun buy_shares(
     market: &mut LMSRMarket,
     treasury: &mut ProtocolTreasury,
+    clock: &Clock,
     outcome_index: u64,
     payment_amount: u64,
     payment: Coin<SUI>,
     ctx: &mut TxContext,
 ) {
-    assert!(ctx.epoch_timestamp_ms() < market.close_time, EMarketClosed);
+    assert!(clock::timestamp_ms(clock) < market.close_time, EMarketClosed);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
     assert!(outcome_index < market.outcome_count, EInvalidOutcome);
     assert!(payment_amount > 0, EInsufficientPayment);
@@ -423,23 +425,25 @@ public fun buy_shares(
 public fun buy_yes(
     market: &mut LMSRMarket,
     treasury: &mut ProtocolTreasury,
+    clock: &Clock,
     payment_amount: u64,
     payment: Coin<SUI>,
     ctx: &mut TxContext,
 ) {
     assert!(market.outcome_count == 2, EInvalidOutcome);
-    buy_shares(market, treasury, 0, payment_amount, payment, ctx);
+    buy_shares(market, treasury, clock, 0, payment_amount, payment, ctx);
 }
 
 public fun buy_no(
     market: &mut LMSRMarket,
     treasury: &mut ProtocolTreasury,
+    clock: &Clock,
     payment_amount: u64,
     payment: Coin<SUI>,
     ctx: &mut TxContext,
 ) {
     assert!(market.outcome_count == 2, EInvalidOutcome);
-    buy_shares(market, treasury, 1, payment_amount, payment, ctx);
+    buy_shares(market, treasury, clock, 1, payment_amount, payment, ctx);
 }
 
 /// Sell shares back to the market
@@ -447,11 +451,12 @@ public fun buy_no(
 public fun sell_shares(
     market: &mut LMSRMarket,
     treasury: &mut ProtocolTreasury,
+    clock: &Clock,
     outcome_index: u64,
     quantity: u64,
     ctx: &mut TxContext,
 ) {
-    assert!(ctx.epoch_timestamp_ms() < market.close_time, EMarketClosed);
+    assert!(clock::timestamp_ms(clock) < market.close_time, EMarketClosed);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
     assert!(outcome_index < market.outcome_count, EInvalidOutcome);
 
@@ -538,21 +543,23 @@ public fun sell_shares(
 public fun sell_yes(
     market: &mut LMSRMarket,
     treasury: &mut ProtocolTreasury,
+    clock: &Clock,
     quantity: u64,
     ctx: &mut TxContext,
 ) {
     assert!(market.outcome_count == 2, EInvalidOutcome);
-    sell_shares(market, treasury, 0, quantity, ctx);
+    sell_shares(market, treasury, clock, 0, quantity, ctx);
 }
 
 public fun sell_no(
     market: &mut LMSRMarket,
     treasury: &mut ProtocolTreasury,
+    clock: &Clock,
     quantity: u64,
     ctx: &mut TxContext,
 ) {
     assert!(market.outcome_count == 2, EInvalidOutcome);
-    sell_shares(market, treasury, 1, quantity, ctx);
+    sell_shares(market, treasury, clock, 1, quantity, ctx);
 }
 
 /// Calculate probability for an outcome: P(i) = e^(q_i/b) / sum(e^(q_j/b))
@@ -586,13 +593,8 @@ public fun get_probability_yes(market: &LMSRMarket): u64 {
 }
 
 /// Request market resolution (anyone can call after resolve_time)
-/// 
-/// Note: This function uses ctx.epoch_timestamp_ms() which may lag behind real-world time.
-/// Callers should implement retry logic to handle cases where local time indicates
-/// resolve_time has passed but the blockchain timestamp hasn't caught up yet.
-/// Typical lag can be 30-180 seconds, so retries should wait at least 5 minutes.
-public fun request_resolution(market: &LMSRMarket, ctx: &mut TxContext) {
-    assert!(ctx.epoch_timestamp_ms() >= market.resolve_time, EMarketNotResolved);
+public fun request_resolution(market: &LMSRMarket, clock: &Clock, _ctx: &mut TxContext) {
+    assert!(clock::timestamp_ms(clock) >= market.resolve_time, EMarketNotResolved);
     assert!(!market.is_resolved, EMarketAlreadyResolved);
 
     event::emit(ResolutionRequested {
@@ -628,26 +630,28 @@ public (package) fun resolve_market_internal(
 /// Resolve market (oracle only) - requires resolve_time to have passed
 public fun resolve_market(
     market: &mut LMSRMarket,
+    clock: &Clock,
     winning_outcome: u64,
     oracle_cap: &OracleCapability,
     ctx: &mut TxContext,
 ) {
     // Verify caller has oracle capability
     oracle::assert_is_oracle(oracle_cap, ctx);
-    assert!(ctx.epoch_timestamp_ms() >= market.resolve_time, ENotYetResolvable);
+    assert!(clock::timestamp_ms(clock) >= market.resolve_time, ENotYetResolvable);
     resolve_market_internal(market, winning_outcome, ctx);
 }
 
 /// Convenience for binary markets
 public fun resolve_binary_market(
     market: &mut LMSRMarket,
+    clock: &Clock,
     outcome: bool, // true = YES wins, false = NO wins
     oracle_cap: &OracleCapability,
     ctx: &mut TxContext,
 ) {
     assert!(market.outcome_count == 2, EInvalidOutcome);
     let winning_index = if (outcome) { 0 } else { 1 };
-    resolve_market(market, winning_index, oracle_cap, ctx);
+    resolve_market(market, clock, winning_index, oracle_cap, ctx);
 }
 
 /// Redeem winning shares

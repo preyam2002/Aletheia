@@ -4,6 +4,7 @@ module aletheia::early_resolution;
 use aletheia::lmsr_market::{Self, LMSRMarket};
 use aletheia::oracle::{Self, OracleCapability};
 use std::string::String;
+use sui::clock::{Self, Clock};
 use sui::event;
 
 // Error codes
@@ -23,18 +24,19 @@ public struct EarlyResolutionRequested has copy, drop {
 /// Oracle will decrypt and analyze to determine if market can be resolved early
 entry fun request_early_resolution(
     market: &LMSRMarket,
+    clock: &Clock,
     seal_blob_id: String, // Encrypted evidence blob on Walrus
     ctx: &TxContext,
 ) {
     // Can only request early resolution before resolve_time
-    assert!(ctx.epoch_timestamp_ms() < lmsr_market::get_resolve_time(market), EMarketNotClosed);
+    assert!(clock::timestamp_ms(clock) < lmsr_market::get_resolve_time(market), EMarketNotClosed);
     assert!(!lmsr_market::is_resolved(market), EMarketAlreadyResolved);
 
     event::emit(EarlyResolutionRequested {
         market_id: lmsr_market::get_market_id(market),
         requester: ctx.sender(),
         seal_blob_id,
-        timestamp: ctx.epoch_timestamp_ms(),
+        timestamp: clock::timestamp_ms(clock),
     });
 }
 
@@ -43,6 +45,7 @@ entry fun request_early_resolution(
 /// Note: For binary markets, use outcome index: 0 = YES, 1 = NO
 entry fun resolve_early(
     market: &mut LMSRMarket,
+    clock: &Clock,
     winning_outcome: u64,
     evidence_summary: String, // Summary of decrypted evidence
     oracle_cap: &OracleCapability,
@@ -64,7 +67,7 @@ entry fun resolve_early(
         winning_outcome,
         outcome, // Boolean for binary markets (true = YES, false = NO)
         evidence_summary,
-        resolved_at: ctx.epoch_timestamp_ms(),
+        resolved_at: clock::timestamp_ms(clock),
         early: true,
     });
 }

@@ -48,11 +48,15 @@ export class ResolutionService {
     
     const tx = new Transaction();
 
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
+    
     // Use LMSR market resolution with winning_outcome index
     tx.moveCall({
       target: `${packageId}::lmsr_market::resolve_market`,
       arguments: [
         tx.object(marketId),
+        tx.object(CLOCK_OBJECT_ID), // Clock object
         tx.pure.u64(winningOutcome),
         tx.object(oracleCapId),
       ],

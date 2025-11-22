@@ -126,10 +126,13 @@ async function buySharesForOutcomes(
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(20_000_000)]);
 
   tx.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_shares`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(outcomeIndex),
       tx.pure.u64(quantity),
       payment,
@@ -203,9 +206,12 @@ async function resolveMarket(
 
   const tx = new Transaction();
   tx.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
       tx.object(marketId),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(winningOutcome),
       tx.object(ORACLE_CAP_ID),
     ],

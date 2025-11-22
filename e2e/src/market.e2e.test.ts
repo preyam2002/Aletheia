@@ -312,11 +312,14 @@ async function testBuyYes(marketId: string): Promise<void> {
       "TREASURY_ID environment variable is required for buy operations"
     );
   }
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(sharesAmount),
       payment,
     ],
@@ -396,11 +399,14 @@ async function testBuyNo(marketId: string): Promise<void> {
       "TREASURY_ID environment variable is required for buy operations"
     );
   }
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(sharesAmount),
       payment,
     ],
@@ -579,10 +585,15 @@ async function testRequestResolution(marketId: string): Promise<void> {
     try {
       const tx = new Transaction();
 
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
       // Request resolution (anyone can request after resolve time)
       tx.moveCall({
         target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
-        arguments: [tx.object(marketId)],
+        arguments: [
+          tx.object(marketId),
+          tx.object(CLOCK_OBJECT_ID), // Clock object
+        ],
       });
 
       const result = await suiClient.signAndExecuteTransaction({
@@ -670,10 +681,13 @@ async function testResolveMarket(marketId: string): Promise<void> {
   // Resolve market as YES (outcome = 0 for YES, 1 for NO)
   const outcome = true; // Market resolves to YES
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
       tx.object(marketId),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(outcome ? 0 : 1), // 0 = YES, 1 = NO
       tx.object(oracleCapId),
     ],
@@ -982,10 +996,13 @@ async function testEarlyResolution(): Promise<void> {
   console.log("   🎯 Requesting early resolution...");
   const requestTx = new Transaction();
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   requestTx.moveCall({
     target: `${PACKAGE_ID}::early_resolution::request_early_resolution`,
     arguments: [
       requestTx.object(earlyMarketId),
+      requestTx.object(CLOCK_OBJECT_ID), // Clock object
       requestTx.pure.string(sealBlobId),
     ],
   });
@@ -1060,9 +1077,12 @@ async function testEarlyResolution(): Promise<void> {
       "Test evidence analyzed - conclusive for early resolution";
 
     resolveTx.moveCall({
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
       target: `${PACKAGE_ID}::early_resolution::resolve_early`,
       arguments: [
         resolveTx.object(earlyMarketId),
+        resolveTx.object(CLOCK_OBJECT_ID), // Clock object
         resolveTx.pure.u64(earlyOutcome ? 0 : 1),
         resolveTx.pure.string(evidenceSummary),
         resolveTx.object(ORACLE_CAP_ID),
@@ -1109,9 +1129,12 @@ async function testEarlyResolution(): Promise<void> {
             // Rebuild the transaction
             resolveTx = new Transaction();
             resolveTx.moveCall({
+              // Clock object ID is 0x6 (well-known shared object in Sui)
+              const CLOCK_OBJECT_ID = "0x6";
               target: `${PACKAGE_ID}::early_resolution::resolve_early`,
               arguments: [
                 resolveTx.object(earlyMarketId),
+                resolveTx.object(CLOCK_OBJECT_ID), // Clock object
                 resolveTx.pure.u64(earlyOutcome ? 0 : 1),
                 resolveTx.pure.string(evidenceSummary),
                 resolveTx.object(ORACLE_CAP_ID),

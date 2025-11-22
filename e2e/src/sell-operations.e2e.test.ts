@@ -121,10 +121,13 @@ async function buyYesShares(marketId: string, quantity: number): Promise<void> {
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(20_000_000)]); // 0.02 SUI
 
   tx.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(quantity),
       payment,
     ],
@@ -162,10 +165,13 @@ async function sellYesShares(marketId: string, quantity: number): Promise<void> 
 
   const tx = new Transaction();
   tx.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::sell_yes`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(quantity),
     ],
   });
@@ -205,10 +211,13 @@ async function buyNoShares(marketId: string, quantity: number): Promise<void> {
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(20_000_000)]); // 0.02 SUI
 
   tx.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(quantity),
       payment,
     ],
@@ -235,10 +244,13 @@ async function sellNoShares(marketId: string, quantity: number): Promise<void> {
 
   const tx = new Transaction();
   tx.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::sell_no`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(quantity),
     ],
   });
@@ -286,10 +298,13 @@ async function testSellInsufficientShares(marketId: string): Promise<void> {
   try {
     const tx = new Transaction();
     tx.moveCall({
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
       target: `${PACKAGE_ID}::lmsr_market::sell_yes`,
       arguments: [
         tx.object(marketId),
         tx.object(TREASURY_ID),
+        tx.object(CLOCK_OBJECT_ID), // Clock object
         tx.pure.u64(10_000_000), // Try to sell way more than owned
       ],
     });

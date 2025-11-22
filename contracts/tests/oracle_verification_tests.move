@@ -7,8 +7,10 @@ use aletheia::early_resolution::{Self};
 use aletheia::oracle::{Self, OracleCapability};
 use aletheia::protocol_treasury;
 use sui::test_scenario::{Self as ts};
+use sui::clock::{Self, Clock};
 use sui::coin;
 use sui::sui::SUI;
+use sui::transfer;
 
 const ADMIN: address = @0xAD;
 
@@ -95,10 +97,12 @@ fun test_early_resolution_with_oracle() {
     {
         let mut market = ts::take_shared<LMSRMarket>(&scenario);
         let oracle_cap = ts::take_from_sender<OracleCapability>(&scenario);
+        let clock = clock::create_for_testing(ts::ctx(&mut scenario));
         
         // This should succeed because ADMIN owns the oracle capability
         early_resolution::resolve_early(
             &mut market,
+            &clock,
             0,
             std::string::utf8(b"Evidence summary"),
             &oracle_cap,

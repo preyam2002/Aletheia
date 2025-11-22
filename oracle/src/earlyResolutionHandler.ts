@@ -187,10 +187,14 @@ export class EarlyResolutionHandler {
       // Construct the winning_outcome value properly
       const winningOutcome = verdict.outcome ? 0n : 1n;
 
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
+
       tx.moveCall({
         target: `${this.packageId}::early_resolution::resolve_early`,
         arguments: [
           tx.object(eventData.market_id),
+          tx.object(CLOCK_OBJECT_ID), // Clock object
           tx.pure.u64(winningOutcome),
           tx.pure.string(evidenceSummary),
           tx.object(this.oracleCapId),

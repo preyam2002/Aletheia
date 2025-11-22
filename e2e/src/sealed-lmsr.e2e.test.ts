@@ -365,10 +365,13 @@ async function executeSealedTrade(
     const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(estimatedPayment)]);
 
     tx.moveCall({
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
       target: `${PACKAGE_ID}::sealed_lmsr::execute_sealed_trade`,
       arguments: [
         tx.object(marketId),
         tx.object(TREASURY_ID),
+        tx.object(CLOCK_OBJECT_ID), // Clock object
         tx.pure.vector("u8", encryptedBytes),
         tx.pure.vector(
           "vector<u8>",
@@ -435,10 +438,13 @@ async function resolveSealedMarket(
 
   const tx = new Transaction();
   tx.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::sealed_lmsr::resolve_sealed_market`,
     arguments: [
       tx.object(ORACLE_CAP_ID),
       tx.object(marketId),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(winningOutcome),
     ],
   });

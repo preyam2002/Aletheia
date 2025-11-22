@@ -131,8 +131,13 @@ async function requestResolution(marketId: string): Promise<void> {
 
   const tx = new Transaction();
   tx.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
-    arguments: [tx.object(marketId)],
+    arguments: [
+      tx.object(marketId),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
+    ],
   });
 
   const result = await suiClient.signAndExecuteTransaction({
@@ -164,10 +169,13 @@ async function resolveMarket(marketId: string, outcome: boolean): Promise<void> 
   console.log(`⚖️  Resolving market as: ${outcome ? "YES" : "NO"}...`);
 
   const tx = new Transaction();
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
+    target: `${PACKAGE_ID}::lmsr_market::resolve_binary_market`,
     arguments: [
       tx.object(marketId),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.bool(outcome),
       tx.object(ORACLE_CAP_ID),
     ],

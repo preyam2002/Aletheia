@@ -102,11 +102,14 @@ export function MultiOutcomeTradingPanel({
         return;
       }
 
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
       tx.moveCall({
         target: `${PACKAGE_ID}::lmsr_market::buy_shares`,
         arguments: [
           tx.object(market.marketId),
           tx.object(treasuryId),
+          tx.object(CLOCK_OBJECT_ID), // Clock object
           tx.pure.u64(selectedOutcome),
           tx.pure.u64(paymentMist),
           paymentCoin,
@@ -181,11 +184,15 @@ export function MultiOutcomeTradingPanel({
         return;
       }
 
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
+
       tx.moveCall({
         target: `${PACKAGE_ID}::lmsr_market::sell_shares`,
         arguments: [
           tx.object(market.marketId),
           tx.object(treasuryId),
+          tx.object(CLOCK_OBJECT_ID), // Clock object
           tx.pure.u64(selectedOutcome),
           tx.pure.u64(sharesMist),
         ],

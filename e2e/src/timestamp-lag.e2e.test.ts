@@ -253,8 +253,13 @@ async function requestResolutionWithRetries(
     try {
       const tx = new Transaction();
       tx.moveCall({
+        // Clock object ID is 0x6 (well-known shared object in Sui)
+        const CLOCK_OBJECT_ID = "0x6";
         target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
-        arguments: [tx.object(marketId)],
+        arguments: [
+          tx.object(marketId),
+          tx.object(CLOCK_OBJECT_ID), // Clock object
+        ],
       });
 
       console.log(`   📤 Attempt ${retries + 1}/${maxRetries}: Requesting resolution...`);

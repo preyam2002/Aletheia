@@ -194,11 +194,32 @@ export class AutoResolutionHandler {
           }
         }
 
+        // Refresh market object to get latest version before attempting
+        // This ensures we're using the most up-to-date market state
+        try {
+          await this.client.getObject({
+            id: marketId,
+            options: { showContent: true },
+          });
+        } catch (error) {
+          console.log(`      ⚠️  Could not refresh market object: ${error instanceof Error ? error.message : String(error)}`);
+        }
+
         const tx = new Transaction();
+        
+        // Set gas budget to prevent "could not automatically determine a budget" errors
+        // This is especially important when the transaction might fail during dry-run
+        tx.setGasBudget(50_000_000); // 0.05 SUI - sufficient for a simple function call
+
+        // Clock object ID is 0x6 (well-known shared object in Sui)
+        const CLOCK_OBJECT_ID = "0x6";
 
         tx.moveCall({
           target: `${this.packageId}::lmsr_market::request_resolution`,
-          arguments: [tx.object(marketId)],
+          arguments: [
+            tx.object(marketId),
+            tx.object(CLOCK_OBJECT_ID), // Clock object
+          ],
         });
 
         console.log(`      📤 Attempt ${retries + 1}: Sending tx to ${this.packageId}::lmsr_market::request_resolution`);

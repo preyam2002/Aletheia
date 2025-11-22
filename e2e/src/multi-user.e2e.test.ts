@@ -316,10 +316,13 @@ async function user1BuysYes(marketId: string): Promise<number> {
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
   tx.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(sharesAmount),
       payment,
     ],
@@ -373,10 +376,13 @@ async function user2BuysNo(marketId: string): Promise<number> {
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
   tx.moveCall({
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
       tx.pure.u64(sharesAmount),
       payment,
     ],
@@ -469,10 +475,13 @@ async function resolveMarket(marketId: string): Promise<number> {
       const resolveTx = new Transaction();
       const outcome = true; // YES wins (index 0)
 
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
       resolveTx.moveCall({
         target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
         arguments: [
           resolveTx.object(marketId),
+          resolveTx.object(CLOCK_OBJECT_ID), // Clock object
           resolveTx.pure.u64(outcome ? 0 : 1),
           resolveTx.object(ORACLE_CAP_ID),
         ],

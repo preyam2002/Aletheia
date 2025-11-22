@@ -51,11 +51,15 @@ export function useSealedMarket(marketId: string) {
 
       const [coin] = tx.splitCoins(tx.gas, [estimatedPayment]);
 
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
+
       tx.moveCall({
         target: `${SEALED_LMSR_PACKAGE_ID}::sealed_lmsr::execute_sealed_trade`,
         arguments: [
           tx.object(marketId),
           tx.object(SEALED_TREASURY_ID!),
+          tx.object(CLOCK_OBJECT_ID), // Clock object
           tx.pure(new Uint8Array(encryptedBytes)),
           tx.pure.vector('vector<u8>', derivedKeys),
           coin,

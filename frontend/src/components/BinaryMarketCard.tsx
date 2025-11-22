@@ -303,12 +303,16 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
         buyingSide,
       });
 
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
+
       if (buyingSide) {
         tx.moveCall({
           target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
           arguments: [
             tx.object(market.id),
             tx.object(treasuryId),
+            tx.object(CLOCK_OBJECT_ID), // Clock object
             tx.pure.u64(paymentMist),
             coin,
           ],
@@ -319,6 +323,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
           arguments: [
             tx.object(market.id),
             tx.object(treasuryId),
+            tx.object(CLOCK_OBJECT_ID), // Clock object
             tx.pure.u64(paymentMist),
             coin,
           ],
@@ -472,12 +477,16 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
       const tx = new Transaction();
       tx.setGasBudget(200_000_000); // 0.2 SUI
 
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
+
       if (sellingSide) {
         tx.moveCall({
           target: `${PACKAGE_ID}::lmsr_market::sell_yes`,
           arguments: [
             tx.object(market.id),
             tx.object(treasuryId),
+            tx.object(CLOCK_OBJECT_ID), // Clock object
             tx.pure.u64(sharesMist),
           ],
         });
@@ -487,6 +496,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
           arguments: [
             tx.object(market.id),
             tx.object(treasuryId),
+            tx.object(CLOCK_OBJECT_ID), // Clock object
             tx.pure.u64(sharesMist),
           ],
         });
@@ -608,9 +618,14 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
     setIsRequestingResolution(true);
 
     const tx = new Transaction();
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     tx.moveCall({
       target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
-      arguments: [tx.object(market.id)],
+      arguments: [
+        tx.object(market.id),
+        tx.object(CLOCK_OBJECT_ID), // Clock object
+      ],
     });
 
     signAndExecute(
