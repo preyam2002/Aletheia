@@ -14,6 +14,7 @@ import { TrendingUp, TrendingDown, AlertCircle, CheckCircle2 } from "lucide-reac
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/useToast";
 import { getTreasuryId } from "@/lib/fees";
+import { formatProbability, getOutcomeBorderColor } from "@/lib/marketUtils";
 
 const PACKAGE_ID = process.env.NEXT_PUBLIC_PACKAGE_ID || "";
 
@@ -47,29 +48,14 @@ export function MultiOutcomeTradingPanel({
 
   const isMarketOpen = Date.now() < market.closeTime && !market.isResolved;
 
-  const formatProbability = (prob: number): string => {
-    return `${(prob / 100).toFixed(1)}%`;
-  };
-
-  const getOutcomeColor = (index: number): string => {
-    const colors = [
-      "border-blue-500 bg-blue-500/10",
-      "border-green-500 bg-green-500/10",
-      "border-purple-500 bg-purple-500/10",
-      "border-orange-500 bg-orange-500/10",
-      "border-pink-500 bg-pink-500/10",
-      "border-yellow-500 bg-yellow-500/10",
-      "border-red-500 bg-red-500/10",
-      "border-cyan-500 bg-cyan-500/10",
-      "border-indigo-500 bg-indigo-500/10",
-      "border-teal-500 bg-teal-500/10",
-    ];
-    return colors[index % colors.length];
-  };
-
   const handleBuyShares = async () => {
     if (!account || selectedOutcome === null) {
       showToast("Please select an outcome and connect your wallet", "error");
+      return;
+    }
+
+    if (!market.marketId) {
+      showToast("Market ID is missing. Please refresh the page.", "error");
       return;
     }
 
@@ -150,6 +136,11 @@ export function MultiOutcomeTradingPanel({
   const handleSellShares = async () => {
     if (!account || selectedOutcome === null) {
       showToast("Please select an outcome and connect your wallet", "error");
+      return;
+    }
+
+    if (!market.marketId) {
+      showToast("Market ID is missing. Please refresh the page.", "error");
       return;
     }
 
@@ -316,7 +307,7 @@ export function MultiOutcomeTradingPanel({
                     isDisabledForSell
                       ? "border-border/30 bg-muted/10 opacity-50 cursor-not-allowed"
                       : isSelected
-                      ? getOutcomeColor(index)
+                      ? getOutcomeBorderColor(index)
                       : "border-border bg-muted/30 hover:bg-muted/50"
                   }`}
                   whileHover={!isDisabledForSell ? { scale: 1.02 } : {}}

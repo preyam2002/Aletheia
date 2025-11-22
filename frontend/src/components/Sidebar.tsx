@@ -61,7 +61,7 @@ const navigation: NavigationItem[] = [
   // { name: "Portfolio Tracker", href: "/portfolio-tracker", icon: Activity }, // Redundant with Portfolio
   { name: "Portfolio", href: "/portfolio", icon: Wallet },
   { name: "My Earnings", href: "/earnings", icon: TrendingUp },
-  { name: "Buy Tokens", href: "/buy-sui", icon: CreditCard },
+  // { name: "Buy Tokens", href: "/buy-sui", icon: CreditCard }, // COMMENTED OUT - /buy-sui page temporarily disabled
   { name: "Admin Panel", href: "/admin", icon: Shield, adminOnly: true },
 ];
 

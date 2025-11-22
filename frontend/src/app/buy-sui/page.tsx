@@ -1,3 +1,9 @@
+// COMMENTED OUT - /buy-sui page temporarily disabled
+export default function BuySuiPage() {
+  return null;
+}
+
+/*
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,10 +38,9 @@ const exchanges = [
   },
 ];
 
-export default function BuySuiPage() {
+function BuySuiPageCommented() {
   return (
     <>
-
         {/* Quick Steps */}
         <div className="grid gap-6 mb-8">
           <Card className="">
@@ -201,3 +206,5 @@ export default function BuySuiPage() {
     </>
   );
 }
+*/
+

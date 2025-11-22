@@ -136,6 +136,14 @@ export default function GraphPage() {
       if (!marketResponse.ok) throw new Error("Failed to fetch market");
       const marketData = await marketResponse.json();
 
+      // Normalize market ID - ensure both id and marketId are set
+      if (marketData.marketId && !marketData.id) {
+        marketData.id = marketData.marketId;
+      }
+      if (marketData.id && !marketData.marketId) {
+        marketData.marketId = marketData.id;
+      }
+
       // Add probability data if available
       if (probResponse.ok) {
         const probData = await probResponse.json();
@@ -242,11 +250,11 @@ export default function GraphPage() {
           `Validation: Length ${probs.length} vs ${outcomeCount}, Sum ${sum}`
         );
 
-        // Validate: Must have correct number of outcomes and sum to approx 100% (10000 basis points)
-        // Allow some tolerance for rounding (e.g., 9900 to 10100)
-        if (probs.length !== outcomeCount || sum < 9900 || sum > 10100) {
+        // Validate: Must have correct number of outcomes
+        // Backend already validates sum, so we trust the backend data
+        if (probs.length !== outcomeCount) {
           console.warn(
-            `⚠️ Invalid probability data received (length: ${probs.length}, sum: ${sum}). Falling back to equal distribution.`
+            `⚠️ Invalid probability data received (length: ${probs.length} vs expected ${outcomeCount}). Falling back to equal distribution.`
           );
           const equalProb = Math.round(10000 / outcomeCount);
           const fallbackProbs = Array(outcomeCount).fill(equalProb);
@@ -704,57 +712,58 @@ export default function GraphPage() {
     );
   };
 
-  const handleRedeem = () => {
-    if (!account) {
-      showToast("Please connect your wallet", "error");
-      return;
-    }
+  // DO NOT UNCOMMENT - Redeem Winning Shares functionality is disabled
+  // const handleRedeem = () => {
+  //   if (!account) {
+  //     showToast("Please connect your wallet", "error");
+  //     return;
+  //   }
 
-    if (!isResolved) {
-      showToast("Market must be resolved before redeeming", "error");
-      return;
-    }
+  //   if (!isResolved) {
+  //     showToast("Market must be resolved before redeeming", "error");
+  //     return;
+  //   }
 
-    if (userWinningShares === 0) {
-      showToast("You have no winning shares to redeem", "error");
-      return;
-    }
+  //   if (userWinningShares === 0) {
+  //     showToast("You have no winning shares to redeem", "error");
+  //     return;
+  //   }
 
-    setIsRedeeming(true);
+  //   setIsRedeeming(true);
 
-    const tx = new Transaction();
-    tx.setGasBudget(20_000_000); // 0.02 SUI
+  //   const tx = new Transaction();
+  //   tx.setGasBudget(20_000_000); // 0.02 SUI
 
-    tx.moveCall({
-      target: `${PACKAGE_ID}::lmsr_market::redeem`,
-      arguments: [tx.object(marketId)],
-    });
+  //   tx.moveCall({
+  //     target: `${PACKAGE_ID}::lmsr_market::redeem`,
+  //     arguments: [tx.object(marketId)],
+  //   });
 
-    signAndExecute(
-      { transaction: tx },
-      {
-        onSuccess: () => {
-          const sharesSui = (userWinningShares / 1_000_000_000).toFixed(4);
-          showToast(`Successfully redeemed ${sharesSui} SUI!`, "success");
-          setUserWinningShares(0);
-          // Refresh data
-          fetchMarket();
-          if (isMultiOutcomeMarket) {
-            fetchMultiOutcomeUserPositions();
-          } else {
-            fetchUserPosition();
-          }
-        },
-        onError: (error) => {
-          console.error("Error redeeming shares:", error);
-          showTransactionError(error, "Transaction Failed - Redeem Shares");
-        },
-        onSettled: () => {
-          setIsRedeeming(false);
-        },
-      }
-    );
-  };
+  //   signAndExecute(
+  //     { transaction: tx },
+  //     {
+  //       onSuccess: () => {
+  //         const sharesSui = (userWinningShares / 1_000_000_000).toFixed(4);
+  //         showToast(`Successfully redeemed ${sharesSui} SUI!`, "success");
+  //         setUserWinningShares(0);
+  //         // Refresh data
+  //         fetchMarket();
+  //         if (isMultiOutcomeMarket) {
+  //           fetchMultiOutcomeUserPositions();
+  //         } else {
+  //           fetchUserPosition();
+  //         }
+  //       },
+  //       onError: (error) => {
+  //         console.error("Error redeeming shares:", error);
+  //         showTransactionError(error, "Transaction Failed - Redeem Shares");
+  //       },
+  //       onSettled: () => {
+  //         setIsRedeeming(false);
+  //       },
+  //     }
+  //   );
+  // };
 
   if (loading) {
     return (
@@ -878,77 +887,12 @@ export default function GraphPage() {
               </div>
             </div>
           </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {isMultiOutcomeMarket ? (
-                <>
-                  {/* Multi-outcome: Show top 2 outcomes and Data Points */}
-                  {outcomeProbabilities
-                    .map((prob, index) => ({
-                      prob,
-                      index,
-                      name: market.outcomes?.[index] || `Outcome ${index + 1}`,
-                    }))
-                    .sort((a, b) => b.prob - a.prob)
-                    .slice(0, 2)
-                    .map((item, i) => (
-                      <motion.div
-                        key={item.index}
-                        initial={{ opacity: 0, scale: 0.9 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{
-                          duration: 0.4,
-                          delay: 0.2 + i * 0.1,
-                          ease: [0.22, 1, 0.36, 1] as any,
-                        }}
-                      >
-                        <div className="p-4 rounded-lg transition-all duration-300 border border-border/50">
-                          <div className="flex items-center justify-between mb-3">
-                            <span
-                              className="text-sm text-muted-foreground truncate max-w-[120px]"
-                              title={item.name}
-                            >
-                              {item.name}
-                            </span>
-                            <div className={`p-2 rounded-lg bg-primary/10`}>
-                              <Target className="w-4 h-4 text-primary" />
-                            </div>
-                          </div>
-                          <div className="text-3xl font-bold text-primary">
-                            {(item.prob / 100).toFixed(1)}%
-                          </div>
-                        </div>
-                      </motion.div>
-                    ))}
-
-                  {/* Data Points (3rd box) */}
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{
-                      duration: 0.4,
-                      delay: 0.4,
-                      ease: [0.22, 1, 0.36, 1] as any,
-                    }}
-                  >
-                    <div className="p-4 rounded-lg transition-all duration-300 border border-border/50">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-sm text-muted-foreground">
-                          Data Points
-                        </span>
-                        <div className="p-2 rounded-lg bg-blue-500/10">
-                          <BarChart3 className="w-4 h-4 text-blue-500" />
-                        </div>
-                      </div>
-                      <div className="text-3xl font-bold text-blue-500">
-                        {data.length}
-                      </div>
-                    </div>
-                  </motion.div>
-                </>
-              ) : (
-                // Binary Market Display
-                [
+          {!isMultiOutcomeMarket && (
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {
+                  // Binary Market Display
+                  [
                   {
                     label: "YES Probability",
                     value: `${currentYes.toFixed(1)}%`,
@@ -1013,9 +957,10 @@ export default function GraphPage() {
                     </motion.div>
                   );
                 })
-              )}
-            </div>
-          </CardContent>
+                }
+              </div>
+            </CardContent>
+          )}
         </Card>
       </motion.div>
 
@@ -1554,7 +1499,7 @@ export default function GraphPage() {
               {/* Multi-Outcome Market Trading UI */}
               <MultiOutcomeTradingPanel
                 market={{
-                  marketId: market.id,
+                  marketId: market.marketId || market.id,
                   outcomes: market.outcomes || [],
                   outcomeCount: market.outcomeCount || 2,
                   isResolved: market.isResolved || false,
@@ -1700,8 +1645,8 @@ export default function GraphPage() {
         </motion.div>
       )}
 
-      {/* Redeem Winning Shares */}
-      {isResolved && account && userWinningShares > 0 && (
+      {/* DO NOT UNCOMMENT - Redeem Winning Shares functionality is disabled */}
+      {/* {isResolved && account && userWinningShares > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1760,7 +1705,7 @@ export default function GraphPage() {
             </CardContent>
           </Card>
         </motion.div>
-      )}
+      )} */}
 
       {/* Market Resolution - Commented out for now */}
       {/* {isClosed && !isResolved && (

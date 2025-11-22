@@ -82,7 +82,8 @@ public struct SharesPurchased has copy, drop {
     quantity: u64,
     cost: u64,
     fee: u64,
-    new_probability: u64, // in basis points
+    new_probability: u64, // in basis points (for backward compatibility)
+    outcome_probabilities: vector<u64>, // All outcome probabilities in basis points
 }
 
 public struct SharesSold has copy, drop {
@@ -92,7 +93,8 @@ public struct SharesSold has copy, drop {
     quantity: u64,
     refund: u64,
     fee: u64,
-    new_probability: u64,
+    new_probability: u64, // for backward compatibility
+    outcome_probabilities: vector<u64>, // All outcome probabilities in basis points
 }
 
 
@@ -406,8 +408,11 @@ public fun buy_shares(
         vec_map::insert(user_pos, outcome_index, quantity);
     };
 
-    // Calculate new probability
+    // Calculate new probability for the traded outcome
     let probability = calculate_probability(market, outcome_index);
+    
+    // Calculate all outcome probabilities
+    let all_probabilities = calculate_all_probabilities(market);
 
     event::emit(SharesPurchased {
         market_id: object::uid_to_inner(&market.id),
@@ -417,6 +422,7 @@ public fun buy_shares(
         cost: actual_cost,
         fee,
         new_probability: probability,
+        outcome_probabilities: all_probabilities,
     });
     // FeeCollected event is emitted by protocol_treasury module
 }
@@ -524,8 +530,11 @@ public fun sell_shares(
         market.total_fees_paid = market.total_fees_paid + fee;
     };
 
-    // Calculate new probability
+    // Calculate new probability for the traded outcome
     let probability = calculate_probability(market, outcome_index);
+    
+    // Calculate all outcome probabilities
+    let all_probabilities = calculate_all_probabilities(market);
 
     event::emit(SharesSold {
         market_id: object::uid_to_inner(&market.id),
@@ -535,6 +544,7 @@ public fun sell_shares(
         refund: refund_after_fee,
         fee,
         new_probability: probability,
+        outcome_probabilities: all_probabilities,
     });
     // FeeCollected event is emitted by protocol_treasury module
 }
@@ -584,6 +594,18 @@ fun calculate_probability(market: &LMSRMarket, outcome_index: u64): u64 {
     // Return as basis points (0-10000)
     let prob_fixed = math::fp_div(exp_qi, sum_exp);
     ((prob_fixed * 10000) / math::precision()) as u64
+}
+
+/// Calculate all outcome probabilities
+fun calculate_all_probabilities(market: &LMSRMarket): vector<u64> {
+    let mut probabilities = vector::empty<u64>();
+    let mut i = 0;
+    while (i < market.outcome_count) {
+        let prob = calculate_probability(market, i);
+        vector::push_back(&mut probabilities, prob);
+        i = i + 1;
+    };
+    probabilities
 }
 
 /// Get probability for binary market (YES outcome)

@@ -25,6 +25,7 @@ interface SharesPurchasedEvent {
   cost: number;
   fee: number;
   new_probability: number;
+  outcome_probabilities?: number[]; // All outcome probabilities in basis points
 }
 
 interface SharesSoldEvent {
@@ -35,6 +36,7 @@ interface SharesSoldEvent {
   refund: number;
   fee: number;
   new_probability: number;
+  outcome_probabilities?: number[]; // All outcome probabilities in basis points
 }
 
 interface MarketResolvedEvent {
@@ -486,14 +488,68 @@ export async function handleSharesPurchasedEvents(
         if (market && market.outcomeCount && market.outcomeCount > 2) {
           // Multi-outcome market: store probabilities for all outcomes
           snapshotData.outcomeCount = market.outcomeCount;
-          // Initialize array with equal probabilities as fallback
-          snapshotData.outcomeProbabilities = Array(market.outcomeCount).fill(
-            Math.round(10000 / market.outcomeCount)
-          );
           snapshotData.outcomeShares = Array(market.outcomeCount).fill(0);
 
-          // We can only reliably set the probability for the outcome that was traded
-          snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
+          // Use outcome_probabilities from event if available (new contract version)
+          // Sui events may serialize vectors/arrays, so we need to handle different formats
+          let outcomeProbs: number[] | undefined = undefined;
+
+          if (parsedEvent.outcome_probabilities) {
+            if (Array.isArray(parsedEvent.outcome_probabilities)) {
+              // Convert string numbers to actual numbers if needed
+              outcomeProbs = parsedEvent.outcome_probabilities.map((p: any) =>
+                typeof p === "string" ? parseInt(p, 10) : p
+              );
+            } else if (typeof parsedEvent.outcome_probabilities === "string") {
+              // Try to parse as JSON if it's a string
+              try {
+                const parsed = JSON.parse(parsedEvent.outcome_probabilities);
+                if (Array.isArray(parsed)) {
+                  outcomeProbs = parsed.map((p: any) =>
+                    typeof p === "string" ? parseInt(p, 10) : p
+                  );
+                }
+              } catch (e) {
+                console.warn(
+                  `⚠️  Failed to parse outcome_probabilities as JSON: ${e}`
+                );
+              }
+            }
+          }
+
+          if (
+            outcomeProbs &&
+            Array.isArray(outcomeProbs) &&
+            outcomeProbs.length === market.outcomeCount
+          ) {
+            // Validate probabilities sum to approximately 10000 (relaxed tolerance for LMSR rounding)
+            const sum = outcomeProbs.reduce((a: number, b: number) => a + b, 0);
+            if (sum >= 9500 && sum <= 10500) {
+              snapshotData.outcomeProbabilities = outcomeProbs;
+            } else {
+              console.warn(
+                `⚠️  Invalid outcome_probabilities sum (${sum}), falling back to equal distribution`
+              );
+              // Fallback to equal distribution
+              const equalProb = Math.round(10000 / market.outcomeCount);
+              snapshotData.outcomeProbabilities = Array(
+                market.outcomeCount
+              ).fill(equalProb);
+              snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
+            }
+          } else {
+            // Fallback for old contract version: use equal distribution + traded outcome
+            console.warn(
+              `⚠️  No valid outcome_probabilities in event (got: ${JSON.stringify(
+                parsedEvent.outcome_probabilities
+              )}), using fallback (equal distribution + traded outcome)`
+            );
+            const equalProb = Math.round(10000 / market.outcomeCount);
+            snapshotData.outcomeProbabilities = Array(market.outcomeCount).fill(
+              equalProb
+            );
+            snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
+          }
           // For multi-outcome, use the traded outcome's probability for broadcasts
           probabilityYes = probValue;
         } else {
@@ -775,16 +831,74 @@ export async function handleSharesSoldEvents(
         ) {
           // Multi-outcome market: store probabilities for all outcomes
           snapshotData.outcomeCount = marketForSnapshot.outcomeCount;
-          // Initialize array with equal probabilities as fallback
-          snapshotData.outcomeProbabilities = Array(
-            marketForSnapshot.outcomeCount
-          ).fill(Math.round(10000 / marketForSnapshot.outcomeCount));
           snapshotData.outcomeShares = Array(
             marketForSnapshot.outcomeCount
           ).fill(0);
 
-          // Set the probability for the outcome that was sold
-          snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
+          // Use outcome_probabilities from event if available (new contract version)
+          // Sui events may serialize vectors/arrays, so we need to handle different formats
+          let outcomeProbs: number[] | undefined = undefined;
+
+          if (parsedEvent.outcome_probabilities) {
+            if (Array.isArray(parsedEvent.outcome_probabilities)) {
+              // Convert string numbers to actual numbers if needed
+              outcomeProbs = parsedEvent.outcome_probabilities.map((p: any) =>
+                typeof p === "string" ? parseInt(p, 10) : p
+              );
+            } else if (typeof parsedEvent.outcome_probabilities === "string") {
+              // Try to parse as JSON if it's a string
+              try {
+                const parsed = JSON.parse(parsedEvent.outcome_probabilities);
+                if (Array.isArray(parsed)) {
+                  outcomeProbs = parsed.map((p: any) =>
+                    typeof p === "string" ? parseInt(p, 10) : p
+                  );
+                }
+              } catch (e) {
+                console.warn(
+                  `⚠️  Failed to parse outcome_probabilities as JSON: ${e}`
+                );
+              }
+            }
+          }
+
+          if (
+            outcomeProbs &&
+            Array.isArray(outcomeProbs) &&
+            outcomeProbs.length === marketForSnapshot.outcomeCount
+          ) {
+            // Validate probabilities sum to approximately 10000 (relaxed tolerance for LMSR rounding)
+            const sum = outcomeProbs.reduce((a: number, b: number) => a + b, 0);
+            if (sum >= 9500 && sum <= 10500) {
+              snapshotData.outcomeProbabilities = outcomeProbs;
+            } else {
+              console.warn(
+                `⚠️  Invalid outcome_probabilities sum (${sum}), falling back to equal distribution`
+              );
+              // Fallback to equal distribution
+              const equalProb = Math.round(
+                10000 / marketForSnapshot.outcomeCount
+              );
+              snapshotData.outcomeProbabilities = Array(
+                marketForSnapshot.outcomeCount
+              ).fill(equalProb);
+              snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
+            }
+          } else {
+            // Fallback for old contract version: use equal distribution + traded outcome
+            console.warn(
+              `⚠️  No valid outcome_probabilities in event (got: ${JSON.stringify(
+                parsedEvent.outcome_probabilities
+              )}), using fallback (equal distribution + traded outcome)`
+            );
+            const equalProb = Math.round(
+              10000 / marketForSnapshot.outcomeCount
+            );
+            snapshotData.outcomeProbabilities = Array(
+              marketForSnapshot.outcomeCount
+            ).fill(equalProb);
+            snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
+          }
           // For multi-outcome, use the traded outcome's probability for broadcasts
           probabilityYes = probValue;
         } else {
@@ -1053,10 +1167,10 @@ interface CommentPostedEvent {
   market_id: string;
   author: string;
   walrus_cid: string;
-  timestamp: number;
-  parent_id?: string;
-  is_encrypted: boolean;
+  created_at: number; // Move contract uses created_at, not timestamp
   unlock_price: number;
+  // Note: is_encrypted is derived from unlock_price > 0
+  // Note: parent_id is not in the event (comments don't support replies in the contract yet)
 }
 
 interface CommentUpvotedEvent {
@@ -1083,13 +1197,47 @@ export async function handleCommentPostedEvents(
   events: SuiEvent[],
   _client: SuiClient
 ): Promise<void> {
+  if (events.length === 0) {
+    return;
+  }
+
+  console.log(`📝 Processing ${events.length} CommentPosted event(s)`);
+
   for (const event of events) {
     try {
+      if (!event.parsedJson) {
+        console.error(`❌ CommentPosted event has no parsedJson field`);
+        console.error(`   Event type: ${event.type}`);
+        console.error(`   Event data:`, JSON.stringify(event, null, 2));
+        continue;
+      }
+
       const parsedEvent = event.parsedJson as CommentPostedEvent;
+
+      // Handle ID types - they might be strings or objects with an 'id' field
+      const commentId =
+        typeof parsedEvent.comment_id === "string"
+          ? parsedEvent.comment_id
+          : (parsedEvent.comment_id as any)?.id ||
+            String(parsedEvent.comment_id);
+
+      const marketId =
+        typeof parsedEvent.market_id === "string"
+          ? parsedEvent.market_id
+          : (parsedEvent.market_id as any)?.id || String(parsedEvent.market_id);
+
+      console.log(`📝 CommentPosted event:`, {
+        comment_id: commentId,
+        market_id: marketId,
+        author: parsedEvent.author,
+        unlock_price: parsedEvent.unlock_price,
+        created_at: parsedEvent.created_at,
+        raw_parsedJson: parsedEvent,
+      });
 
       // Check if comment already exists
       const existingComment = await Comment.findOne({
-        commentId: parsedEvent.comment_id,
+        commentId: commentId,
       });
 
       if (existingComment) {
@@ -1097,26 +1245,35 @@ export async function handleCommentPostedEvents(
       }
 
       // Create new comment
+      // Derive isEncrypted from unlock_price (if > 0, it's encrypted/premium)
+      const isEncrypted = parsedEvent.unlock_price > 0;
+
       const comment = new Comment({
-        commentId: parsedEvent.comment_id,
-        marketId: parsedEvent.market_id,
+        commentId: commentId,
+        marketId: marketId,
         author: parsedEvent.author,
         walrusCid: parsedEvent.walrus_cid,
-        timestamp: parsedEvent.timestamp,
-        parentId: parsedEvent.parent_id,
-        isEncrypted: parsedEvent.is_encrypted,
+        timestamp: parsedEvent.created_at, // Map created_at to timestamp
+        parentId: undefined, // Comments don't support replies in the contract yet
+        isEncrypted: isEncrypted,
         unlockPrice: parsedEvent.unlock_price,
         upvotes: 0,
         upvoters: [],
-        purchasers: [],
+        purchasers: [parsedEvent.author], // Author automatically has access
         earningsAmount: 0,
       });
 
       await comment.save();
+      console.log(`✅ Comment indexed: ${comment.commentId}`);
     } catch (error) {
       console.error("❌ Error handling CommentPosted event:");
+      console.error(
+        `   Event data:`,
+        JSON.stringify(event.parsedJson, null, 2)
+      );
       if (error instanceof Error) {
         console.error(`   Error: ${error.message}`);
+        console.error(`   Stack: ${error.stack}`);
       } else {
         console.error(`   Error: ${JSON.stringify(error)}`);
       }

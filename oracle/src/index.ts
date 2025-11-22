@@ -131,7 +131,8 @@ async function main() {
       // For LMSR markets, use AI oracle to verify claims
       const verdict = await aiOracle.verifyClaimWithEvidence(
         event.claim,
-        event.evidenceCid
+        event.evidenceCid,
+        event.marketId // Pass market ID to fetch outcome options
       );
 
       const responseTime = Date.now() - resolutionStartTime;
@@ -139,12 +140,12 @@ async function main() {
       // Submit resolution to chain
       const txDigest = await resolutionService.submitResolution(
         event.marketId,
-        verdict.outcome,
+        verdict.winningOutcomeIndex,
         verdict.confidence
       );
 
       console.log(
-        `✅ Market resolved: ${verdict.outcome ? "YES" : "NO"} (${(
+        `✅ Market resolved: Outcome ${verdict.winningOutcomeIndex} (${(
           verdict.confidence * 100
         ).toFixed(1)}%) - ${txDigest}`
       );

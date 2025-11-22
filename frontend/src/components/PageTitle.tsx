@@ -26,7 +26,7 @@ const routeTitles: Record<string, { title: string; subtitle?: string }> = {
   '/leaderboard': { title: 'Leaderboard', subtitle: 'Top performers' },
   '/create-market': { title: 'Create Market', subtitle: 'Start a new prediction market' },
   '/earnings': { title: 'My Earnings', subtitle: 'View your earnings' },
-  '/buy-sui': { title: 'Buy Tokens', subtitle: 'Purchase SUI tokens' },
+  // '/buy-sui': { title: 'Buy Tokens', subtitle: 'Purchase SUI tokens' }, // COMMENTED OUT - /buy-sui page temporarily disabled
   '/admin': { title: 'Admin Panel', subtitle: 'Administrative controls' },
   '/admin/dashboard': { title: 'Admin Dashboard', subtitle: 'System overview and controls' },
   '/admin/resolutions': { title: 'Admin Resolutions', subtitle: 'Manage market resolutions' },

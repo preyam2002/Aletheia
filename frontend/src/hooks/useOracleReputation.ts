@@ -56,7 +56,10 @@ export function useOracleReputation({
           });
 
           if (!object.data || object.data.content?.dataType !== "moveObject") {
-            throw new Error("Oracle reputation not found on-chain");
+            // Oracle reputation not found - this is expected for unregistered oracles
+            setReputation(null);
+            setError(null); // Clear error since this is expected
+            return;
           }
 
           const fields = (object.data.content as any).fields;
@@ -84,25 +87,55 @@ export function useOracleReputation({
           setReputation(onChainRep);
         } else if (oracleId) {
           // Fetch from backend API which will query on-chain
+          const apiUrl = process.env.NEXT_PUBLIC_API_URL;
           const registryId = process.env.NEXT_PUBLIC_ORACLE_REGISTRY_ID;
+          
+          if (!apiUrl) {
+            throw new Error("NEXT_PUBLIC_API_URL not set in environment");
+          }
+          
           if (!registryId) {
             throw new Error("ORACLE_REGISTRY_ID not set in environment");
           }
 
           const response = await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/api/oracles/${oracleId}/onchain-reputation?registryId=${registryId}`
+            `${apiUrl}/api/oracles/${oracleId}/onchain-reputation?registryId=${registryId}`
           );
 
           if (!response.ok) {
-            throw new Error("Failed to fetch oracle reputation from backend");
+            // If oracle not found on-chain (404), this is expected for unregistered oracles
+            // Don't throw error, just set reputation to null and let component use fallback props
+            if (response.status === 404) {
+              setReputation(null);
+              setError(null); // Clear error since this is expected
+              return;
+            }
+            
+            // For other errors, log but don't throw
+            let errorMessage = "Failed to fetch oracle reputation from backend";
+            try {
+              const errorData = await response.json();
+              errorMessage = errorData.error || errorMessage;
+            } catch {
+              // If response is not JSON, use status text
+              errorMessage = `${errorMessage} (${response.status}: ${response.statusText})`;
+            }
+            // Only set error for non-404 errors
+            setError(errorMessage);
+            setReputation(null);
+            return;
           }
 
           const data = await response.json();
           setReputation(data.onChainReputation);
         }
       } catch (err) {
-        console.error("Error fetching oracle reputation:", err);
-        setError(err instanceof Error ? err.message : "Failed to fetch reputation");
+        // Only log non-404 errors (404 is expected for unregistered oracles)
+        const errorMessage = err instanceof Error ? err.message : "Failed to fetch reputation";
+        if (!errorMessage.includes("not found") && !errorMessage.includes("404")) {
+          console.error("Error fetching oracle reputation:", err);
+        }
+        setError(errorMessage);
         setReputation(null);
       } finally {
         setLoading(false);
@@ -127,13 +160,19 @@ export function useSyncOracle() {
     setError(null);
 
     try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL;
       const registryId = process.env.NEXT_PUBLIC_ORACLE_REGISTRY_ID;
+      
+      if (!apiUrl) {
+        throw new Error("NEXT_PUBLIC_API_URL not set in environment");
+      }
+      
       if (!registryId) {
         throw new Error("ORACLE_REGISTRY_ID not set in environment");
       }
 
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/oracles/${oracleId}/sync-onchain`,
+        `${apiUrl}/api/oracles/${oracleId}/sync-onchain`,
         {
           method: "POST",
           headers: {
@@ -144,7 +183,15 @@ export function useSyncOracle() {
       );
 
       if (!response.ok) {
-        throw new Error("Failed to sync oracle with backend");
+        let errorMessage = "Failed to sync oracle with backend";
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.error || errorMessage;
+        } catch {
+          // If response is not JSON, use status text
+          errorMessage = `${errorMessage} (${response.status}: ${response.statusText})`;
+        }
+        throw new Error(errorMessage);
       }
 
       const data = await response.json();

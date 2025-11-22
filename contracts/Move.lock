@@ -38,6 +38,6 @@ flavor = "sui"
 
 [env.testnet]
 chain-id = "4c78adac"
-original-published-id = "0x33d60dd1e525d47857f3c52746f37d5b79eb0aa1a320927f642219bc32a25cb7"
-latest-published-id = "0x33d60dd1e525d47857f3c52746f37d5b79eb0aa1a320927f642219bc32a25cb7"
+original-published-id = "0x7866351b0cd192cda125379aabe71987c2883ce098b7d5c99685370aeed7ff5e"
+latest-published-id = "0x7866351b0cd192cda125379aabe71987c2883ce098b7d5c99685370aeed7ff5e"
 published-version = "1"

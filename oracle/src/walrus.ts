@@ -8,6 +8,47 @@ export class WalrusClient {
     this.aggregator = process.env.WALRUS_AGGREGATOR || 'https://aggregator.walrus-testnet.walrus.space';
   }
 
+  /**
+   * Check if a blob ID looks like a valid Walrus blob ID
+   * Valid Walrus blob IDs are typically base64-encoded or hex strings
+   * Test identifiers like "quick-multi-market-*" are not valid
+   */
+  private isValidWalrusBlobId(blobId: string): boolean {
+    if (!blobId || blobId.trim() === "") {
+      return false;
+    }
+
+    // Skip test identifiers used in e2e tests and quick markets
+    if (
+      blobId.startsWith("e2e_test_") ||
+      blobId.startsWith("e2e_early_test_") ||
+      blobId.startsWith("early_test_cid_") ||
+      blobId.startsWith("mock_blob_") ||
+      blobId.startsWith("test-market-no-walrus-") ||
+      blobId.startsWith("quick-market-") ||
+      blobId.startsWith("quick-multi-market-") ||
+      blobId.startsWith("t-") // Test identifiers like "t-1763774749896" (timestamp-based)
+    ) {
+      return false;
+    }
+
+    // Valid Walrus blob IDs are typically longer and don't contain underscores in this pattern
+    // They're usually base64 or hex encoded strings
+    return true;
+  }
+
+  /**
+   * Generate mock evidence data for test blob IDs
+   */
+  private getMockEvidence(blobId: string): string {
+    return JSON.stringify({
+      evidence: `This is mock evidence for test blob ID: ${blobId}. This market was created with a test identifier and does not have real evidence stored on Walrus.`,
+      category: "test",
+      marketType: "STANDARD",
+      timestamp: Date.now()
+    });
+  }
+
   async store(data: string | Buffer, epochs: number = 5): Promise<string> {
     console.log('📦 Storing data on Walrus...');
 
@@ -37,6 +78,12 @@ export class WalrusClient {
 
   async retrieve(blobId: string): Promise<string> {
     console.log('📥 Retrieving data from Walrus:', blobId);
+
+    // Check if this is a test identifier - return mock data instead of fetching from Walrus
+    if (!this.isValidWalrusBlobId(blobId)) {
+      console.log(`⚠️  Test blob ID detected: ${blobId}. Returning mock evidence data.`);
+      return this.getMockEvidence(blobId);
+    }
 
     // Retrieve from Walrus Aggregator using HTTP GET to /v1/blobs/<blob-id>
     const response = await fetch(`${this.aggregator}/v1/blobs/${blobId}`);

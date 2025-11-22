@@ -28,11 +28,15 @@ export class ResolutionService {
 
   async submitResolution(
     marketId: string,
-    outcome: boolean,
+    winningOutcomeIndex: number,
     confidence: number
   ): Promise<string> {
-    // Convert boolean outcome to winning_outcome index (0 = YES/true, 1 = NO/false)
-    const winningOutcome = outcome ? 0 : 1;
+    // Validate outcome index
+    if (winningOutcomeIndex < 0) {
+      throw new Error(`Invalid winning outcome index: ${winningOutcomeIndex}`);
+    }
+
+    const winningOutcome = winningOutcomeIndex;
 
     const packageId = process.env.PACKAGE_ID;
     if (!packageId) {

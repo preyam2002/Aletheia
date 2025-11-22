@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@mysten/dapp-kit": "^0.14.0",
-    "@mysten/seal": "^0.1.0",
+    "@mysten/seal": "^0.9.4",
     "@mysten/sui": "^1.24.0",
     "@mysten/wallet-kit": "^0.7.0",
     "@radix-ui/react-avatar": "^1.1.11",

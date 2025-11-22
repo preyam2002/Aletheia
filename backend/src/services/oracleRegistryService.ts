@@ -80,15 +80,13 @@ export async function getOracleReputationId(
 
     const fields = (registry.data.content as { fields: Record<string, unknown> }).fields;
     const oraclesTable = fields.oracles as { fields: { id: { id: string } } };
+    const tableId = oraclesTable.fields.id.id;
 
-    // Query the dynamic field for this oracle address
-    const dynamicFields = await suiClient.getDynamicFields({
-      parentId: oraclesTable.fields.id.id,
-    });
-
-    for (const _field of dynamicFields.data) {
+    // Directly query the dynamic field for this oracle address
+    // No need to iterate through all fields
+    try {
       const fieldData = await suiClient.getDynamicFieldObject({
-        parentId: oraclesTable.fields.id.id,
+        parentId: tableId,
         name: {
           type: 'address',
           value: oracleAddress,
@@ -99,6 +97,10 @@ export async function getOracleReputationId(
         const value = (fieldData.data.content as { fields: Record<string, unknown> }).fields.value as string;
         return value;
       }
+    } catch (error) {
+      // Oracle not found in registry - this is expected for unregistered oracles
+      // Return null instead of throwing
+      return null;
     }
 
     return null;

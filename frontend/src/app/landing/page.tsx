@@ -1207,12 +1207,13 @@ export default function LandingPage() {
                 Get tokens from exchanges like Binance, Coinbase, or KuCoin.
                 Transfer to your wallet to start trading.
               </p>
-              <Link href="/buy-sui">
+              {/* COMMENTED OUT - /buy-sui page temporarily disabled */}
+              {/* <Link href="/buy-sui">
                 <Button variant="outline" size="lg" className="gap-2">
                   View Exchange Guide
                   <ArrowRight className="h-5 w-5" />
                 </Button>
-              </Link>
+              </Link> */}
             </motion.div>
           </motion.div>
         </div>

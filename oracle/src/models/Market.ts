@@ -18,6 +18,7 @@ export interface IMarket extends Document {
   earlyResolutionRequestedAt?: number;
   earlyResolutionRequester?: string;
   earlyResolutionSealUrl?: string;
+  resolutionRequestedAt?: number; // Timestamp when resolution was requested (prevents duplicate requests)
   category?: string; // Any category string value
   privacyMode?: string; // public, anonymous, private, tee_compute
   sealEnabled?: boolean; // Use SEAL encryption

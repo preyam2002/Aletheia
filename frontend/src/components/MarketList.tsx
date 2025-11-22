@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { BinaryMarketCard } from "./BinaryMarketCard";
+import { MarketCard } from "./MarketCard";
 import { YieldingMarketCard } from "./YieldingMarketCard";
-import { MultiOutcomeMarketCard } from "./MultiOutcomeMarketCard";
 import { useMarkets } from "@/hooks/useMarkets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -177,45 +176,12 @@ export function MarketList({ leftAction }: MarketListProps) {
                 }}
               />
             );
-          } else if (marketType === "multi-outcome") {
-            // Multi-outcome market card
-            const outcomeCount = (market as any).outcomeCount || (market as any).outcomes?.length || 0;
-            // Try to use actual probabilities from market data, fall back to equal distribution
-            let probabilities: number[] = [];
-
-            if ((market as any).outcomeProbabilities && Array.isArray((market as any).outcomeProbabilities)) {
-              // Use actual probabilities from backend
-              probabilities = (market as any).outcomeProbabilities;
-            } else {
-              // Fallback: equal probability distribution
-              const equalProb = outcomeCount > 0 ? Math.round(10000 / outcomeCount) : 0;
-              probabilities = Array(outcomeCount).fill(equalProb);
-            }
-            
-            return (
-              <MultiOutcomeMarketCard
-                key={market.id}
-                market={{
-                  marketId: market.id,
-                  statement: market.statement,
-                  creator: market.creator,
-                  outcomes: (market as any).outcomes || [],
-                  outcomeCount,
-                  closeTime: market.closeTime,
-                  isResolved: market.isResolved,
-                  winningOutcomeIndex: (market as any).winningOutcomeIndex,
-                  marketType: "multi-outcome",
-                }}
-                probabilities={probabilities}
-              />
-            );
           } else {
-            // Default binary market card
+            // Unified market card for both binary and multi-outcome markets
             return (
-              <BinaryMarketCard
+              <MarketCard
                 key={market.id}
                 market={market}
-                onRefresh={refetch}
               />
             );
           }

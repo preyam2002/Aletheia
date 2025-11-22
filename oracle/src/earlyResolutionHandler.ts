@@ -36,7 +36,7 @@ export class EarlyResolutionHandler {
     oracleCapId: string,
     autoDistribution: AutoDistributionService,
     pollingIntervalMs: number = 5000,
-    backendUrl: string = 'http://localhost:4001',
+    backendUrl: string = "http://localhost:4001",
     oracleReputationService: OracleReputationService | null = null
   ) {
     this.client = client;
@@ -71,7 +71,7 @@ export class EarlyResolutionHandler {
 
       const requests = response.data.requests || [];
       const pendingRequest = requests.find(
-        (r: any) => r.requester === requester && r.status === 'pending'
+        (r: any) => r.requester === requester && r.status === "pending"
       );
 
       if (!pendingRequest) {
@@ -82,7 +82,7 @@ export class EarlyResolutionHandler {
       await axios.patch(
         `${this.backendUrl}/api/early-resolutions/${pendingRequest._id}`,
         {
-          status: approved ? 'approved' : 'rejected',
+          status: approved ? "approved" : "rejected",
           refundTxDigest: approved ? txDigest : undefined,
           reviewedBy: this.keypair.getPublicKey().toSuiAddress(),
           resolvedAt: new Date(),
@@ -160,7 +160,7 @@ export class EarlyResolutionHandler {
       }
 
       const verdict = {
-        outcome: true,
+        winningOutcomeIndex: 0, // TODO: Replace with actual AI-based resolution
         confidence: 1.0,
         reasoning: "Test reasoning",
       };
@@ -184,8 +184,8 @@ export class EarlyResolutionHandler {
         throw new Error(`Invalid oracle capability ID: ${this.oracleCapId}`);
       }
 
-      // Construct the winning_outcome value properly
-      const winningOutcome = verdict.outcome ? 0n : 1n;
+      // Use the winning outcome index from the verdict
+      const winningOutcome = BigInt(verdict.winningOutcomeIndex);
 
       // Clock object ID is 0x6 (well-known shared object in Sui)
       const CLOCK_OBJECT_ID = "0x6";
@@ -207,7 +207,9 @@ export class EarlyResolutionHandler {
       });
 
       console.log(
-        `✅ Market resolved early: ${verdict.outcome ? "YES" : "NO"} (${(verdict.confidence * 100).toFixed(1)}%) - ${result.digest}`
+        `✅ Market resolved early: Outcome ${verdict.winningOutcomeIndex} (${(
+          verdict.confidence * 100
+        ).toFixed(1)}%) - ${result.digest}`
       );
 
       // Record early resolution on-chain in OracleRegistry (if configured)
@@ -249,7 +251,10 @@ export class EarlyResolutionHandler {
         // Silent fail - resolution was successful, distribution can be retried
       }
     } catch (error) {
-      console.error("❌ Error handling early resolution:", error instanceof Error ? error.message : error);
+      console.error(
+        "❌ Error handling early resolution:",
+        error instanceof Error ? error.message : error
+      );
     }
   }
 
@@ -274,21 +279,57 @@ export class EarlyResolutionHandler {
         throw new Error("Market not found");
       }
 
+      // Check if market is already resolved
+      const marketContent = marketObject.data.content as {
+        fields: Record<string, unknown>;
+      };
+      const fields = marketContent.fields;
+      const isResolved = fields.is_resolved as boolean;
+
+      if (isResolved) {
+        console.log(
+          `⏭️  Market ${eventData.market_id} is already resolved. Skipping resolution attempt.`
+        );
+        return;
+      }
+
       // Use AI oracle to verify claims
       const verdict = await this.aiOracle.verifyClaimWithEvidence(
         eventData.statement,
-        eventData.walrus_cid
+        eventData.walrus_cid,
+        eventData.market_id // Pass market ID to fetch outcome options
       );
 
-      const txDigest = await this.resolutionService.submitResolution(
-        eventData.market_id,
-        verdict.outcome,
-        verdict.confidence
-      );
+      try {
+        const txDigest = await this.resolutionService.submitResolution(
+          eventData.market_id,
+          verdict.winningOutcomeIndex,
+          verdict.confidence
+        );
 
-      console.log(
-        `✅ Market resolved: ${verdict.outcome ? "YES" : "NO"} (${(verdict.confidence * 100).toFixed(1)}%) - ${txDigest}`
-      );
+        console.log(
+          `✅ Market resolved: Outcome ${verdict.winningOutcomeIndex} (${(
+            verdict.confidence * 100
+          ).toFixed(1)}%) - ${txDigest}`
+        );
+      } catch (resolutionError) {
+        // Check if error is due to market already being resolved
+        const errorMessage =
+          resolutionError instanceof Error
+            ? resolutionError.message
+            : String(resolutionError);
+        if (
+          errorMessage.includes("EMarketAlreadyResolved") ||
+          errorMessage.includes("already resolved")
+        ) {
+          console.log(
+            `⏭️  Market ${eventData.market_id} was resolved by another process. Skipping.`
+          );
+          return;
+        }
+        // Re-throw other errors
+        throw resolutionError;
+      }
 
       // Record auto-resolution on-chain in OracleRegistry (if configured)
       if (this.oracleReputationService && process.env.ORACLE_REPUTATION_ID) {
@@ -329,7 +370,10 @@ export class EarlyResolutionHandler {
         // Silent fail - resolution was successful, distribution can be retried
       }
     } catch (error) {
-      console.error("❌ Error handling regular resolution:", error instanceof Error ? error.message : error);
+      console.error(
+        "❌ Error handling regular resolution:",
+        error instanceof Error ? error.message : error
+      );
     }
   }
 
@@ -373,7 +417,10 @@ export class EarlyResolutionHandler {
         hasNextPage: hasNextPage || false,
       };
     } catch (error) {
-      console.error(`❌ Error executing event job:`, error instanceof Error ? error.message : error);
+      console.error(
+        `❌ Error executing event job:`,
+        error instanceof Error ? error.message : error
+      );
       return {
         cursor: cursor,
         hasNextPage: false,
@@ -413,7 +460,10 @@ export class EarlyResolutionHandler {
         this.runEventJob();
       }, delay);
     } catch (error) {
-      console.error("❌ Error in resolution event job:", error instanceof Error ? error.message : error);
+      console.error(
+        "❌ Error in resolution event job:",
+        error instanceof Error ? error.message : error
+      );
       // Retry after polling interval even on error
       this.pollTimeout = global.setTimeout(() => {
         this.runEventJob();
@@ -430,7 +480,9 @@ export class EarlyResolutionHandler {
     }
 
     if (!this.oracleCapId) {
-      console.error("❌ ORACLE_CAP_ID not set - early resolution handler cannot start");
+      console.error(
+        "❌ ORACLE_CAP_ID not set - early resolution handler cannot start"
+      );
       return;
     }
 

@@ -3,9 +3,11 @@ import { SuiClient } from "@mysten/sui/client";
 import { WalrusClient } from "./walrus";
 
 export interface VerificationResult {
-  outcome: boolean;
+  winningOutcomeIndex: number; // Index of the winning outcome (0 to N-1)
   confidence: number;
   reasoning: string;
+  // Deprecated: kept for backward compatibility
+  outcome?: boolean; // For binary markets: true = index 0 (YES), false = index 1 (NO)
 }
 
 // ANSI color codes
@@ -47,6 +49,7 @@ export class AIOracleService {
   async verifyClaimWithEvidence(
     claim: string,
     evidenceBlobId: string,
+    marketId?: string, // Market ID to fetch outcome options
     directEvidence?: string // For already decrypted evidence
   ): Promise<VerificationResult> {
     const startTime = Date.now();
@@ -112,10 +115,47 @@ export class AIOracleService {
         }`
       );
     }
+
+    // Fetch market data to get outcomes
+    let outcomes: string[] = ["YES", "NO"]; // Default to binary
+    let outcomeCount = 2;
+
+    if (marketId) {
+      try {
+        console.log(
+          `${colors.yellow}[AI ORACLE] Fetching market data for ${marketId}...${colors.reset}`
+        );
+        const marketObject = await this.suiClient.getObject({
+          id: marketId,
+          options: { showContent: true },
+        });
+
+        if (marketObject.data && "content" in marketObject.data) {
+          const content = marketObject.data.content as { fields?: Record<string, unknown> };
+          if (content.fields?.outcomes) {
+            outcomes = content.fields.outcomes as string[];
+            outcomeCount = outcomes.length;
+            console.log(
+              `   ${colors.green}Market has ${outcomeCount} outcomes: ${outcomes.join(", ")}${colors.reset}`
+            );
+          }
+        }
+      } catch (error) {
+        console.log(
+          `   ${colors.yellow}Could not fetch market data, using binary defaults${colors.reset}`
+        );
+      }
+    }
+
+    // TODO: Implement proper AI-based resolution for multi-outcome markets
+    // For now, default to first outcome (index 0)
+    const winningOutcomeIndex = 0;
+
     return {
-      outcome: true,
+      winningOutcomeIndex,
+      outcome: winningOutcomeIndex === 0, // Backward compatibility
       confidence: 1.0,
-      reasoning: "Test reasoning",
+      reasoning: "Test reasoning - hardcoded resolution",
     };
 
     // Use AI to verify the claim
@@ -269,14 +309,23 @@ Respond in JSON format:
       console.log(`   Reasoning: ${result.reasoning}`);
       console.log(`   Total time: ${totalTime}ms`);
 
-      return result;
+      // Convert boolean outcome to index for backward compatibility
+      const winningOutcomeIndex = result.outcome ? 0 : 1;
+
+      return {
+        winningOutcomeIndex,
+        outcome: result.outcome,
+        confidence: result.confidence,
+        reasoning: result.reasoning,
+      };
     } catch (error) {
       console.error(
         `${colors.yellow}[MEDIA VERIFICATION] Error:${colors.reset}`,
         error
       );
-      // Return low confidence result on error
+      // Return low confidence result on error (NO = index 1)
       return {
+        winningOutcomeIndex: 1,
         outcome: false,
         confidence: 0.0,
         reasoning: `Failed to verify media claim: ${
