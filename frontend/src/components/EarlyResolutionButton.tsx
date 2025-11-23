@@ -187,7 +187,7 @@ export function EarlyResolutionButton({
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                Early resolution is no longer available. This market's resolution deadline ({resolveTimeStr}) has already passed. Please use the standard resolution process instead.
+                Early resolution is no longer available. This market&apos;s resolution deadline ({resolveTimeStr}) has already passed. Please use the standard resolution process instead.
               </AlertDescription>
             </Alert>
           )}

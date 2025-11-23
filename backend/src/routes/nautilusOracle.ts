@@ -42,7 +42,7 @@ export function getNautilusOracleService() {
 export { getAutoDistributionService, getOracleReputationService };
 
 // Middleware to check if Nautilus oracle is enabled
-function requireNautilus(req: Request, res: Response, next: Function) {
+function requireNautilus(req: Request, res: Response, next: () => void) {
   if (!nautilusService) {
     return res.status(503).json({
       error: 'Nautilus oracle not configured',

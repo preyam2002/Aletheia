@@ -2,7 +2,6 @@ import express from 'express';
 import { Follow } from '../models/Follow';
 import { Activity } from '../models/Activity';
 import Trade from '../models/Trade';
-import type { ITrade } from '../models/Trade';
 import { User } from '../models/User';
 
 const router = express.Router();

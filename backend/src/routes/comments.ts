@@ -145,7 +145,6 @@ router.post("/process-tx/:txDigest", async (req: Request, res: Response) => {
     const { txDigest } = req.params;
     const SUI_RPC_URL =
       process.env.SUI_RPC_URL || "https://fullnode.testnet.sui.io:443";
-    const PACKAGE_ID = process.env.PACKAGE_ID || "";
     const client = new SuiClient({ url: SUI_RPC_URL });
 
     console.log(`🔍 Processing transaction: ${txDigest}`);

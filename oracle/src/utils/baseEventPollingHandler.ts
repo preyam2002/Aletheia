@@ -22,6 +22,13 @@ export abstract class BaseEventPollingHandler {
   protected isRunning: boolean = false;
   protected pollTimeout: ReturnType<typeof setTimeout> | null = null;
 
+  /**
+   * Get the running state (exposed for testing)
+   */
+  public getIsRunning(): boolean {
+    return this.isRunning;
+  }
+
   constructor(client: SuiClient, packageId: string, pollingIntervalMs: number) {
     this.client = client;
     this.packageId = packageId;

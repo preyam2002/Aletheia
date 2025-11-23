@@ -1,39 +1,37 @@
-import express from 'express';
-import { Oracle } from '../models/Oracle';
-import { v4 as uuidv4 } from 'uuid';
-import {
-  getOracleReputationByAddress,
-  fetchOnChainOracleReputation,
-  calculateAccuracy,
-} from '../services/oracleRegistryService';
+import express from "express";
+import { Oracle } from "../models/Oracle";
+import { v4 as uuidv4 } from "uuid";
+import { calculateAccuracy } from "../services/oracleRegistryService";
 
 const router = express.Router();
 
 // Get all oracles (with optional filters)
-router.get('/', async (req, res) => {
+router.get("/", async (req, res) => {
   try {
-    const { type, isActive, sortBy = 'trust' } = req.query;
+    const { type, isActive, sortBy = "trust" } = req.query;
 
     const query: Record<string, unknown> = {};
     if (type) query.type = type;
-    if (isActive !== undefined) query.isActive = isActive === 'true';
+    if (isActive !== undefined) query.isActive = isActive === "true";
 
     let sort: Record<string, number> = {};
     switch (sortBy) {
-      case 'trust':
+      case "trust":
         sort = { trustScore: -1 };
         break;
-      case 'accuracy':
+      case "accuracy":
         sort = { accuracyRate: -1 };
         break;
-      case 'resolutions':
+      case "resolutions":
         sort = { totalResolutions: -1 };
         break;
       default:
         sort = { createdAt: -1 };
     }
 
-    const oracles = await Oracle.find(query).sort(sort as Record<string, 1 | -1>);
+    const oracles = await Oracle.find(query).sort(
+      sort as Record<string, 1 | -1>
+    );
 
     res.json({
       oracles: oracles.map((o) => ({
@@ -54,13 +52,13 @@ router.get('/', async (req, res) => {
       count: oracles.length,
     });
   } catch (error) {
-    console.error('Error fetching oracles:', error);
-    res.status(500).json({ error: 'Failed to fetch oracles' });
+    console.error("Error fetching oracles:", error);
+    res.status(500).json({ error: "Failed to fetch oracles" });
   }
 });
 
 // Get active oracles for a market
-router.get('/active', async (req, res) => {
+router.get("/active", async (req, res) => {
   try {
     const { category } = req.query;
 
@@ -71,9 +69,7 @@ router.get('/active', async (req, res) => {
       query.specializations = category;
     }
 
-    const oracles = await Oracle.find(query)
-      .sort({ trustScore: -1 })
-      .limit(10);
+    const oracles = await Oracle.find(query).sort({ trustScore: -1 }).limit(10);
 
     res.json({
       oracles: oracles.map((o) => ({
@@ -86,31 +82,31 @@ router.get('/active', async (req, res) => {
       })),
     });
   } catch (error) {
-    console.error('Error fetching active oracles:', error);
-    res.status(500).json({ error: 'Failed to fetch active oracles' });
+    console.error("Error fetching active oracles:", error);
+    res.status(500).json({ error: "Failed to fetch active oracles" });
   }
 });
 
 // Get oracle by ID
-router.get('/:oracleId', async (req, res) => {
+router.get("/:oracleId", async (req, res) => {
   try {
     const { oracleId } = req.params;
 
     const oracle = await Oracle.findOne({ oracleId });
 
     if (!oracle) {
-      return res.status(404).json({ error: 'Oracle not found' });
+      return res.status(404).json({ error: "Oracle not found" });
     }
 
     res.json({ oracle });
   } catch (error) {
-    console.error('Error fetching oracle:', error);
-    res.status(500).json({ error: 'Failed to fetch oracle' });
+    console.error("Error fetching oracle:", error);
+    res.status(500).json({ error: "Failed to fetch oracle" });
   }
 });
 
 // Create new oracle (admin only)
-router.post('/create', async (req, res) => {
+router.post("/create", async (req, res) => {
   try {
     const {
       name,
@@ -127,13 +123,15 @@ router.post('/create', async (req, res) => {
 
     // Validate required fields
     if (!name || !type || !address) {
-      return res.status(400).json({ error: 'Missing required fields' });
+      return res.status(400).json({ error: "Missing required fields" });
     }
 
     // Check if oracle with this address already exists
     const existing = await Oracle.findOne({ address });
     if (existing) {
-      return res.status(400).json({ error: 'Oracle with this address already exists' });
+      return res
+        .status(400)
+        .json({ error: "Oracle with this address already exists" });
     }
 
     const oracle = new Oracle({
@@ -170,13 +168,13 @@ router.post('/create', async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error creating oracle:', error);
-    res.status(500).json({ error: 'Failed to create oracle' });
+    console.error("Error creating oracle:", error);
+    res.status(500).json({ error: "Failed to create oracle" });
   }
 });
 
 // Update oracle (admin only)
-router.put('/:oracleId', async (req, res) => {
+router.put("/:oracleId", async (req, res) => {
   try {
     const { oracleId } = req.params;
     const updates = req.body;
@@ -195,18 +193,18 @@ router.put('/:oracleId', async (req, res) => {
     );
 
     if (!oracle) {
-      return res.status(404).json({ error: 'Oracle not found' });
+      return res.status(404).json({ error: "Oracle not found" });
     }
 
     res.json({ success: true, oracle });
   } catch (error) {
-    console.error('Error updating oracle:', error);
-    res.status(500).json({ error: 'Failed to update oracle' });
+    console.error("Error updating oracle:", error);
+    res.status(500).json({ error: "Failed to update oracle" });
   }
 });
 
 // Deactivate oracle (admin only)
-router.post('/:oracleId/deactivate', async (req, res) => {
+router.post("/:oracleId/deactivate", async (req, res) => {
   try {
     const { oracleId } = req.params;
 
@@ -217,18 +215,18 @@ router.post('/:oracleId/deactivate', async (req, res) => {
     );
 
     if (!oracle) {
-      return res.status(404).json({ error: 'Oracle not found' });
+      return res.status(404).json({ error: "Oracle not found" });
     }
 
-    res.json({ success: true, message: 'Oracle deactivated' });
+    res.json({ success: true, message: "Oracle deactivated" });
   } catch (error) {
-    console.error('Error deactivating oracle:', error);
-    res.status(500).json({ error: 'Failed to deactivate oracle' });
+    console.error("Error deactivating oracle:", error);
+    res.status(500).json({ error: "Failed to deactivate oracle" });
   }
 });
 
 // Activate oracle (admin only)
-router.post('/:oracleId/activate', async (req, res) => {
+router.post("/:oracleId/activate", async (req, res) => {
   try {
     const { oracleId } = req.params;
 
@@ -239,18 +237,18 @@ router.post('/:oracleId/activate', async (req, res) => {
     );
 
     if (!oracle) {
-      return res.status(404).json({ error: 'Oracle not found' });
+      return res.status(404).json({ error: "Oracle not found" });
     }
 
-    res.json({ success: true, message: 'Oracle activated' });
+    res.json({ success: true, message: "Oracle activated" });
   } catch (error) {
-    console.error('Error activating oracle:', error);
-    res.status(500).json({ error: 'Failed to activate oracle' });
+    console.error("Error activating oracle:", error);
+    res.status(500).json({ error: "Failed to activate oracle" });
   }
 });
 
 // Update oracle metrics after resolution
-router.post('/:oracleId/update-metrics', async (req, res) => {
+router.post("/:oracleId/update-metrics", async (req, res) => {
   try {
     const { oracleId } = req.params;
     const { correct, responseTime, feesEarned } = req.body;
@@ -258,7 +256,7 @@ router.post('/:oracleId/update-metrics', async (req, res) => {
     const oracle = await Oracle.findOne({ oracleId });
 
     if (!oracle) {
-      return res.status(404).json({ error: 'Oracle not found' });
+      return res.status(404).json({ error: "Oracle not found" });
     }
 
     // Update resolution counts
@@ -270,7 +268,8 @@ router.post('/:oracleId/update-metrics', async (req, res) => {
     // Update response time (moving average)
     if (responseTime) {
       oracle.averageResponseTime =
-        (oracle.averageResponseTime * (oracle.totalResolutions - 1) + responseTime) /
+        (oracle.averageResponseTime * (oracle.totalResolutions - 1) +
+          responseTime) /
         oracle.totalResolutions;
     }
 
@@ -283,27 +282,28 @@ router.post('/:oracleId/update-metrics', async (req, res) => {
     oracle.metrics.lastActiveAt = new Date();
 
     // Update trust score based on accuracy
-    const accuracyRate = (oracle.correctResolutions / oracle.totalResolutions) * 100;
+    const accuracyRate =
+      (oracle.correctResolutions / oracle.totalResolutions) * 100;
     oracle.trustScore = Math.min(100, Math.max(0, accuracyRate));
 
     await oracle.save();
 
     res.json({ success: true, oracle });
   } catch (error) {
-    console.error('Error updating oracle metrics:', error);
-    res.status(500).json({ error: 'Failed to update oracle metrics' });
+    console.error("Error updating oracle metrics:", error);
+    res.status(500).json({ error: "Failed to update oracle metrics" });
   }
 });
 
 // Get oracle stats
-router.get('/:oracleId/stats', async (req, res) => {
+router.get("/:oracleId/stats", async (req, res) => {
   try {
     const { oracleId } = req.params;
 
     const oracle = await Oracle.findOne({ oracleId });
 
     if (!oracle) {
-      return res.status(404).json({ error: 'Oracle not found' });
+      return res.status(404).json({ error: "Oracle not found" });
     }
 
     res.json({
@@ -322,48 +322,42 @@ router.get('/:oracleId/stats', async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error fetching oracle stats:', error);
-    res.status(500).json({ error: 'Failed to fetch oracle stats' });
+    console.error("Error fetching oracle stats:", error);
+    res.status(500).json({ error: "Failed to fetch oracle stats" });
   }
 });
 
-// Sync oracle with on-chain reputation
-router.post('/:oracleId/sync-onchain', async (req, res) => {
+// Sync oracle with on-chain reputation (deprecated - data is now synced via events)
+// This endpoint is kept for backwards compatibility but just returns cached data
+router.post("/:oracleId/sync-onchain", async (req, res) => {
   try {
     const { oracleId } = req.params;
-    const { registryId } = req.body;
-
-    if (!registryId) {
-      return res.status(400).json({ error: 'Missing registryId' });
-    }
 
     const oracle = await Oracle.findOne({ oracleId });
 
     if (!oracle) {
-      return res.status(404).json({ error: 'Oracle not found' });
+      return res.status(404).json({ error: "Oracle not found" });
     }
 
-    // Fetch on-chain reputation
-    const onChainRep = await getOracleReputationByAddress(registryId, oracle.address);
-
-    if (!onChainRep) {
-      return res.status(404).json({ error: 'Oracle not found on-chain' });
+    if (!oracle.onChain?.registeredOnChain) {
+      return res.status(404).json({ error: "Oracle not registered on-chain" });
     }
 
-    // Update oracle with on-chain data
-    oracle.onChain = {
-      registeredOnChain: true,
-      lastSyncedAt: new Date(),
-      reputationScore: onChainRep.reputation_score,
-      calibrationScore: onChainRep.calibration_score,
+    // Return cached data (events keep it updated automatically)
+    const cachedRep = {
+      oracle_address: oracle.address,
+      total_resolutions: oracle.totalResolutions,
+      correct_resolutions: oracle.correctResolutions,
+      incorrect_resolutions:
+        oracle.totalResolutions - oracle.correctResolutions,
+      calibration_score: oracle.onChain.calibrationScore || 0,
+      average_response_time_ms: Math.round(oracle.averageResponseTime * 1000),
+      stake_amount: oracle.stakes.amount,
+      slashed_amount: 0,
+      reputation_score: oracle.onChain.reputationScore || 0,
+      created_at: oracle.createdAt.getTime(),
+      last_updated: oracle.onChain.lastSyncedAt?.getTime() || Date.now(),
     };
-
-    // Optionally sync resolution counts
-    oracle.totalResolutions = onChainRep.total_resolutions;
-    oracle.correctResolutions = onChainRep.correct_resolutions;
-    oracle.averageResponseTime = onChainRep.average_response_time_ms / 1000; // Convert to seconds
-
-    await oracle.save();
 
     res.json({
       success: true,
@@ -371,46 +365,46 @@ router.post('/:oracleId/sync-onchain', async (req, res) => {
         oracleId: oracle.oracleId,
         address: oracle.address,
         onChain: oracle.onChain,
-        accuracy: calculateAccuracy(onChainRep),
+        accuracy: calculateAccuracy(cachedRep),
       },
+      message: "Data synced via events (no blockchain call needed)",
     });
   } catch (error) {
-    console.error('Error syncing oracle with on-chain:', error);
-    res.status(500).json({ error: 'Failed to sync oracle with on-chain' });
+    console.error("Error syncing oracle with on-chain:", error);
+    res.status(500).json({ error: "Failed to sync oracle with on-chain" });
   }
 });
 
-// Get on-chain reputation for oracle
-router.get('/:oracleId/onchain-reputation', async (req, res) => {
+// Get on-chain reputation for oracle (data is synced via events, no blockchain calls)
+router.get("/:oracleId/onchain-reputation", async (req, res) => {
   try {
     const { oracleId } = req.params;
-    const { registryId } = req.query;
-
-    if (!registryId || typeof registryId !== 'string') {
-      return res.status(400).json({ error: 'Missing registryId query parameter' });
-    }
 
     const oracle = await Oracle.findOne({ oracleId });
 
     if (!oracle) {
-      return res.status(404).json({ error: 'Oracle not found' });
+      return res.status(404).json({ error: "Oracle not found" });
     }
 
-    let onChainRep;
-
-    // Try to fetch using stored oracleReputationId first
-    if (oracle.onChain?.oracleReputationId) {
-      onChainRep = await fetchOnChainOracleReputation(oracle.onChain.oracleReputationId);
+    if (!oracle.onChain?.registeredOnChain) {
+      return res.status(404).json({ error: "Oracle not registered on-chain" });
     }
 
-    // Fallback to address lookup
-    if (!onChainRep) {
-      onChainRep = await getOracleReputationByAddress(registryId, oracle.address);
-    }
-
-    if (!onChainRep) {
-      return res.status(404).json({ error: 'Oracle not found on-chain' });
-    }
+    // Return data from database (kept up-to-date via events)
+    const onChainRep = {
+      oracle_address: oracle.address,
+      total_resolutions: oracle.totalResolutions,
+      correct_resolutions: oracle.correctResolutions,
+      incorrect_resolutions:
+        oracle.totalResolutions - oracle.correctResolutions,
+      calibration_score: oracle.onChain.calibrationScore || 0,
+      average_response_time_ms: Math.round(oracle.averageResponseTime * 1000),
+      stake_amount: oracle.stakes.amount,
+      slashed_amount: 0, // Not tracked in DB currently
+      reputation_score: oracle.onChain.reputationScore || 0,
+      created_at: oracle.createdAt.getTime(),
+      last_updated: oracle.onChain.lastSyncedAt?.getTime() || Date.now(),
+    };
 
     res.json({
       oracleId: oracle.oracleId,
@@ -421,8 +415,10 @@ router.get('/:oracleId/onchain-reputation', async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error fetching on-chain oracle reputation:', error);
-    res.status(500).json({ error: 'Failed to fetch on-chain oracle reputation' });
+    console.error("Error fetching on-chain oracle reputation:", error);
+    res
+      .status(500)
+      .json({ error: "Failed to fetch on-chain oracle reputation" });
   }
 });
 

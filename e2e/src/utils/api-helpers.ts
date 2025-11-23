@@ -5,6 +5,22 @@
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:4001";
 const INDEXING_DELAY_MS = parseInt(process.env.INDEXING_DELAY_MS || "8000"); // Default 8 seconds
 
+interface MarketAPIResponse {
+  marketId?: string;
+  statement?: string;
+  marketType?: string;
+  isResolved?: boolean;
+  [key: string]: unknown;
+}
+
+interface SuiEvent {
+  parsedJson?: {
+    market_id?: string;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
 /**
  * Wait for indexing to complete with retry logic
  */
@@ -387,15 +403,16 @@ export async function verifyMarketInAPI(
     if (!market) {
       return false;
     }
-    if (expectedStatement && (market as any).statement !== expectedStatement) {
+    const marketData = market as MarketAPIResponse;
+    if (expectedStatement && marketData.statement !== expectedStatement) {
       console.log(
         `   ⚠️  Statement mismatch: expected "${expectedStatement}", got "${
-          (market as any).statement
+          marketData.statement
         }"`
       );
       return false;
     }
-    return (market as any).marketId === marketId;
+    return marketData.marketId === marketId;
   } catch (error) {
     // Backend not available or other error
     console.log(

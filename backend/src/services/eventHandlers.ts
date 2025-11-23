@@ -5,7 +5,7 @@ import ProbabilitySnapshot from "../models/ProbabilitySnapshot";
 import Comment from "../models/Comment";
 import { Position } from "../models/Position";
 import { getWebSocketService } from "./WebSocketService";
-import { getMarketCategory, getMarketEvidence } from "../lib/walrus";
+import { getMarketEvidence } from "../lib/walrus";
 import { updateMarketStats, updateUserStatsOnTrade } from "./analyticsService";
 
 interface MarketCreatedEvent {
@@ -127,7 +127,10 @@ export async function handleMarketCreatedEvents(
                       market.category = evidence.category;
                     }
                     // Extract media blob IDs if this is a media verification market
-                    if (evidence.marketType === "MEDIA_VERIFICATION" || evidence.marketType === "MULTI_OUTCOME_MEDIA") {
+                    if (
+                      evidence.marketType === "MEDIA_VERIFICATION" ||
+                      evidence.marketType === "MULTI_OUTCOME_MEDIA"
+                    ) {
                       if (evidence.mediaBlobId) {
                         market.mediaBlobId = evidence.mediaBlobId;
                       }
@@ -1126,29 +1129,38 @@ export async function handleMarketResolvedEvents(
       }
 
       // Trigger auto-distribution (non-blocking)
-      const autoDistService = await import('../routes/nautilusOracle')
-        .then(m => m.getAutoDistributionService())
+      const autoDistService = await import("../routes/nautilusOracle")
+        .then((m) => m.getAutoDistributionService())
         .catch(() => null);
 
       if (autoDistService) {
-        console.log(`💰 [MarketResolved] Triggering auto-distribution for ${parsedEvent.market_id}`);
-        
+        console.log(
+          `💰 [MarketResolved] Triggering auto-distribution for ${parsedEvent.market_id}`
+        );
+
         // Run in background, don't block event processing
         autoDistService
           .distributeWinnings(parsedEvent.market_id)
           .then(() => {
-            console.log(`✅ [MarketResolved] Auto-distribution completed for ${parsedEvent.market_id}`);
+            console.log(
+              `✅ [MarketResolved] Auto-distribution completed for ${parsedEvent.market_id}`
+            );
           })
           .catch((err) => {
-            console.error(`❌ [MarketResolved] Auto-distribution failed for ${parsedEvent.market_id}:`, err);
+            console.error(
+              `❌ [MarketResolved] Auto-distribution failed for ${parsedEvent.market_id}:`,
+              err
+            );
           });
       } else {
-        console.warn('⚠️  [MarketResolved] Auto-distribution service not available');
+        console.warn(
+          "⚠️  [MarketResolved] Auto-distribution service not available"
+        );
       }
 
       // Track oracle reputation (non-blocking)
-      const oracleReputationService = await import('../routes/nautilusOracle')
-        .then(m => m.getOracleReputationService())
+      const oracleReputationService = await import("../routes/nautilusOracle")
+        .then((m) => m.getOracleReputationService())
         .catch(() => null);
 
       if (oracleReputationService) {
@@ -1169,14 +1181,20 @@ export async function handleMarketResolvedEvents(
             responseTime
           )
           .catch((err) => {
-            console.error(`❌ [MarketResolved] Failed to record on-chain reputation:`, err);
+            console.error(
+              `❌ [MarketResolved] Failed to record on-chain reputation:`,
+              err
+            );
           });
 
         // Update backend metrics
         oracleReputationService
           .updateBackendMetrics(wasCorrect, responseTime, 0)
           .catch((err) => {
-            console.error(`❌ [MarketResolved] Failed to update backend metrics:`, err);
+            console.error(
+              `❌ [MarketResolved] Failed to update backend metrics:`,
+              err
+            );
           });
       }
     } catch (error) {
@@ -1266,35 +1284,47 @@ export async function handleEarlyResolutionRequestedEvents(
         parsedEvent.seal_blob_id
       );
 
-      // Trigger Nautilus oracle to process early resolution (non-blocking)
-      const nautilusOracleService = await import('../routes/nautilusOracle')
-        .then(m => m.getNautilusOracleService())
-        .catch(() => null);
+      // Trigger oracle to process early resolution (non-blocking)
+      const oracleType = (process.env.ORACLE_TYPE || "backend").toLowerCase();
 
-      if (nautilusOracleService) {
-        console.log(`🤖 [EarlyResolution] Triggering oracle for ${parsedEvent.market_id}`);
-        
-        // Run in background, don't block event processing
-        nautilusOracleService
-          .resolveEarly(
-            parsedEvent.market_id,
-            updatedMarket.statement,
-            updatedMarket.walrusCid,
-            updatedMarket.outcomes
-          )
-          .then((result) => {
-            console.log(
-              `✅ [EarlyResolution] Successfully resolved ${parsedEvent.market_id} early. Tx: ${result.txDigest} (${result.responseTime}ms)`
-            );
-          })
-          .catch((err) => {
-            console.error(
-              `❌ [EarlyResolution] Failed to resolve ${parsedEvent.market_id} early:`,
-              err
-            );
-          });
+      if (oracleType === "nautilus") {
+        const nautilusOracleService = await import("../routes/nautilusOracle")
+          .then((m) => m.getNautilusOracleService())
+          .catch(() => null);
+
+        if (nautilusOracleService) {
+          console.log(
+            `🤖 [EarlyResolution] Triggering Nautilus oracle for ${parsedEvent.market_id}`
+          );
+
+          // Run in background, don't block event processing
+          nautilusOracleService
+            .resolveEarly(
+              parsedEvent.market_id,
+              updatedMarket.statement,
+              updatedMarket.walrusCid,
+              updatedMarket.outcomes
+            )
+            .then((result) => {
+              console.log(
+                `✅ [EarlyResolution] Successfully resolved ${parsedEvent.market_id} early. Tx: ${result.txDigest} (${result.responseTime}ms)`
+              );
+            })
+            .catch((err) => {
+              console.error(
+                `❌ [EarlyResolution] Failed to resolve ${parsedEvent.market_id} early:`,
+                err
+              );
+            });
+        } else {
+          console.warn(
+            "⚠️  [EarlyResolution] Nautilus oracle not available, skipping auto-resolution"
+          );
+        }
       } else {
-        console.warn('⚠️  [EarlyResolution] Nautilus oracle not available, skipping auto-resolution');
+        console.log(
+          `ℹ️  [EarlyResolution] Using backend oracle (ORACLE_TYPE=${oracleType}). Early resolution will be handled by standalone oracle service.`
+        );
       }
     } catch (error) {
       console.error("Error handling EarlyResolutionRequested event:", error);
@@ -1335,21 +1365,28 @@ export async function handleEarlyResolutionCompletedEvents(
       // Trigger auto-distribution (non-blocking)
       // Note: MarketResolved event is also emitted, so distribution might be triggered twice
       // But the service handles this gracefully (users who already redeemed will be skipped)
-      const autoDistService = await import('../routes/nautilusOracle')
-        .then(m => m.getAutoDistributionService())
+      const autoDistService = await import("../routes/nautilusOracle")
+        .then((m) => m.getAutoDistributionService())
         .catch(() => null);
 
       if (autoDistService) {
-        console.log(`💰 [EarlyResolution] Triggering auto-distribution for ${parsedEvent.market_id}`);
-        
+        console.log(
+          `💰 [EarlyResolution] Triggering auto-distribution for ${parsedEvent.market_id}`
+        );
+
         // Run in background
         autoDistService
           .distributeWinnings(parsedEvent.market_id)
           .then(() => {
-            console.log(`✅ [EarlyResolution] Auto-distribution completed for ${parsedEvent.market_id}`);
+            console.log(
+              `✅ [EarlyResolution] Auto-distribution completed for ${parsedEvent.market_id}`
+            );
           })
           .catch((err) => {
-            console.error(`❌ [EarlyResolution] Auto-distribution failed for ${parsedEvent.market_id}:`, err);
+            console.error(
+              `❌ [EarlyResolution] Auto-distribution failed for ${parsedEvent.market_id}:`,
+              err
+            );
           });
       }
     } catch (error) {
@@ -1762,7 +1799,10 @@ export async function handleSealedMarketCreatedEvents(
               if (evidence) {
                 market.category = evidence.category;
                 // Extract media blob IDs if this is a media verification market
-                if (evidence.marketType === "MEDIA_VERIFICATION" || evidence.marketType === "MULTI_OUTCOME_MEDIA") {
+                if (
+                  evidence.marketType === "MEDIA_VERIFICATION" ||
+                  evidence.marketType === "MULTI_OUTCOME_MEDIA"
+                ) {
                   if (evidence.mediaBlobId) {
                     market.mediaBlobId = evidence.mediaBlobId;
                   }
@@ -1990,6 +2030,20 @@ interface ResolutionRecordedEvent {
   new_reputation_score: number;
 }
 
+interface OracleReputationUpdatedEvent {
+  oracle_address: string;
+  reputation_id: string;
+  total_resolutions: number;
+  correct_resolutions: number;
+  incorrect_resolutions: number;
+  calibration_score: number;
+  average_response_time_ms: number;
+  stake_amount: number;
+  slashed_amount: number;
+  reputation_score: number;
+  last_updated: number;
+}
+
 export async function handleOracleCreatedEvents(
   events: SuiEvent[],
   _client: SuiClient
@@ -2140,6 +2194,73 @@ export async function handleResolutionRecordedEvents(
   }
 }
 
+export async function handleOracleReputationUpdatedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  for (const event of events) {
+    try {
+      const parsedEvent = event.parsedJson as OracleReputationUpdatedEvent;
+
+      console.log(
+        `📊 [EVENT HANDLER] Processing OracleReputationUpdated event for ${parsedEvent.oracle_address}`
+      );
+
+      // Safely get timestamp: try parsedEvent.last_updated, then event.timestampMs, then current time
+      let timestamp: number;
+      if (
+        parsedEvent.last_updated != null &&
+        !isNaN(Number(parsedEvent.last_updated))
+      ) {
+        timestamp = Number(parsedEvent.last_updated);
+      } else if (
+        event.timestampMs != null &&
+        !isNaN(parseInt(event.timestampMs))
+      ) {
+        timestamp = parseInt(event.timestampMs);
+      } else {
+        timestamp = Date.now();
+      }
+
+      const { Oracle } = await import("../models/Oracle");
+      await Oracle.findOneAndUpdate(
+        { address: parsedEvent.oracle_address },
+        {
+          "onChain.oracleReputationId": parsedEvent.reputation_id,
+          "onChain.registeredOnChain": true,
+          "onChain.reputationScore": parsedEvent.reputation_score,
+          "onChain.calibrationScore": parsedEvent.calibration_score,
+          "onChain.lastSyncedAt": new Date(timestamp),
+          totalResolutions: parsedEvent.total_resolutions,
+          correctResolutions: parsedEvent.correct_resolutions,
+          averageResponseTime: parsedEvent.average_response_time_ms / 1000, // Convert to seconds
+          stakes: {
+            amount: parsedEvent.stake_amount,
+          },
+          $setOnInsert: {
+            oracleId: parsedEvent.reputation_id,
+            name: `Oracle ${parsedEvent.oracle_address.substring(0, 8)}`,
+            type: "admin",
+            isActive: true,
+          },
+        },
+        { upsert: true, new: true }
+      );
+
+      console.log(
+        `   ✅ Oracle reputation updated: ${parsedEvent.oracle_address} (score: ${parsedEvent.reputation_score}, resolutions: ${parsedEvent.total_resolutions})`
+      );
+    } catch (error) {
+      console.error("❌ Error handling OracleReputationUpdated event:");
+      if (error instanceof Error) {
+        console.error(`   Error: ${error.message}`);
+      } else {
+        console.error(`   Error: ${JSON.stringify(error)}`);
+      }
+    }
+  }
+}
+
 // ========== Admin Event Handlers ==========
 
 // Admin event interfaces (currently unused but kept for future use)
@@ -2207,7 +2328,9 @@ export async function handleResolutionRequestedEvents(
     try {
       const parsedEvent = event.parsedJson as ResolutionRequestedEvent;
 
-      console.log(`🔔 Resolution requested for market: ${parsedEvent.market_id}`);
+      console.log(
+        `🔔 Resolution requested for market: ${parsedEvent.market_id}`
+      );
 
       const market = await Market.findOne({ marketId: parsedEvent.market_id });
 
@@ -2218,28 +2341,49 @@ export async function handleResolutionRequestedEvents(
         continue;
       }
 
-      // Trigger Nautilus Oracle if configured
-      // Dynamically import to avoid circular dependencies if possible, or just import at top
-      const { getNautilusOracleService } = await import("../routes/nautilusOracle");
-      const nautilusService = getNautilusOracleService();
+      // Trigger oracle if configured
+      const oracleType = (process.env.ORACLE_TYPE || "backend").toLowerCase();
 
-      if (nautilusService) {
-        console.log(`🤖 Triggering Nautilus oracle for market ${parsedEvent.market_id}`);
-        
-        // Run in background to not block event processing
-        nautilusService.resolveAndSubmit(
-          parsedEvent.market_id,
-          parsedEvent.statement,
-          parsedEvent.walrus_cid
-        ).then(result => {
-          console.log(`✅ Nautilus oracle submitted resolution for ${parsedEvent.market_id}: ${result.txDigest}`);
-        }).catch(err => {
-          console.error(`❌ Nautilus oracle failed to resolve ${parsedEvent.market_id}:`, err);
-        });
+      if (oracleType === "nautilus") {
+        // Dynamically import to avoid circular dependencies if possible, or just import at top
+        const { getNautilusOracleService } = await import(
+          "../routes/nautilusOracle"
+        );
+        const nautilusService = getNautilusOracleService();
+
+        if (nautilusService) {
+          console.log(
+            `🤖 Triggering Nautilus oracle for market ${parsedEvent.market_id}`
+          );
+
+          // Run in background to not block event processing
+          nautilusService
+            .resolveAndSubmit(
+              parsedEvent.market_id,
+              parsedEvent.statement,
+              parsedEvent.walrus_cid
+            )
+            .then((result) => {
+              console.log(
+                `✅ Nautilus oracle submitted resolution for ${parsedEvent.market_id}: ${result.txDigest}`
+              );
+            })
+            .catch((err) => {
+              console.error(
+                `❌ Nautilus oracle failed to resolve ${parsedEvent.market_id}:`,
+                err
+              );
+            });
+        } else {
+          console.log(
+            `ℹ️  Nautilus oracle not configured, skipping automatic resolution`
+          );
+        }
       } else {
-        console.log(`ℹ️  Nautilus oracle not configured, skipping automatic resolution`);
+        console.log(
+          `ℹ️  Using backend oracle (ORACLE_TYPE=${oracleType}). Resolution will be handled by standalone oracle service.`
+        );
       }
-
     } catch (error) {
       console.error("❌ Error handling ResolutionRequested event:");
       if (error instanceof Error) {

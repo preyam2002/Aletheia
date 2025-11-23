@@ -1,6 +1,5 @@
 import express from 'express';
 import UserStats from '../models/UserStats';
-import type { IUserStats } from '../models/UserStats';
 import MarketStats from '../models/MarketStats';
 import Trade from '../models/Trade';
 import {

@@ -93,3 +93,69 @@ pub struct EvidenceData {
     pub metadata_blob_id: Option<String>,
     pub evidence: Option<String>, // For text-based markets
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_config_creation() {
+        let config = Config {
+            openai_api_key: "test-key".to_string(),
+            walrus_aggregator_url: "https://test.walrus.space".to_string(),
+            sui_rpc_url: "https://test.sui.io".to_string(),
+            package_id: "0xtest".to_string(),
+            oracle_capability_id: "0xcap".to_string(),
+        };
+
+        assert_eq!(config.openai_api_key, "test-key");
+        assert_eq!(config.package_id, "0xtest");
+    }
+
+    #[test]
+    fn test_app_state_creation() {
+        let config = Config {
+            openai_api_key: "test-key".to_string(),
+            walrus_aggregator_url: "https://test.walrus.space".to_string(),
+            sui_rpc_url: "https://test.sui.io".to_string(),
+            package_id: "0xtest".to_string(),
+            oracle_capability_id: "0xcap".to_string(),
+        };
+
+        let state = AppState::new(config);
+        assert!(state.is_ok());
+    }
+
+    #[test]
+    fn test_process_data_request_deserialization() {
+        let json = r#"{
+            "market_id": "0x123",
+            "claim": "Test claim",
+            "evidence_blob_id": "blob123",
+            "outcomes": ["Yes", "No"]
+        }"#;
+
+        let request: Result<ProcessDataRequest, _> = serde_json::from_str(json);
+        assert!(request.is_ok());
+
+        let request = request.unwrap();
+        assert_eq!(request.market_id, "0x123");
+        assert_eq!(request.claim, "Test claim");
+        assert_eq!(request.evidence_blob_id, "blob123");
+        assert_eq!(request.outcomes, Some(vec!["Yes".to_string(), "No".to_string()]));
+    }
+
+    #[test]
+    fn test_verification_result_serialization() {
+        let result = VerificationResult {
+            outcome: true,
+            winning_outcome_index: Some(0),
+            confidence: 0.95,
+            reasoning: "Strong evidence".to_string(),
+        };
+
+        let json = serde_json::to_string(&result);
+        assert!(json.is_ok());
+        assert!(json.unwrap().contains("0.95"));
+    }
+}

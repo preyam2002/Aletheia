@@ -2,7 +2,11 @@
  * Shared test utilities for E2E tests
  */
 
-import { SuiClient, SuiTransactionBlockResponse } from "@mysten/sui/client";
+import {
+  SuiClient,
+  SuiTransactionBlockResponse,
+  SuiEvent,
+} from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 
@@ -102,15 +106,15 @@ export async function queryEventsFromChain(
     });
 
     const events = result.data;
-    
+
     // If marketId is provided, filter by market_id
     if (marketId) {
-      return events.filter((event: any) => {
-        const parsed = event.parsedJson;
+      return events.filter((event: SuiEvent) => {
+        const parsed = event.parsedJson as { market_id?: string } | undefined;
         return parsed?.market_id === marketId;
       });
     }
-    
+
     return events;
   } catch (error) {
     console.error(`Error querying events: ${error}`);
@@ -125,7 +129,7 @@ export async function queryEventsFromChain(
 export async function setGasPayment(
   client: SuiClient,
   tx: Transaction,
-  gasCoinId: string = "0xdf85074eae3d3084e46c0984377a21cc36048772423c298ec05213c4a9f5d342"
+  gasCoinId: string = "0x950e6cfbe27c00b3dcbf2563f660183198fb1f15acea8c39693da5721b9080e4"
 ): Promise<void> {
   try {
     const gasCoin = await client.getObject({
@@ -141,16 +145,23 @@ export async function setGasPayment(
         },
       ]);
       console.log(
-        `💰 Using gas coin ${gasCoinId.slice(0, 8)}... (version: ${gasCoin.data.version})`
+        `💰 Using gas coin ${gasCoinId.slice(0, 8)}... (version: ${
+          gasCoin.data.version
+        })`
       );
     } else {
       console.warn(
-        `⚠️ Gas coin ${gasCoinId.slice(0, 8)}... not found, using default gas selection`
+        `⚠️ Gas coin ${gasCoinId.slice(
+          0,
+          8
+        )}... not found, using default gas selection`
       );
     }
   } catch (error) {
     console.warn(
-      `⚠️ Failed to set gas payment: ${error instanceof Error ? error.message : String(error)}`
+      `⚠️ Failed to set gas payment: ${
+        error instanceof Error ? error.message : String(error)
+      }`
     );
     // Continue without explicit gas payment - will use default
   }
@@ -204,7 +215,9 @@ export async function retryWithBackoff<T>(
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       console.log(
-        `   ⚠️  Retry attempt ${attempt + 1}/${maxRetries} after ${delay}ms: ${errorMessage.substring(0, 100)}`
+        `   ⚠️  Retry attempt ${
+          attempt + 1
+        }/${maxRetries} after ${delay}ms: ${errorMessage.substring(0, 100)}`
       );
 
       await new Promise((resolve) => setTimeout(resolve, delay));
@@ -214,4 +227,3 @@ export async function retryWithBackoff<T>(
 
   throw lastError;
 }
-

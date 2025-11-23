@@ -9,7 +9,7 @@
  * Where C(q) = b * ln(sum(e^(q_i/b)))
  */
 
-import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
+import { SuiClient } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
 
 interface PositionValueResult {
@@ -29,6 +29,13 @@ interface CacheEntry {
 
 const positionValueCache = new Map<string, CacheEntry>();
 const CACHE_TTL_MS = 5000; // 5 seconds cache TTL
+
+/**
+ * Clear the position value cache (useful for testing)
+ */
+export function clearPositionValueCache(): void {
+  positionValueCache.clear();
+}
 
 /**
  * Get cache key for a position
@@ -236,6 +243,11 @@ export async function getBinaryPositionValues(
       getActualPositionValue(rpcUrl, marketId, userAddress, 0, packageId),
       getActualPositionValue(rpcUrl, marketId, userAddress, 1, packageId),
     ]);
+
+    // If both results are null, return null (error case)
+    if (!yesResult && !noResult) {
+      return null;
+    }
 
     const totalValue =
       (yesResult?.afterFee || 0) + (noResult?.afterFee || 0);

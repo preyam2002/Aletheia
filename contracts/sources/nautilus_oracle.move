@@ -1,11 +1,11 @@
 /// Nautilus-based Oracle with AWS Nitro Enclave attestation verification
 /// Integrates with the Nautilus framework for trustless oracle resolutions
 module aletheia::nautilus_oracle {
-    use sui::object::{Self, UID};
-    use sui::tx_context::{Self, TxContext};
+    use sui::object::{UID};
+    use sui::tx_context::{TxContext};
     use sui::event;
     use sui::transfer;
-    use std::option::{Self, Option};
+    use std::option::{Option};
     use std::vector;
 
     // TODO: Import Nautilus framework modules when available
@@ -25,7 +25,7 @@ module aletheia::nautilus_oracle {
 
     /// Registry of trusted enclave configurations
     /// Stores expected PCR values for verification
-    struct EnclaveRegistry has key {
+    public struct EnclaveRegistry has key {
         id: UID,
         /// Expected PCR0 (enclave image hash)
         expected_pcr0: vector<u8>,
@@ -42,12 +42,12 @@ module aletheia::nautilus_oracle {
     }
 
     /// Capability to manage enclave registry
-    struct AdminCapability has key, store {
+    public struct AdminCapability has key, store {
         id: UID,
     }
 
     /// Attestation verification result
-    struct VerifiedAttestation has copy, drop {
+    public struct VerifiedAttestation has copy, drop {
         market_id: address,
         outcome: bool,
         confidence: u64, // Scaled by 100 (e.g., 95 = 0.95)
@@ -56,7 +56,7 @@ module aletheia::nautilus_oracle {
 
     // ==================== Events ====================
 
-    struct EnclaveRegistered has copy, drop {
+    public struct EnclaveRegistered has copy, drop {
         registry_id: address,
         pcr0: vector<u8>,
         pcr1: vector<u8>,
@@ -64,7 +64,7 @@ module aletheia::nautilus_oracle {
         public_key: vector<u8>,
     }
 
-    struct AttestationVerified has copy, drop {
+    public struct AttestationVerified has copy, drop {
         market_id: address,
         outcome: bool,
         confidence: u64,

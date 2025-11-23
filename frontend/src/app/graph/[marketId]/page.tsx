@@ -1246,7 +1246,7 @@ export default function GraphPage() {
                   )}
                   {Object.keys(userOutcomeShares).length === 0 && (
                     <div className="col-span-full text-center py-8 text-muted-foreground">
-                      You don't have any positions in this market yet.
+                      You don&apos;t have any positions in this market yet.
                     </div>
                   )}
                 </div>

@@ -22,6 +22,7 @@ Complete step-by-step guide for deploying the Nautilus Oracle system to producti
 ## Prerequisites
 
 ### Required Accounts & Services
+
 - ✅ AWS account with EC2 permissions
 - ✅ Sui wallet with mainnet SUI (for gas)
 - ✅ OpenAI API key (production tier)
@@ -29,6 +30,7 @@ Complete step-by-step guide for deploying the Nautilus Oracle system to producti
 - ✅ Domain name (optional, for production API)
 
 ### Required Tools
+
 - ✅ AWS CLI configured (`aws configure`)
 - ✅ Sui CLI installed and configured
 - ✅ SSH client
@@ -36,12 +38,14 @@ Complete step-by-step guide for deploying the Nautilus Oracle system to producti
 - ✅ Git
 
 ### Required Knowledge
+
 - Basic AWS EC2 operations
 - SSH and Linux command line
 - Sui blockchain operations
 - Systemd service management
 
 ### Budget Estimate
+
 - **EC2 Instance**: ~$122/month (c6i.xlarge, 24/7)
 - **EBS Storage**: ~$8/month (100GB)
 - **Data Transfer**: ~$9/month
@@ -53,6 +57,7 @@ Complete step-by-step guide for deploying the Nautilus Oracle system to producti
 ## Pre-Deployment Checklist
 
 ### Code Readiness
+
 - [ ] All tests passing (`cargo test`, `npm test`)
 - [ ] Code reviewed and approved
 - [ ] Version tagged in Git
@@ -60,6 +65,7 @@ Complete step-by-step guide for deploying the Nautilus Oracle system to producti
 - [ ] No hardcoded secrets in code
 
 ### Configuration Readiness
+
 - [ ] Production environment variables documented
 - [ ] API keys secured (use AWS Secrets Manager)
 - [ ] Network configuration planned
@@ -67,6 +73,7 @@ Complete step-by-step guide for deploying the Nautilus Oracle system to producti
 - [ ] Backup strategy defined
 
 ### Smart Contract Readiness
+
 - [ ] Contracts tested on testnet
 - [ ] Contracts audited (if required)
 - [ ] Package ID ready for mainnet
@@ -99,12 +106,14 @@ cd nautilus-oracle/deploy
 ```
 
 **What this does:**
+
 - Creates EC2 key pair for SSH access
 - Creates security group with ports 22 (SSH) and 8080 (Proxy)
 - Launches c6i.xlarge instance with Nitro Enclave support
 - Saves configuration to `deploy-config.sh`
 
 **Output:**
+
 ```
 ✅ AWS Infrastructure Setup Complete!
 Instance ID: i-0abc123def456
@@ -447,6 +456,7 @@ cd ~/nautilus-oracle/monitoring
 ```
 
 This sets up:
+
 - CloudWatch agent for metrics
 - SNS topic for alerts
 - CloudWatch alarms (CPU, memory)
@@ -688,8 +698,7 @@ sudo systemctl stop nautilus-proxy
 
 # 2. Re-enable traditional oracle
 # In backend .env:
-ENABLE_TRADITIONAL_ORACLE=true
-ENABLE_NAUTILUS_ORACLE=false
+ORACLE_TYPE=backend
 
 # 3. Restart backend
 pm2 restart backend
@@ -721,6 +730,7 @@ aws ec2 terminate-instances --instance-ids $INSTANCE_ID
 ## Post-Deployment Checklist
 
 ### Day 1
+
 - [ ] Monitor health checks every hour
 - [ ] Check CloudWatch alarms
 - [ ] Verify first resolution succeeds
@@ -728,6 +738,7 @@ aws ec2 terminate-instances --instance-ids $INSTANCE_ID
 - [ ] Monitor gas costs
 
 ### Week 1
+
 - [ ] Review daily metrics
 - [ ] Compare oracle results
 - [ ] Check resolution latency
@@ -735,6 +746,7 @@ aws ec2 terminate-instances --instance-ids $INSTANCE_ID
 - [ ] Review logs for errors
 
 ### Month 1
+
 - [ ] Performance review
 - [ ] Cost optimization
 - [ ] Security audit
@@ -760,7 +772,8 @@ ORACLE_CAP_ID=0x...
 
 ```bash
 # backend/.env
-ENABLE_NAUTILUS_ORACLE=true
+ORACLE_TYPE=nautilus
+ORACLE_PRIVATE_KEY=<YOUR_ORACLE_PRIVATE_KEY>
 NAUTILUS_PROXY_URL=https://YOUR_EC2_IP:8080
 NAUTILUS_ORACLE_CAP_ID=0x...
 NAUTILUS_REGISTRY_ID=0x...
@@ -780,6 +793,7 @@ PACKAGE_ID=0x...
 ## Cost Optimization
 
 ### Current Setup
+
 - **EC2**: c6i.xlarge (~$122/month)
 - **Total**: ~$160-200/month
 
@@ -797,16 +811,19 @@ PACKAGE_ID=0x...
 ## Support & Resources
 
 ### Documentation
+
 - [Migration Guide](./NAUTILUS_MIGRATION_GUIDE.md)
 - [Testing Guide](./NAUTILUS_TESTING_GUIDE.md)
 - [Implementation Summary](../NAUTILUS_IMPLEMENTATION_SUMMARY.md)
 
 ### External Resources
+
 - [AWS Nitro Enclaves Docs](https://docs.aws.amazon.com/enclaves/)
 - [Nautilus Framework](https://github.com/MystenLabs/nautilus)
 - [Sui Documentation](https://docs.sui.io/)
 
 ### Emergency Contacts
+
 - AWS Support: [console.aws.amazon.com/support](https://console.aws.amazon.com/support)
 - Sui Discord: #nautilus channel
 - GitHub Issues: [Your repo issues]
@@ -816,6 +833,7 @@ PACKAGE_ID=0x...
 ## Success Criteria
 
 ✅ **Deployment Successful When:**
+
 - Health checks passing
 - Attestations generating correctly
 - On-chain verification working
@@ -830,4 +848,3 @@ PACKAGE_ID=0x...
 ---
 
 **Ready to deploy? Start with Phase 1!** 🚀
-

@@ -26,6 +26,7 @@ import {
   handleOracleCreatedEvents,
   handleOracleRegisteredEvents,
   handleResolutionRecordedEvents,
+  handleOracleReputationUpdatedEvents,
   handleAdminAddedEvents,
   handleAdminRemovedEvents,
 } from "./eventHandlers";
@@ -217,6 +218,13 @@ export class EventIndexer {
           MoveEventType: `${packageId}::oracle_reputation::ResolutionRecorded`,
         },
         handler: handleResolutionRecordedEvents,
+      },
+      {
+        type: `${packageId}::oracle_reputation::OracleReputationUpdated`,
+        filter: {
+          MoveEventType: `${packageId}::oracle_reputation::OracleReputationUpdated`,
+        },
+        handler: handleOracleReputationUpdatedEvents,
       },
       // Admin events
       {

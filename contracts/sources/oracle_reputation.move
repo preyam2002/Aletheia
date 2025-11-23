@@ -5,6 +5,7 @@ module aletheia::oracle_reputation;
 
 use sui::table::{Self, Table};
 use sui::event;
+use sui::object;
 
 // Error codes
 const EUnauthorized: u64 = 1;
@@ -49,6 +50,21 @@ public struct ResolutionRecorded has copy, drop {
     confidence: u64,
     response_time_ms: u64,
     new_reputation_score: u64,
+}
+
+/// Emitted whenever oracle reputation is updated with full state
+public struct OracleReputationUpdated has copy, drop {
+    oracle_address: address,
+    reputation_id: ID,
+    total_resolutions: u64,
+    correct_resolutions: u64,
+    incorrect_resolutions: u64,
+    calibration_score: u64,
+    average_response_time_ms: u64,
+    stake_amount: u64,
+    slashed_amount: u64,
+    reputation_score: u64,
+    last_updated: u64,
 }
 /// Initialize the oracle registry (called once at deployment)
 fun init(ctx: &mut TxContext) {
@@ -163,6 +179,8 @@ public fun record_resolution(
 
     reputation.last_updated = ctx.epoch_timestamp_ms();
 
+    let reputation_id = object::id(reputation);
+
     event::emit(ResolutionRecorded {
         oracle_address: reputation.oracle_address,
         market_id,
@@ -170,6 +188,21 @@ public fun record_resolution(
         confidence,
         response_time_ms,
         new_reputation_score: reputation.reputation_score,
+    });
+
+    // Emit comprehensive reputation update event with full state
+    event::emit(OracleReputationUpdated {
+        oracle_address: reputation.oracle_address,
+        reputation_id,
+        total_resolutions: reputation.total_resolutions,
+        correct_resolutions: reputation.correct_resolutions,
+        incorrect_resolutions: reputation.incorrect_resolutions,
+        calibration_score: reputation.calibration_score,
+        average_response_time_ms: reputation.average_response_time_ms,
+        stake_amount: reputation.stake_amount,
+        slashed_amount: reputation.slashed_amount,
+        reputation_score: reputation.reputation_score,
+        last_updated: reputation.last_updated,
     });
 }
 

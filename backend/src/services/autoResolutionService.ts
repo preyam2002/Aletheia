@@ -76,25 +76,32 @@ export class AutoResolutionService {
         { $set: { resolutionRequestedAt: Date.now() } }
       );
 
-      // 2. Trigger Nautilus resolution
-      const nautilusService = getNautilusOracleService();
-      if (!nautilusService) {
-        console.error('❌ [AutoResolution] NautilusOracleService not initialized!');
-        return;
-      }
+      // 2. Check which oracle type to use
+      const oracleType = (process.env.ORACLE_TYPE || 'backend').toLowerCase();
+      
+      if (oracleType === 'nautilus') {
+        // Trigger Nautilus resolution
+        const nautilusService = getNautilusOracleService();
+        if (!nautilusService) {
+          console.error('❌ [AutoResolution] NautilusOracleService not initialized!');
+          return;
+        }
 
-      // Run in background, don't block the loop
-      nautilusService.resolveAndSubmit(marketId, market.statement, market.walrusCid, market.outcomes)
-        .then((result) => {
-          console.log(`✅ [AutoResolution] Successfully triggered resolution for ${marketId}. Tx: ${result.txDigest} (${result.responseTime}ms)`);
-        })
-        .catch(async (err) => {
-          console.error(`❌ [AutoResolution] Failed to resolve market ${marketId}:`, err);
-          // Optional: Reset resolutionRequestedAt so it can be retried later?
-          // Or keep it set and rely on manual intervention / separate retry logic.
-          // For now, let's reset it after a delay or just log it.
-          // Resetting it immediately might cause a loop of failures.
-        });
+        // Run in background, don't block the loop
+        nautilusService.resolveAndSubmit(marketId, market.statement, market.walrusCid, market.outcomes)
+          .then((result) => {
+            console.log(`✅ [AutoResolution] Successfully triggered resolution for ${marketId}. Tx: ${result.txDigest} (${result.responseTime}ms)`);
+          })
+          .catch(async (err) => {
+            console.error(`❌ [AutoResolution] Failed to resolve market ${marketId}:`, err);
+            // Optional: Reset resolutionRequestedAt so it can be retried later?
+            // Or keep it set and rely on manual intervention / separate retry logic.
+            // For now, let's reset it after a delay or just log it.
+            // Resetting it immediately might cause a loop of failures.
+          });
+      } else {
+        console.log(`ℹ️  [AutoResolution] Using backend oracle (ORACLE_TYPE=${oracleType}). Auto-resolution will be handled by standalone oracle service.`);
+      }
 
     } catch (error) {
       console.error(`❌ [AutoResolution] Error processing market ${marketId}:`, error);

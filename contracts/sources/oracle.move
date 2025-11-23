@@ -5,7 +5,8 @@
 module aletheia::oracle;
 
 use sui::event;
-use std::option::{Self, Option};
+use sui::object::{UID};
+use std::option::{Option};
 
 // Error codes
 const ENotOracle: u64 = 1;

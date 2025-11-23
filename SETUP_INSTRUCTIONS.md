@@ -70,6 +70,17 @@ NODE_ENV=development
 
 POLLING_INTERVAL_MS=5000
 
+# Oracle Configuration
+# Set to 'nautilus' to use Nautilus oracle (AWS Nitro Enclave-based)
+# Set to 'backend' (default) to use standalone backend oracle service
+ORACLE_TYPE=backend
+
+# Required if ORACLE_TYPE=nautilus
+# ORACLE_PRIVATE_KEY=<YOUR_ORACLE_PRIVATE_KEY>
+# NAUTILUS_PROXY_URL=http://localhost:8080
+# NAUTILUS_ORACLE_CAP_ID=<ORACLE_CAP_ID>
+# NAUTILUS_REGISTRY_ID=<REGISTRY_ID>
+
 # Your oracle wallet address
 ORACLE_ADDRESS=<FILL_IN>
 

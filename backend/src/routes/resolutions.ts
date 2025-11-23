@@ -148,7 +148,7 @@ router.get("/:id", async (req, res) => {
       if (isValidObjectId) {
         try {
           resolution = await Resolution.findById(id).lean();
-        } catch (castError) {
+        } catch {
           // If casting fails, fall back to marketId search
           resolution = await Resolution.findOne({ marketId: id }).lean();
         }

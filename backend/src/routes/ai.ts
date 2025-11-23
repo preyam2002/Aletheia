@@ -7,15 +7,24 @@ import {
 } from '../services/aiMarketSuggestions';
 import { MarketSuggestion } from '../models/MarketSuggestion';
 import Trade from '../models/Trade';
-import type { ITrade } from '../models/Trade';
 import Market from '../models/Market';
-import type { IMarket } from '../models/Market';
 
 const router = express.Router();
 
 // Get AI-generated market suggestions with pagination and personalization
 router.get('/suggestions', async (req, res) => {
   try {
+    // Check if OpenAI API key is configured
+    if (!process.env.OPENAI_API_KEY) {
+      return res.status(503).json({
+        error: 'AI features are not available',
+        message: 'OPENAI_API_KEY environment variable is required for AI market suggestions. Please set OPENAI_API_KEY to use this feature.',
+        suggestions: [],
+        totalPages: 0,
+        currentPage: 1,
+      });
+    }
+
     const count = parseInt(req.query.count as string) || 5;
     const page = parseInt(req.query.page as string) || 1;
     const category = req.query.category as string | undefined;
@@ -105,24 +114,62 @@ router.get('/suggestions', async (req, res) => {
     });
   } catch (error) {
     console.error('Error generating suggestions:', error);
-    res.status(500).json({ error: 'Failed to generate suggestions' });
+    const errorMessage = error instanceof Error ? error.message : 'Failed to generate suggestions';
+    
+    // If it's an API key error, return 503, otherwise 500
+    const statusCode = errorMessage.includes('OPENAI_API_KEY') ? 503 : 500;
+    
+    res.status(statusCode).json({
+      error: 'Failed to generate suggestions',
+      message: errorMessage,
+      suggestions: [],
+      totalPages: 0,
+      currentPage: 1,
+    });
   }
 });
 
 // Get trending topics
 router.get('/trending-topics', async (req, res) => {
   try {
+    // Check if OpenAI API key is configured
+    if (!process.env.OPENAI_API_KEY) {
+      return res.status(503).json({
+        error: 'AI features are not available',
+        message: 'OPENAI_API_KEY environment variable is required for trending topics. Please set OPENAI_API_KEY to use this feature.',
+        topics: [],
+      });
+    }
+
     const topics = await generateTrendingTopics();
     res.json({ topics });
   } catch (error) {
     console.error('Error getting trending topics:', error);
-    res.status(500).json({ error: 'Failed to get trending topics' });
+    const errorMessage = error instanceof Error ? error.message : 'Failed to get trending topics';
+    
+    // If it's an API key error, return 503, otherwise 500
+    const statusCode = errorMessage.includes('OPENAI_API_KEY') ? 503 : 500;
+    
+    res.status(statusCode).json({
+      error: 'Failed to get trending topics',
+      message: errorMessage,
+      topics: [],
+    });
   }
 });
 
 // Get similar markets for a given statement
 router.post('/similar', async (req, res) => {
   try {
+    // Check if OpenAI API key is configured
+    if (!process.env.OPENAI_API_KEY) {
+      return res.status(503).json({
+        error: 'AI features are not available',
+        message: 'OPENAI_API_KEY environment variable is required for similar market suggestions. Please set OPENAI_API_KEY to use this feature.',
+        suggestions: [],
+      });
+    }
+
     const { statement, count } = req.body;
 
     if (!statement) {
@@ -136,13 +183,34 @@ router.post('/similar', async (req, res) => {
     res.json(suggestions);
   } catch (error) {
     console.error('Error generating similar markets:', error);
-    res.status(500).json({ error: 'Failed to generate similar markets' });
+    const errorMessage = error instanceof Error ? error.message : 'Failed to generate similar markets';
+    
+    // If it's an API key error, return 503, otherwise 500
+    const statusCode = errorMessage.includes('OPENAI_API_KEY') ? 503 : 500;
+    
+    res.status(statusCode).json({
+      error: 'Failed to generate similar markets',
+      message: errorMessage,
+      suggestions: [],
+    });
   }
 });
 
 // Validate a market statement
 router.post('/validate', async (req, res) => {
   try {
+    // Check if OpenAI API key is configured
+    if (!process.env.OPENAI_API_KEY) {
+      return res.status(503).json({
+        error: 'AI features are not available',
+        message: 'OPENAI_API_KEY environment variable is required for market statement validation. Please set OPENAI_API_KEY to use this feature.',
+        isValid: true,
+        score: 50,
+        issues: [],
+        suggestions: [],
+      });
+    }
+
     const { statement } = req.body;
 
     if (!statement) {
@@ -153,7 +221,19 @@ router.post('/validate', async (req, res) => {
     res.json(validation);
   } catch (error) {
     console.error('Error validating statement:', error);
-    res.status(500).json({ error: 'Failed to validate statement' });
+    const errorMessage = error instanceof Error ? error.message : 'Failed to validate statement';
+    
+    // If it's an API key error, return 503, otherwise 500
+    const statusCode = errorMessage.includes('OPENAI_API_KEY') ? 503 : 500;
+    
+    res.status(statusCode).json({
+      error: 'Failed to validate statement',
+      message: errorMessage,
+      isValid: false,
+      score: 0,
+      issues: [],
+      suggestions: [],
+    });
   }
 });
 

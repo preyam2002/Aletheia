@@ -2,7 +2,6 @@ import express from 'express';
 import { PriceHistory } from '../models/PriceHistory';
 import Market from '../models/Market';
 import Trade from '../models/Trade';
-import type { ITrade } from '../models/Trade';
 import ProbabilitySnapshot from '../models/ProbabilitySnapshot';
 
 const router = express.Router();
