@@ -344,17 +344,8 @@ async function testCreateMarket(): Promise<string> {
 async function testBuyYes(marketId: string): Promise<void> {
   console.log("💰 Test 2: Buying YES shares...");
 
-  const tx = new Transaction();
-
-  // Set explicit gas payment to avoid lock conflicts
-  await setGasPayment(suiClient, tx);
-
   // Buy YES shares (spend SUI to get shares)
   const paymentAmount = 10_000_000; // 0.01 SUI payment amount
-  // Split slightly more to ensure we have enough after fees
-  const [payment] = tx.splitCoins(tx.gas, [
-    tx.pure.u64(paymentAmount + 1_000_000),
-  ]);
 
   // Buy YES shares using LMSR
   if (!TREASURY_ID) {
@@ -364,18 +355,28 @@ async function testBuyYes(marketId: string): Promise<void> {
   }
   // Clock object ID is 0x6 (well-known shared object in Sui)
   const CLOCK_OBJECT_ID = "0x6";
-  tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
-    arguments: [
-      tx.object(marketId),
-      tx.object(TREASURY_ID),
-      tx.object(CLOCK_OBJECT_ID), // Clock object
-      tx.pure.u64(paymentAmount),
-      payment,
-    ],
-  });
 
   const result = await retryWithBackoff(async () => {
+    // Rebuild transaction with fresh gas on each retry
+    const tx = new Transaction();
+    await setGasPayment(suiClient, tx);
+
+    // Split slightly more to ensure we have enough after fees
+    const [payment] = tx.splitCoins(tx.gas, [
+      tx.pure.u64(paymentAmount + 1_000_000),
+    ]);
+
+    tx.moveCall({
+      target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
+      arguments: [
+        tx.object(marketId),
+        tx.object(TREASURY_ID),
+        tx.object(CLOCK_OBJECT_ID), // Clock object
+        tx.pure.u64(paymentAmount),
+        payment,
+      ],
+    });
+
     return await suiClient.signAndExecuteTransaction({
       signer: keypair,
       transaction: tx,
@@ -439,17 +440,8 @@ async function testBuyYes(marketId: string): Promise<void> {
 async function testBuyNo(marketId: string): Promise<void> {
   console.log("💰 Test 3: Buying NO shares...");
 
-  const tx = new Transaction();
-
-  // Set explicit gas payment to avoid lock conflicts
-  await setGasPayment(suiClient, tx);
-
   // Buy NO shares (spend SUI to get shares)
   const paymentAmount = 10_000_000; // 0.01 SUI payment amount
-  // Split slightly more to ensure we have enough after fees
-  const [payment] = tx.splitCoins(tx.gas, [
-    tx.pure.u64(paymentAmount + 1_000_000),
-  ]);
 
   // Buy NO shares using LMSR
   if (!TREASURY_ID) {
@@ -459,18 +451,28 @@ async function testBuyNo(marketId: string): Promise<void> {
   }
   // Clock object ID is 0x6 (well-known shared object in Sui)
   const CLOCK_OBJECT_ID = "0x6";
-  tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::buy_no`,
-    arguments: [
-      tx.object(marketId),
-      tx.object(TREASURY_ID),
-      tx.object(CLOCK_OBJECT_ID), // Clock object
-      tx.pure.u64(paymentAmount),
-      payment,
-    ],
-  });
 
   const result = await retryWithBackoff(async () => {
+    // Rebuild transaction with fresh gas on each retry
+    const tx = new Transaction();
+    await setGasPayment(suiClient, tx);
+
+    // Split slightly more to ensure we have enough after fees
+    const [payment] = tx.splitCoins(tx.gas, [
+      tx.pure.u64(paymentAmount + 1_000_000),
+    ]);
+
+    tx.moveCall({
+      target: `${PACKAGE_ID}::lmsr_market::buy_no`,
+      arguments: [
+        tx.object(marketId),
+        tx.object(TREASURY_ID),
+        tx.object(CLOCK_OBJECT_ID), // Clock object
+        tx.pure.u64(paymentAmount),
+        payment,
+      ],
+    });
+
     return await suiClient.signAndExecuteTransaction({
       signer: keypair,
       transaction: tx,
@@ -643,23 +645,23 @@ async function testRequestResolution(marketId: string): Promise<void> {
 
   while (retries < maxRetries) {
     try {
-      const tx = new Transaction();
-
-      // Set explicit gas payment to avoid lock conflicts
-      await setGasPayment(suiClient, tx);
-
       // Clock object ID is 0x6 (well-known shared object in Sui)
       const CLOCK_OBJECT_ID = "0x6";
-      // Request resolution (anyone can request after resolve time)
-      tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
-        arguments: [
-          tx.object(marketId),
-          tx.object(CLOCK_OBJECT_ID), // Clock object
-        ],
-      });
 
       const result = await retryWithBackoff(async () => {
+        // Rebuild transaction with fresh gas on each retry
+        const tx = new Transaction();
+        await setGasPayment(suiClient, tx);
+
+        // Request resolution (anyone can request after resolve time)
+        tx.moveCall({
+          target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
+          arguments: [
+            tx.object(marketId),
+            tx.object(CLOCK_OBJECT_ID), // Clock object
+          ],
+        });
+
         return await suiClient.signAndExecuteTransaction({
           signer: keypair,
           transaction: tx,
@@ -780,15 +782,14 @@ async function testResolveMarket(marketId: string): Promise<void> {
         ],
       });
 
-      result = await retryWithBackoff(async () => {
-        return await suiClient.signAndExecuteTransaction({
-          signer: keypair,
-          transaction: tx,
-          options: {
-            showEffects: true,
-            showEvents: true,
-          },
-        });
+      // Execute transaction without nested retry to avoid stale transaction objects
+      result = await suiClient.signAndExecuteTransaction({
+        signer: keypair,
+        transaction: tx,
+        options: {
+          showEffects: true,
+          showEvents: true,
+        },
       });
       break; // Success, exit retry loop
     } catch (error: unknown) {
@@ -796,28 +797,34 @@ async function testResolveMarket(marketId: string): Promise<void> {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
 
-      // Check if it's a version mismatch error
-      if (
+      // Check if it's a retryable error (version mismatch or object lock)
+      const isVersionMismatch =
         errorMessage.includes("not available for consumption") ||
-        errorMessage.includes("current version")
-      ) {
+        errorMessage.includes("current version");
+      const isObjectLocked =
+        errorMessage.includes("already locked") ||
+        errorMessage.includes("locked by a different transaction");
+
+      if (isVersionMismatch || isObjectLocked) {
         retries--;
         if (retries > 0) {
+          const errorType = isObjectLocked ? "Object lock" : "Version mismatch";
           console.log(
-            `   ⚠️  Version mismatch detected, retrying... (${retries} attempts left)`
+            `   ⚠️  ${errorType} detected, retrying... (${retries} attempts left)`
           );
           // Fetch the object again to get the latest version
           await suiClient.getObject({
             id: marketId,
             options: { showContent: true },
           });
-          // Longer delay before retry
-          await new Promise((resolve) => setTimeout(resolve, 2000));
+          // Longer delay for lock errors to allow the lock to clear
+          const delay = isObjectLocked ? 2000 : 1000;
+          await new Promise((resolve) => setTimeout(resolve, delay));
         } else {
           throw error; // No more retries, throw the error
         }
       } else {
-        // Not a version mismatch error, throw immediately
+        // Not a retryable error, throw immediately
         throw error;
       }
     }
@@ -937,18 +944,17 @@ async function testResolveMarket(marketId: string): Promise<void> {
 async function testRedeemWinnings(marketId: string): Promise<void> {
   console.log("💰 Test 7: Redeeming winnings...");
 
-  const tx = new Transaction();
-
-  // Set explicit gas payment to avoid lock conflicts
-  await setGasPayment(suiClient, tx);
-
-  // Redeem YES shares (since market resolved to YES)
-  tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::redeem`,
-    arguments: [tx.object(marketId)],
-  });
-
   const result = await retryWithBackoff(async () => {
+    // Rebuild transaction with fresh gas on each retry
+    const tx = new Transaction();
+    await setGasPayment(suiClient, tx);
+
+    // Redeem YES shares (since market resolved to YES)
+    tx.moveCall({
+      target: `${PACKAGE_ID}::lmsr_market::redeem`,
+      arguments: [tx.object(marketId)],
+    });
+
     return await suiClient.signAndExecuteTransaction({
       signer: keypair,
       transaction: tx,
@@ -1016,11 +1022,6 @@ async function testEarlyResolution(): Promise<void> {
 
   // Step 1: Create a new market with future resolve_time (so early resolution is possible)
   console.log("   📝 Creating market for early resolution test...");
-  const tx = new Transaction();
-
-  // Set explicit gas payment to avoid lock conflicts
-  await setGasPayment(suiClient, tx);
-
   const statement = "Early Resolution Test: Market will resolve early";
   const now = Date.now();
   const closeTime = now + 5 * 1000; // 5 seconds from now
@@ -1031,21 +1032,25 @@ async function testEarlyResolution(): Promise<void> {
   const liquidityParam = 1_000_000; // b parameter for liquidity (minimum: 0.001 SUI)
   const initialFunding = 10_000_000n; // 0.01 SUI
 
-  const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
-
-  tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
-    arguments: [
-      tx.pure.string(statement),
-      tx.pure.u64(closeTime),
-      tx.pure.u64(resolveTime),
-      tx.pure.string(walrusCid),
-      tx.pure.u64(liquidityParam),
-      fundingCoin,
-    ],
-  });
-
   const createResult = await retryWithBackoff(async () => {
+    // Rebuild transaction with fresh gas on each retry
+    const tx = new Transaction();
+    await setGasPayment(suiClient, tx);
+
+    const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
+
+    tx.moveCall({
+      target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
+      arguments: [
+        tx.pure.string(statement),
+        tx.pure.u64(closeTime),
+        tx.pure.u64(resolveTime),
+        tx.pure.string(walrusCid),
+        tx.pure.u64(liquidityParam),
+        fundingCoin,
+      ],
+    });
+
     return await suiClient.signAndExecuteTransaction({
       signer: keypair,
       transaction: tx,
@@ -1132,23 +1137,23 @@ async function testEarlyResolution(): Promise<void> {
 
   // Step 3: Request early resolution
   console.log("   🎯 Requesting early resolution...");
-  const requestTx = new Transaction();
-
-  // Set explicit gas payment to avoid lock conflicts
-  await setGasPayment(suiClient, requestTx);
-
   // Clock object ID is 0x6 (well-known shared object in Sui)
   const CLOCK_OBJECT_ID = "0x6";
-  requestTx.moveCall({
-    target: `${PACKAGE_ID}::early_resolution::request_early_resolution`,
-    arguments: [
-      requestTx.object(earlyMarketId),
-      requestTx.object(CLOCK_OBJECT_ID), // Clock object
-      requestTx.pure.string(sealBlobId),
-    ],
-  });
 
   const requestResult = await retryWithBackoff(async () => {
+    // Rebuild transaction with fresh gas on each retry
+    const requestTx = new Transaction();
+    await setGasPayment(suiClient, requestTx);
+
+    requestTx.moveCall({
+      target: `${PACKAGE_ID}::early_resolution::request_early_resolution`,
+      arguments: [
+        requestTx.object(earlyMarketId),
+        requestTx.object(CLOCK_OBJECT_ID), // Clock object
+        requestTx.pure.string(sealBlobId),
+      ],
+    });
+
     return await suiClient.signAndExecuteTransaction({
       signer: keypair,
       transaction: requestTx,
@@ -1213,83 +1218,80 @@ async function testEarlyResolution(): Promise<void> {
       throw new Error(`Market object not found: ${earlyMarketId}`);
     }
 
-    let resolveTx = new Transaction();
-
     const earlyOutcome = true; // Resolve as YES
     const evidenceSummary =
       "Test evidence analyzed - conclusive for early resolution";
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
 
-    resolveTx.moveCall({
-      target: `${PACKAGE_ID}::early_resolution::resolve_early`,
-      arguments: [
-        resolveTx.object(earlyMarketId),
-        resolveTx.object(CLOCK_OBJECT_ID), // Clock object
-        resolveTx.pure.u64(earlyOutcome ? 0 : 1),
-        resolveTx.pure.string(evidenceSummary),
-        resolveTx.object(ORACLE_CAP_ID),
-      ],
-    });
-
-    // Retry logic for version mismatch errors
+    // Retry logic for version mismatch and object lock errors
     let resolveResult;
-    let retries = 3;
+    let retries = 5;
     let lastError: Error | null = null;
 
     while (retries > 0) {
       try {
-        resolveResult = await retryWithBackoff(async () => {
-          return await suiClient.signAndExecuteTransaction({
-            signer: keypair,
-            transaction: resolveTx,
-            options: {
-              showEffects: true,
-              showEvents: true,
-            },
-          });
+        // Always rebuild the transaction with fresh object references
+        const resolveTx = new Transaction();
+
+        // Set explicit gas payment to avoid lock conflicts
+        await setGasPayment(suiClient, resolveTx);
+
+        const CLOCK_OBJECT_ID = "0x6";
+        resolveTx.moveCall({
+          target: `${PACKAGE_ID}::early_resolution::resolve_early`,
+          arguments: [
+            resolveTx.object(earlyMarketId),
+            resolveTx.object(CLOCK_OBJECT_ID), // Clock object
+            resolveTx.pure.u64(earlyOutcome ? 0 : 1),
+            resolveTx.pure.string(evidenceSummary),
+            resolveTx.object(ORACLE_CAP_ID),
+          ],
+        });
+
+        // Execute transaction without nested retry to avoid stale transaction objects
+        resolveResult = await suiClient.signAndExecuteTransaction({
+          signer: keypair,
+          transaction: resolveTx,
+          options: {
+            showEffects: true,
+            showEvents: true,
+          },
         });
         break; // Success, exit retry loop
-      } catch (error: any) {
-        lastError = error;
-        const errorMessage = error?.message || String(error);
+      } catch (error: unknown) {
+        lastError = error instanceof Error ? error : new Error(String(error));
+        const errorMessage =
+          error instanceof Error ? error.message : String(error);
 
-        // Check if it's a version mismatch error
-        if (
+        // Check if it's a retryable error (version mismatch or object lock)
+        const isVersionMismatch =
           errorMessage.includes("not available for consumption") ||
-          errorMessage.includes("current version")
-        ) {
+          errorMessage.includes("current version");
+        const isObjectLocked =
+          errorMessage.includes("already locked") ||
+          errorMessage.includes("locked by a different transaction");
+
+        if (isVersionMismatch || isObjectLocked) {
           retries--;
           if (retries > 0) {
+            const errorType = isObjectLocked
+              ? "Object lock"
+              : "Version mismatch";
             console.log(
-              `   ⚠️  Version mismatch detected, retrying... (${retries} attempts left)`
+              `   ⚠️  ${errorType} detected, retrying... (${retries} attempts left)`
             );
             // Fetch the object again to get the latest version
             await suiClient.getObject({
               id: earlyMarketId,
               options: { showContent: true },
             });
-            // Small delay before retry
-            await new Promise((resolve) => setTimeout(resolve, 500));
-            // Rebuild the transaction
-            resolveTx = new Transaction();
-            // Clock object ID is 0x6 (well-known shared object in Sui)
-            const CLOCK_OBJECT_ID = "0x6";
-            resolveTx.moveCall({
-              target: `${PACKAGE_ID}::early_resolution::resolve_early`,
-              arguments: [
-                resolveTx.object(earlyMarketId),
-                resolveTx.object(CLOCK_OBJECT_ID), // Clock object
-                resolveTx.pure.u64(earlyOutcome ? 0 : 1),
-                resolveTx.pure.string(evidenceSummary),
-                resolveTx.object(ORACLE_CAP_ID),
-              ],
-            });
+            // Longer delay for lock errors to allow the lock to clear
+            const delay = isObjectLocked ? 2000 : 500;
+            await new Promise((resolve) => setTimeout(resolve, delay));
           } else {
             throw error; // No more retries, throw the error
           }
         } else {
-          // Not a version mismatch error, throw immediately
+          // Not a retryable error, throw immediately
           throw error;
         }
       }

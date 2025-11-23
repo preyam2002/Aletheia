@@ -5,6 +5,8 @@ import {
   fetchMarketFromMongo,
   isMarketResolved,
   extractWinningOutcome,
+  fetchMarketFromBlockchain,
+  MarketData,
 } from "./utils/marketData";
 import Trade from "./models/Trade";
 import { logger } from "./utils/logger";
@@ -111,10 +113,78 @@ export class AutoDistributionService {
    */
   async distributeWinnings(marketId: string): Promise<void> {
     let creator: string | undefined;
+    let distributionSucceeded = false;
 
     try {
-      // Fetch and validate market from MongoDB
-      const marketData = await fetchMarketFromMongo(marketId);
+      // Retry logic to wait for MongoDB to sync after resolution
+      let marketData: MarketData | null = null;
+      let retries = 0;
+      const maxRetries = 10; // Try for up to 10 seconds
+      const retryDelay = 1000; // 1 second between retries
+
+      while (retries < maxRetries) {
+        try {
+          marketData = await fetchMarketFromMongo(marketId);
+
+          if (isMarketResolved(marketData)) {
+            break; // Market is resolved, proceed
+          }
+        } catch {
+          logger.verbose(
+            `   ⏳ Market not found in MongoDB yet (attempt ${
+              retries + 1
+            }/${maxRetries})`
+          );
+        }
+
+        if (retries < maxRetries - 1) {
+          logger.verbose(
+            `   ⏳ Waiting for MongoDB to sync market resolution state (attempt ${
+              retries + 1
+            }/${maxRetries})...`
+          );
+          await new Promise((resolve) => setTimeout(resolve, retryDelay));
+        }
+        retries++;
+      }
+
+      // If MongoDB still doesn't show it as resolved, try fetching from blockchain
+      if (!marketData || !isMarketResolved(marketData)) {
+        logger.verbose(
+          `   ⚠️  MongoDB not synced yet, fetching from blockchain directly...`
+        );
+        try {
+          const blockchainData = await fetchMarketFromBlockchain(
+            this.client,
+            marketId
+          );
+
+          // Use extractWinningOutcome which handles MarketFields directly
+          const winningOutcome = extractWinningOutcome(blockchainData);
+
+          // Convert to MarketData format
+          marketData = {
+            marketId,
+            statement: (blockchainData.fields.statement as string) || "",
+            creator: (blockchainData.fields.creator as string) || "",
+            createdAt: 0,
+            closeTime: 0,
+            resolveTime: 0,
+            walrusCid: (blockchainData.fields.walrus_cid as string) || "",
+            liquidityParam: Number(blockchainData.fields.liquidity_param || 0),
+            isResolved: (blockchainData.fields.is_resolved as boolean) ?? false,
+            winningOutcomeIndex: winningOutcome ?? undefined,
+          };
+        } catch {
+          throw new Error(
+            `Market ${marketId} is not yet resolved (checked MongoDB and blockchain)`
+          );
+        }
+      }
+
+      if (!marketData) {
+        throw new Error(`Market ${marketId} not found`);
+      }
 
       // Store creator for liquidity reclamation
       creator = marketData.creator;
@@ -140,7 +210,9 @@ export class AutoDistributionService {
 
       if (participants.size === 0) {
         logger.info(`✅ No participants found in market ${marketId}`);
-        return; // Liquidity reclamation will happen in finally block
+        // No participants means distribution succeeded (nothing to distribute)
+        distributionSucceeded = true;
+        return;
       }
 
       logger.info(
@@ -171,15 +243,19 @@ export class AutoDistributionService {
       logger.info(
         `✅ Distribution complete: ${successCount}/${participants.size} participants redeemed winnings`
       );
+
+      // Mark distribution as succeeded
+      distributionSucceeded = true;
     } catch (error) {
       logger.error(
         "❌ Error in automatic distribution:",
         error instanceof Error ? error.message : String(error)
       );
-      // Don't re-throw - we'll continue to reclaim liquidity
+      // Distribution failed - do not reclaim liquidity
+      throw error; // Re-throw to prevent liquidity reclamation
     } finally {
-      // Always reclaim liquidity, even if there were errors
-      if (creator) {
+      // Only reclaim liquidity if distribution succeeded
+      if (distributionSucceeded && creator) {
         try {
           // Wait for prior transactions to finalize before reclaiming liquidity
           // This prevents "stale object version" errors
@@ -191,7 +267,11 @@ export class AutoDistributionService {
             error instanceof Error ? error.message : String(error)
           );
         }
-      } else {
+      } else if (!distributionSucceeded) {
+        logger.warn(
+          `⚠️  Skipping liquidity reclamation for market ${marketId}: distribution failed`
+        );
+      } else if (!creator) {
         logger.warn(
           `⚠️  Skipping liquidity reclamation for market ${marketId}: creator not found`
         );

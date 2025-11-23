@@ -31,16 +31,15 @@ export interface MediaMetadata {
   };
 }
 
-
 /**
  * Extract metadata from an image file
  */
 export async function extractImageMetadata(file: File): Promise<MediaMetadata> {
   // Calculate SHA-256 hash
   const arrayBuffer = await file.arrayBuffer();
-  const hashBuffer = await crypto.subtle.digest('SHA-256', arrayBuffer);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", arrayBuffer);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const sha256 = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  const sha256 = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 
   // Get image dimensions
   const dimensions = await getImageDimensions(file);
@@ -70,9 +69,11 @@ export async function extractImageMetadata(file: File): Promise<MediaMetadata> {
 /**
  * Get image dimensions
  */
-function getImageDimensions(file: File): Promise<{ width: number; height: number } | undefined> {
+function getImageDimensions(
+  file: File
+): Promise<{ width: number; height: number } | undefined> {
   return new Promise((resolve) => {
-    if (!file.type.startsWith('image/')) {
+    if (!file.type.startsWith("image/")) {
       resolve(undefined);
       return;
     }
@@ -98,7 +99,9 @@ function getImageDimensions(file: File): Promise<{ width: number; height: number
  * Extract EXIF data from image
  * Note: This is a simplified version. In production, use a library like exifr
  */
-async function extractEXIF(file: File): Promise<Record<string, any> | undefined> {
+async function extractEXIF(
+  file: File
+): Promise<Record<string, any> | undefined> {
   try {
     // This is a placeholder - in production, use exifr library
     // For now, we'll return basic analysis based on file structure
@@ -108,10 +111,10 @@ async function extractEXIF(file: File): Promise<Record<string, any> | undefined>
     // Check for JPEG EXIF marker (0xFFE1)
     if (view.byteLength > 4) {
       const marker = view.getUint16(0);
-      if (marker === 0xFFD8) {
+      if (marker === 0xffd8) {
         // It's a JPEG
         return {
-          format: 'JPEG',
+          format: "JPEG",
           hasEXIFData: checkForEXIFMarker(view),
         };
       }
@@ -119,10 +122,12 @@ async function extractEXIF(file: File): Promise<Record<string, any> | undefined>
 
     // Check for PNG
     if (view.byteLength > 8) {
-      const signature = String.fromCharCode(...new Uint8Array(arrayBuffer.slice(0, 8)));
-      if (signature.includes('PNG')) {
+      const signature = String.fromCharCode(
+        ...new Uint8Array(arrayBuffer.slice(0, 8))
+      );
+      if (signature.includes("PNG")) {
         return {
-          format: 'PNG',
+          format: "PNG",
           hasEXIFData: false,
         };
       }
@@ -130,7 +135,7 @@ async function extractEXIF(file: File): Promise<Record<string, any> | undefined>
 
     return undefined;
   } catch (error) {
-    console.error('Error extracting EXIF:', error);
+    console.error("Error extracting EXIF:", error);
     return undefined;
   }
 }
@@ -141,7 +146,7 @@ async function extractEXIF(file: File): Promise<Record<string, any> | undefined>
 function checkForEXIFMarker(view: DataView): boolean {
   try {
     for (let i = 2; i < Math.min(view.byteLength - 2, 1000); i++) {
-      if (view.getUint16(i) === 0xFFE1) {
+      if (view.getUint16(i) === 0xffe1) {
         return true;
       }
     }
@@ -163,7 +168,7 @@ function analyzeImageCompression(file: File): {
   const sizeQualityRatio = file.size / (1024 * 1024); // MB
 
   let estimatedQuality = 100;
-  if (file.type === 'image/jpeg') {
+  if (file.type === "image/jpeg") {
     // Very rough estimation based on file size
     if (sizeQualityRatio < 0.5) estimatedQuality = 60;
     else if (sizeQualityRatio < 1) estimatedQuality = 75;
@@ -195,18 +200,24 @@ function analyzeForAIGeneration(
 
   // AI-generated images often lack EXIF data
   if (!hasEXIF) {
-    suspiciousPatterns.push('Missing EXIF data');
+    suspiciousPatterns.push("Missing EXIF data");
   }
 
   // Very small file size for high resolution can indicate AI generation
   if (file.size < 100000) {
     // < 100KB
-    suspiciousPatterns.push('Unusually small file size');
+    suspiciousPatterns.push("Unusually small file size");
   }
 
   // Check filename for AI tool patterns
   const filename = file.name.toLowerCase();
-  const aiTools = ['midjourney', 'dalle', 'stable-diffusion', 'generated', 'ai'];
+  const aiTools = [
+    "midjourney",
+    "dalle",
+    "stable-diffusion",
+    "generated",
+    "ai",
+  ];
   for (const tool of aiTools) {
     if (filename.includes(tool)) {
       suspiciousPatterns.push(`Filename contains AI tool reference: ${tool}`);
@@ -231,11 +242,15 @@ export function formatMetadataForDisplay(metadata: MediaMetadata): string {
   lines.push(`Type: ${metadata.mimeType}`);
 
   if (metadata.dimensions) {
-    lines.push(`Dimensions: ${metadata.dimensions.width}x${metadata.dimensions.height}`);
+    lines.push(
+      `Dimensions: ${metadata.dimensions.width}x${metadata.dimensions.height}`
+    );
   }
 
   lines.push(`SHA-256: ${metadata.hash.sha256}`);
-  lines.push(`Upload Time: ${new Date(metadata.uploadTimestamp).toISOString()}`);
+  lines.push(
+    `Upload Time: ${new Date(metadata.uploadTimestamp).toISOString()}`
+  );
 
   if (metadata.exif) {
     lines.push(`\nEXIF Data:`);
@@ -248,15 +263,22 @@ export function formatMetadataForDisplay(metadata: MediaMetadata): string {
     lines.push(`\nCompression Analysis:`);
     lines.push(`  Format: ${metadata.compressionAnalysis.format}`);
     lines.push(`  Estimated Quality: ${metadata.compressionAnalysis.quality}%`);
-    lines.push(`  Multiple Compression: ${metadata.compressionAnalysis.hasMultipleCompression ? 'Yes' : 'No'}`);
+    lines.push(
+      `  Multiple Compression: ${
+        metadata.compressionAnalysis.hasMultipleCompression ? "Yes" : "No"
+      }`
+    );
   }
 
-  if (metadata.aiDetectionHints && metadata.aiDetectionHints.suspiciousPatterns.length > 0) {
+  if (
+    metadata.aiDetectionHints &&
+    metadata.aiDetectionHints.suspiciousPatterns.length > 0
+  ) {
     lines.push(`\nAI Generation Indicators:`);
     for (const pattern of metadata.aiDetectionHints.suspiciousPatterns) {
       lines.push(`  ⚠️  ${pattern}`);
     }
   }
 
-  return lines.join('\n');
+  return lines.join("\n");
 }

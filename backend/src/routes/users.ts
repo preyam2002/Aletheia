@@ -82,10 +82,10 @@ router.get('/:address/earnings', async (req, res) => {
       if (marketOutcome === undefined || marketOutcome === null) {
         // Market resolved but no clear outcome - assume no payout
         // Use position.totalCost if available, otherwise fall back to trades
-        const isInMist = position.totalCost > 1000;
-        const conversionFactor = isInMist ? 1_000_000_000 : 1;
-        const costFromPosition = position.totalCost / conversionFactor;
-        const costFromTrades = (marketCosts[position.marketId] || 0) / 1_000_000_000;
+        // Both are in MIST, convert to SUI
+        const MIST_TO_SUI = 1_000_000_000;
+        const costFromPosition = position.totalCost / MIST_TO_SUI;
+        const costFromTrades = (marketCosts[position.marketId] || 0) / MIST_TO_SUI;
         const cost = costFromPosition > 0 ? costFromPosition : costFromTrades;
         
         if (!marketResults.has(position.marketId)) {
@@ -105,21 +105,20 @@ router.get('/:address/earnings', async (req, res) => {
         (position.position === 'YES' && marketOutcome === true) ||
         (position.position === 'NO' && marketOutcome === false);
 
-      // Determine if values are in MIST or SUI
-      // If totalCost is very large (> 1000), it's likely in MIST, otherwise in SUI
-      const isInMist = position.totalCost > 1000;
-      const conversionFactor = isInMist ? 1_000_000_000 : 1;
+      // Shares and totalCost are always stored in MIST from blockchain events
+      // Convert to SUI for earnings calculation (1 SUI = 1_000_000_000 MIST)
+      const MIST_TO_SUI = 1_000_000_000;
 
       let earnings = 0;
       if (userWon) {
         // User won - they get their shares redeemed at face value (1 SUI per share)
-        // Convert shares to SUI if needed
-        const sharesInSui = position.shares / conversionFactor;
+        // Shares are stored in MIST, convert to SUI
+        const sharesInSui = position.shares / MIST_TO_SUI;
         earnings = sharesInSui;
       }
 
-      // Use position.totalCost as source of truth, convert to SUI if needed
-      const costInSui = position.totalCost / conversionFactor;
+      // Use position.totalCost as source of truth, convert from MIST to SUI
+      const costInSui = position.totalCost / MIST_TO_SUI;
 
       // Get or initialize market result
       const existing = marketResults.get(position.marketId);

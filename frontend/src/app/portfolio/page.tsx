@@ -17,8 +17,17 @@ import {
 } from 'lucide-react';
 import { usePortfolio, PortfolioPosition } from '@/hooks/usePortfolio';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
+
+interface MarketInfo {
+  marketId: string;
+  marketType?: 'binary' | 'multi-outcome';
+  outcomeCount?: number;
+  outcomes?: string[];
+}
 
 // Format number with commas and 3 decimal places
 function formatNumber(num: number): string {
@@ -32,10 +41,44 @@ export default function PortfolioPage() {
   const account = useCurrentAccount();
   const { positions, summary, loading, error, refetch } = usePortfolio(account?.address || null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [marketInfoMap, setMarketInfoMap] = useState<Map<string, MarketInfo>>(new Map());
 
   const activePositions = positions.filter((p) => p.marketStatus === 'active');
   const resolvedPositions = positions.filter((p) => p.marketStatus === 'resolved');
   const totalValue = summary?.currentValue || 0;
+
+  // Fetch market information for positions
+  useEffect(() => {
+    const fetchMarketInfo = async () => {
+      const uniqueMarketIds = Array.from(new Set(positions.map(p => p.marketId)));
+      const infoMap = new Map<string, MarketInfo>();
+
+      await Promise.all(
+        uniqueMarketIds.map(async (marketId) => {
+          try {
+            const response = await fetch(`${API_URL}/api/markets/${marketId}`);
+            if (response.ok) {
+              const market = await response.json();
+              infoMap.set(marketId, {
+                marketId,
+                marketType: market.marketType || (market.outcomeCount > 2 ? 'multi-outcome' : 'binary'),
+                outcomeCount: market.outcomeCount,
+                outcomes: market.outcomes,
+              });
+            }
+          } catch (err) {
+            console.error(`Error fetching market info for ${marketId}:`, err);
+          }
+        })
+      );
+
+      setMarketInfoMap(infoMap);
+    };
+
+    if (positions.length > 0) {
+      fetchMarketInfo();
+    }
+  }, [positions]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -193,11 +236,24 @@ export default function PortfolioPage() {
                   <div className="grid gap-4">
                     {Array.from(positionsByMarket.entries()).map(([marketId, marketPositions]) => {
                       const firstPosition = marketPositions[0];
+                      const marketInfo = marketInfoMap.get(marketId);
+                      const isMultiOutcome = marketInfo?.marketType === 'multi-outcome';
+                      
                       const yesPosition = marketPositions.find(p => p.position === 'YES');
                       const noPosition = marketPositions.find(p => p.position === 'NO');
                       const totalValue = marketPositions.reduce((sum, p) => sum + p.currentValue, 0);
                       const totalPnL = marketPositions.reduce((sum, p) => sum + p.unrealizedPnL, 0);
-                      const avgPrice = yesPosition?.currentPrice || noPosition?.currentPrice || 0;
+                      
+                      // For binary markets, use YES/NO price. For multi-outcome, calculate weighted average
+                      let avgPrice = 0;
+                      if (isMultiOutcome) {
+                        const totalShares = marketPositions.reduce((sum, p) => sum + p.shares, 0);
+                        if (totalShares > 0) {
+                          avgPrice = marketPositions.reduce((sum, p) => sum + (p.currentPrice * p.shares), 0) / totalShares;
+                        }
+                      } else {
+                        avgPrice = yesPosition?.currentPrice || noPosition?.currentPrice || 0;
+                      }
 
                       return (
                         <Card key={marketId} className="">
@@ -211,15 +267,33 @@ export default function PortfolioPage() {
                                   {firstPosition.statement}
                                 </Link>
                                 <div className="flex flex-wrap gap-2 mb-3">
-                                  {yesPosition && yesPosition.shares > 0 && (
-                                    <Badge variant="secondary" className="bg-green-500/20 text-green-400">
-                                      YES: {formatNumber(yesPosition.shares)} shares
-                                    </Badge>
-                                  )}
-                                  {noPosition && noPosition.shares > 0 && (
-                                    <Badge variant="secondary" className="bg-red-500/20 text-red-400">
-                                      NO: {formatNumber(noPosition.shares)} shares
-                                    </Badge>
+                                  {isMultiOutcome ? (
+                                    // Multi-outcome: show all outcome positions
+                                    marketPositions
+                                      .filter(p => p.shares > 0)
+                                      .sort((a, b) => (a.outcomeIndex ?? 0) - (b.outcomeIndex ?? 0))
+                                      .map((pos) => {
+                                        const outcomeName = marketInfo?.outcomes?.[pos.outcomeIndex ?? 0] || pos.position;
+                                        return (
+                                          <Badge key={`${marketId}-${pos.outcomeIndex}`} variant="secondary" className="bg-blue-500/20 text-blue-400">
+                                            {outcomeName}: {formatNumber(pos.shares)} shares
+                                          </Badge>
+                                        );
+                                      })
+                                  ) : (
+                                    // Binary market: show YES/NO
+                                    <>
+                                      {yesPosition && yesPosition.shares > 0 && (
+                                        <Badge variant="secondary" className="bg-green-500/20 text-green-400">
+                                          YES: {formatNumber(yesPosition.shares)} shares
+                                        </Badge>
+                                      )}
+                                      {noPosition && noPosition.shares > 0 && (
+                                        <Badge variant="secondary" className="bg-red-500/20 text-red-400">
+                                          NO: {formatNumber(noPosition.shares)} shares
+                                        </Badge>
+                                      )}
+                                    </>
                                   )}
                                 </div>
                                 <div className="text-sm text-muted-foreground space-y-1">
@@ -236,7 +310,7 @@ export default function PortfolioPage() {
                               <div className="flex flex-col items-end justify-between gap-2">
                                 <div className="text-right">
                                   <p className="text-sm text-muted-foreground">
-                                    Current Price
+                                    {isMultiOutcome ? 'Avg Price' : 'Current Price'}
                                   </p>
                                   <p className="text-2xl font-bold">
                                     {(avgPrice * 100).toFixed(1)}%
@@ -340,11 +414,24 @@ export default function PortfolioPage() {
                   <div className="grid gap-4">
                     {Array.from(positionsByMarket.entries()).map(([marketId, marketPositions]) => {
                       const firstPosition = marketPositions[0];
+                      const marketInfo = marketInfoMap.get(marketId);
+                      const isMultiOutcome = marketInfo?.marketType === 'multi-outcome';
+                      
                       const yesPosition = marketPositions.find(p => p.position === 'YES');
                       const noPosition = marketPositions.find(p => p.position === 'NO');
                       const totalValue = marketPositions.reduce((sum, p) => sum + p.currentValue, 0);
                       const totalPnL = marketPositions.reduce((sum, p) => sum + p.unrealizedPnL, 0);
-                      const avgPrice = yesPosition?.currentPrice || noPosition?.currentPrice || 0;
+                      
+                      // For binary markets, use YES/NO price. For multi-outcome, calculate weighted average
+                      let avgPrice = 0;
+                      if (isMultiOutcome) {
+                        const totalShares = marketPositions.reduce((sum, p) => sum + p.shares, 0);
+                        if (totalShares > 0) {
+                          avgPrice = marketPositions.reduce((sum, p) => sum + (p.currentPrice * p.shares), 0) / totalShares;
+                        }
+                      } else {
+                        avgPrice = yesPosition?.currentPrice || noPosition?.currentPrice || 0;
+                      }
 
                       return (
                         <Card
@@ -361,15 +448,33 @@ export default function PortfolioPage() {
                                   {firstPosition.statement}
                                 </Link>
                                 <div className="flex flex-wrap gap-2 mb-3">
-                                  {yesPosition && yesPosition.shares > 0 && (
-                                    <Badge variant="secondary" className="bg-green-500/20 text-green-400">
-                                      YES: {formatNumber(yesPosition.shares)} shares
-                                    </Badge>
-                                  )}
-                                  {noPosition && noPosition.shares > 0 && (
-                                    <Badge variant="secondary" className="bg-red-500/20 text-red-400">
-                                      NO: {formatNumber(noPosition.shares)} shares
-                                    </Badge>
+                                  {isMultiOutcome ? (
+                                    // Multi-outcome: show all outcome positions
+                                    marketPositions
+                                      .filter(p => p.shares > 0)
+                                      .sort((a, b) => (a.outcomeIndex ?? 0) - (b.outcomeIndex ?? 0))
+                                      .map((pos) => {
+                                        const outcomeName = marketInfo?.outcomes?.[pos.outcomeIndex ?? 0] || pos.position;
+                                        return (
+                                          <Badge key={`${marketId}-${pos.outcomeIndex}`} variant="secondary" className="bg-blue-500/20 text-blue-400">
+                                            {outcomeName}: {formatNumber(pos.shares)} shares
+                                          </Badge>
+                                        );
+                                      })
+                                  ) : (
+                                    // Binary market: show YES/NO
+                                    <>
+                                      {yesPosition && yesPosition.shares > 0 && (
+                                        <Badge variant="secondary" className="bg-green-500/20 text-green-400">
+                                          YES: {formatNumber(yesPosition.shares)} shares
+                                        </Badge>
+                                      )}
+                                      {noPosition && noPosition.shares > 0 && (
+                                        <Badge variant="secondary" className="bg-red-500/20 text-red-400">
+                                          NO: {formatNumber(noPosition.shares)} shares
+                                        </Badge>
+                                      )}
+                                    </>
                                   )}
                                 </div>
                                 <div className="text-sm text-muted-foreground space-y-1">

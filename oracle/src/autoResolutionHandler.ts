@@ -191,44 +191,29 @@ export class AutoResolutionHandler {
           }
         }
 
-        // Get the gas coin object to get its current version
-        const gasCoinId = GAS_COIN_ID;
-        const gasCoin = await this.client.getObject({
-          id: gasCoinId,
-        });
-
-        if (gasCoin.data) {
-          logger.verbose(
-            `💰 Using gas coin ${gasCoinId.slice(0, 8)}... (version: ${
-              gasCoin.data.version
-            }, digest: ${gasCoin.data.digest.slice(0, 8)}...)`
-          );
-        } else {
-          logger.warn(
-            `⚠️ Gas coin ${gasCoinId.slice(0, 8)}... not found or not available`
-          );
-        }
-
         const tx = new Transaction();
 
         // Set gas budget to prevent "could not automatically determine a budget" errors
         // This is especially important when the transaction might fail during dry-run
         tx.setGasBudget(50_000_000); // 0.05 SUI - sufficient for a simple function call
 
-        // Explicitly set gas payment to avoid lock conflicts
+        // Set explicit gas payment to avoid lock conflicts
+        // Fetch fresh gas coin before each transaction attempt
+        const gasCoin = await this.client.getObject({
+          id: GAS_COIN_ID,
+        });
         if (gasCoin.data) {
           tx.setGasPayment([
             {
-              objectId: gasCoinId,
+              objectId: GAS_COIN_ID,
               version: gasCoin.data.version,
               digest: gasCoin.data.digest,
             },
           ]);
           logger.verbose(
-            `✅ Gas payment set to coin ${gasCoinId.slice(
-              0,
-              8
-            )}... for market ${marketId.slice(0, 8)}...`
+            `💰 Using gas coin ${GAS_COIN_ID.slice(0, 8)}... (version: ${
+              gasCoin.data.version
+            })`
           );
         }
 
@@ -275,27 +260,65 @@ export class AutoResolutionHandler {
             txError instanceof Error ? txError.message : String(txError);
           logger.verbose(`      ❌ Tx failed: ${errorMsg.split("\n")[0]}`);
 
-          // Check if it's a gas coin version mismatch - fetch fresh coin and retry
-          if (
+          // Check if it's an object version mismatch (gas coin, market, or other objects)
+          const isVersionMismatch =
             errorMsg.includes("is not available for consumption") &&
-            errorMsg.includes("current version")
-          ) {
+            errorMsg.includes("current version");
+
+          // Check if it's an object lock conflict
+          const isObjectLocked =
+            errorMsg.includes("already locked") ||
+            errorMsg.includes("locked by a different transaction");
+
+          // Retry for version mismatches or object locks
+          if (isVersionMismatch || isObjectLocked) {
+            const errorType = isObjectLocked
+              ? "Object lock"
+              : "Version mismatch";
             logger.verbose(
-              `      ⚠️ Gas coin version outdated, will fetch fresh coin on retry`
+              `      ⚠️ ${errorType} detected, will fetch fresh objects on retry`
             );
             retries++;
             if (retries < maxRetries) {
+              // Fetch fresh objects to get latest versions
+              try {
+                // Fetch fresh market object
+                await this.client.getObject({
+                  id: marketId,
+                  options: { showContent: true },
+                });
+                logger.verbose(
+                  `      🔄 Fetched fresh market object version for retry`
+                );
+              } catch {
+                // Non-critical, continue with retry
+              }
+              try {
+                // Fetch fresh gas coin
+                await this.client.getObject({
+                  id: GAS_COIN_ID,
+                });
+                logger.verbose(
+                  `      🔄 Fetched fresh gas coin version for retry`
+                );
+              } catch {
+                // Non-critical, continue with retry
+              }
+              // Longer delay for lock errors to allow the lock to clear
+              const delay = isObjectLocked
+                ? Math.max(retryDelay * 2, 10000)
+                : retryDelay;
               logger.verbose(
-                `      ⏳ Waiting ${retryDelay}ms before retry ${retries}/${maxRetries} with fresh gas coin`
+                `      ⏳ Waiting ${delay}ms before retry ${retries}/${maxRetries} with fresh objects`
               );
-              await new Promise((resolve) => setTimeout(resolve, retryDelay));
-              continue; // Will fetch fresh gas coin in next iteration
+              await new Promise((resolve) => setTimeout(resolve, delay));
+              continue; // Will fetch fresh objects in next iteration
             } else {
               logger.warn(
                 `      ⚠️  Market ${marketId.slice(
                   0,
                   8
-                )}... failed after ${maxRetries} retries - gas coin version conflicts`
+                )}... failed after ${maxRetries} retries - ${errorType.toLowerCase()} conflicts`
               );
               return;
             }

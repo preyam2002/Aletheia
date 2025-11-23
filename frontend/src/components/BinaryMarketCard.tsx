@@ -781,133 +781,6 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                 </div>
               </div>
 
-              {/* User Positions for Active Markets */}
-              {account && !market.isResolved && (
-                <div className="mb-4">
-                  {isLoadingPosition ? (
-                    <Card className="p-3 bg-gray-800/50 border-gray-700/50 rounded-lg">
-                      <div className="flex items-center gap-2">
-                        <Spinner size="sm" />
-                        <p className="text-xs text-muted-foreground">
-                          Loading your positions...
-                        </p>
-                      </div>
-                    </Card>
-                  ) : userYesShares > 0 || userNoShares > 0 ? (
-                    <Card className="p-3 bg-gray-800/50 border-gray-700/50 rounded-lg">
-                      <p className="text-xs text-muted-foreground mb-2">
-                        Your Positions
-                      </p>
-                      <div className="grid grid-cols-2 gap-3 text-sm">
-                        {userYesShares > 0 && (
-                          <div className="p-2 bg-chart-2/10 border border-foreground/30 rounded">
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="text-muted-foreground">
-                                YES:
-                              </span>
-                              <span className="font-semibold text-chart-2">
-                                {formatSuiAmount(userYesValue)} SUI
-                              </span>
-                            </div>
-                            <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">
-                                {formatSuiAmount(userYesShares)} shares
-                              </span>
-                              <span className={userYesPnL >= 0 ? "text-green-500" : "text-red-500"}>
-                                {userYesPnL >= 0 ? "+" : ""}{formatSuiAmount(userYesPnL)}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                        {userNoShares > 0 && (
-                          <div className="p-2 bg-destructive/10 border border-foreground/30 rounded">
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="text-muted-foreground">NO:</span>
-                              <span className="font-semibold text-destructive">
-                                {formatSuiAmount(userNoValue)} SUI
-                              </span>
-                            </div>
-                            <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">
-                                {formatSuiAmount(userNoShares)} shares
-                              </span>
-                              <span className={userNoPnL >= 0 ? "text-green-500" : "text-red-500"}>
-                                {userNoPnL >= 0 ? "+" : ""}{formatSuiAmount(userNoPnL)}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </Card>
-                  ) : null}
-                </div>
-              )}
-
-              {!isClosed && (
-                <div className="space-y-3">
-                  {/* Regular trading form */}
-                  <>
-                    {/* Sell Section */}
-                    {account && (userYesShares > 0 || userNoShares > 0) && (
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-2">
-                          Sell Shares
-                        </p>
-                        <div className="flex gap-2 mb-2">
-                          <Button
-                            onClick={() => setSellingSide(true)}
-                            variant={sellingSide ? "default" : "secondary"}
-                            disabled={userYesShares === 0}
-                            className={`flex-1 min-h-12 text-base ${
-                              sellingSide ? "bg-destructive hover:bg-destructive/90" : ""
-                            }`}
-                          >
-                            YES ({formatSuiAmount(userYesShares)})
-                          </Button>
-                          <Button
-                            onClick={() => setSellingSide(false)}
-                            variant={!sellingSide ? "default" : "secondary"}
-                            disabled={userNoShares === 0}
-                            className={`flex-1 min-h-12 text-base ${
-                              !sellingSide ? "bg-destructive hover:bg-destructive/90" : ""
-                            }`}
-                          >
-                            NO ({formatSuiAmount(userNoShares)})
-                          </Button>
-                        </div>
-
-                        <div className="flex gap-2">
-                          <Input
-                            type="number"
-                            value={sellAmount}
-                            onChange={(e) => setSellAmount(e.target.value)}
-                            placeholder="Shares to sell (amount)"
-                            className="flex-1 min-h-12 text-base"
-                            step="0.000001"
-                            min="0"
-                            disabled={isSelling}
-                          />
-                          <Button
-                            onClick={handleSell}
-                            disabled={!account || !sellAmount || isSelling}
-                            className="min-h-12 px-6 bg-destructive hover:bg-destructive/90"
-                          >
-                            {isSelling ? (
-                              <span className="flex items-center gap-2">
-                                <Spinner size="sm" />
-                                Selling...
-                              </span>
-                            ) : (
-                              "Sell"
-                            )}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </>
-                </div>
-              )}
-
               {canRequestResolution && (
                 <Button
                   onClick={handleRequestResolution}
@@ -942,7 +815,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
 
               {!isClosed && (
                 <div className="mt-3 text-xs text-muted-foreground text-center">
-                  Closes: {formatTimeRemaining(market.closeTime)}
+                  Closes: {formatTimeRemaining(market.closeTime - Date.now())}
                 </div>
               )}
             </>

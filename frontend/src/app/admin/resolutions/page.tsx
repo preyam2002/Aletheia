@@ -334,7 +334,7 @@ export default function OracleResolutionPage() {
                   <div>
                     <Label className="text-xs text-muted-foreground">Time Remaining</Label>
                     <p className="font-medium text-red-500">
-                      {formatTimeRemaining(selectedResolution.votingDeadline)}
+                      {formatTimeRemaining(new Date(selectedResolution.votingDeadline).getTime() - Date.now())}
                     </p>
                   </div>
                 </div>
@@ -566,7 +566,7 @@ export default function OracleResolutionPage() {
                             <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
                               <span className="flex items-center gap-1">
                                 <Clock className="h-3 w-3" />
-                                {formatTimeRemaining(resolution.votingDeadline)}
+                                {formatTimeRemaining(timeLeft)}
                               </span>
                               <span>•</span>
                               <span>

@@ -8,7 +8,8 @@ export interface PortfolioPosition {
   marketId: string;
   statement: string;
   category?: string;
-  position: 'YES' | 'NO';
+  position: 'YES' | 'NO' | string; // For multi-outcome, can be outcome name
+  outcomeIndex?: number; // For multi-outcome markets
   shares: number;
   avgEntryPrice: number;
   totalCost: number;

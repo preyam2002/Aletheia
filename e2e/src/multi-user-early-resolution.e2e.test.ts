@@ -204,7 +204,8 @@ async function createMarket(): Promise<{ marketId: string; gasUsed: number }> {
 
   const statement = `E2E Test: Early Resolution Market ${Date.now()}`;
   const now = Date.now();
-  const closeTime = now + 5 * 1000; // 5 seconds from now
+  // Set close time to 1 hour from now to allow enough time for all test operations
+  const closeTime = now + 60 * 60 * 1000; // 1 hour from now
   // Set resolve time to 1 hour from now - we'll use early resolution to bypass this
   const resolveTime = now + 60 * 60 * 1000; // 1 hour from now
   const walrusCid = `e2e_early_test_${now}`;
