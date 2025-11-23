@@ -26,49 +26,37 @@ const ORACLE_BACKEND_URL = process.env.ORACLE_BACKEND_URL || 'http://localhost:4
 let enclaveHealthy = false;
 let lastHealthCheck = null;
 
+// Local TCP port for vsock bridge (via socat)
+// Socat should be running as a separate systemd service
+const VSOCK_BRIDGE_PORT = 3001;
+
 /**
- * Forward request to enclave via vsock
+ * Forward request to enclave via vsock using socat bridge
+ * Assumes socat is running as a systemd service on port 3001
  */
 async function forwardToEnclave(path, method = 'GET', data = null) {
-  return new Promise((resolve, reject) => {
-    // Use nitro-cli to communicate with enclave
-    const args = [
-      'vsock-proxy',
-      ENCLAVE_CID,
-      ENCLAVE_PORT,
-      '--',
-      method,
-      path
-    ];
-
-    if (data) {
-      args.push('--data', JSON.stringify(data));
-    }
-
-    const process = spawn('nitro-cli', args);
-    let stdout = '';
-    let stderr = '';
-
-    process.stdout.on('data', (data) => {
-      stdout += data.toString();
-    });
-
-    process.stderr.on('data', (data) => {
-      stderr += data.toString();
-    });
-
-    process.on('close', (code) => {
-      if (code === 0) {
-        try {
-          resolve(JSON.parse(stdout));
-        } catch (e) {
-          resolve(stdout);
-        }
-      } else {
-        reject(new Error(`Enclave communication failed: ${stderr}`));
+  try {
+    const config = {
+      method: method.toLowerCase(),
+      url: `http://localhost:${VSOCK_BRIDGE_PORT}${path}`,
+      timeout: 30000,
+      headers: {
+        'Content-Type': 'application/json'
       }
-    });
-  });
+    };
+    
+    if (data) {
+      config.data = data;
+    }
+    
+    const response = await axios(config);
+    return response.data;
+  } catch (error) {
+    if (error.code === 'ECONNREFUSED') {
+      throw new Error(`Cannot connect to enclave bridge. Is socat service running? Check: sudo systemctl status nautilus-socat-bridge`);
+    }
+    throw new Error(`Enclave communication failed: ${error.message}`);
+  }
 }
 
 /**
@@ -255,12 +243,15 @@ app.listen(PROXY_PORT, () => {
   console.log(`   Listening on port ${PROXY_PORT}`);
   console.log(`   Enclave CID: ${ENCLAVE_CID}`);
   console.log(`   Enclave Port: ${ENCLAVE_PORT}`);
+  console.log(`   VSOCK Bridge: localhost:${VSOCK_BRIDGE_PORT} (via socat service)`);
   console.log('');
 
-  // Initial health check
-  checkEnclaveHealth()
-    .then(() => console.log('✅ Initial health check passed'))
-    .catch((err) => console.error('❌ Initial health check failed:', err.message));
+  // Wait a moment for socat bridge to be ready, then do initial health check
+  setTimeout(() => {
+    checkEnclaveHealth()
+      .then(() => console.log('✅ Initial health check passed'))
+      .catch((err) => console.error('❌ Initial health check failed:', err.message));
+  }, 1000);
 });
 
 // Graceful shutdown

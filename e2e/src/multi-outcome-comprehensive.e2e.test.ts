@@ -84,7 +84,7 @@ async function createMultiOutcomeMarket(): Promise<string> {
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
   tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::create_multi_outcome_market`,
+    target: `${PACKAGE_ID}::lmsr_market::create_market`,
     arguments: [
       tx.pure.string(statement),
       tx.pure.vector("string", outcomes),
@@ -139,7 +139,9 @@ async function buySharesForAllOutcomes(marketId: string): Promise<void> {
   console.log("💰 Step 2: Buying shares for each outcome...");
 
   const outcomes = [0, 1, 2]; // Three outcomes
-  const amounts = [3_000_000n, 2_000_000n, 1_000_000n]; // Different amounts for each
+  // Increased amounts to account for fees (0.3%) and market state changes after first purchase
+  // Using larger amounts ensures payment covers cost + fee even as market state changes
+  const amounts = [30_000_000n, 20_000_000n, 10_000_000n]; // Different amounts for each (0.03, 0.02, 0.01 SUI)
 
   for (let i = 0; i < outcomes.length; i++) {
     const outcomeIndex = outcomes[i];
@@ -152,11 +154,21 @@ async function buySharesForAllOutcomes(marketId: string): Promise<void> {
 
     const [paymentCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(amount)]);
 
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
+    
+    if (!TREASURY_ID) {
+      throw new Error("TREASURY_ID environment variable is required for buy operations");
+    }
+
     tx.moveCall({
-      target: `${PACKAGE_ID}::lmsr_market::buy_outcome_shares`,
+      target: `${PACKAGE_ID}::lmsr_market::buy_shares`,
       arguments: [
         tx.object(marketId),
-        tx.pure.u8(outcomeIndex),
+        tx.object(TREASURY_ID),
+        tx.object(CLOCK_OBJECT_ID),
+        tx.pure.u64(outcomeIndex),
+        tx.pure.u64(amount),
         paymentCoin,
       ],
     });
