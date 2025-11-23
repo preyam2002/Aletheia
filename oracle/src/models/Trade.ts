@@ -34,3 +34,4 @@ TradeSchema.index({ marketId: 1, timestamp: 1 });
 // Check if model already exists to avoid OverwriteModelError
 export default mongoose.models.Trade || mongoose.model<ITrade>("Trade", TradeSchema);
 
+

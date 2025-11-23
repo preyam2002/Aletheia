@@ -389,3 +389,4 @@ Store the encryption ID on-chain when creating the comment.
 - Aletheia contract: `contracts/sources/encrypted_comments.move`
 - Session key storage: `frontend/src/lib/sessionKeyStorage.ts` (same pattern as Lumora)
 - Documentation: `ENCRYPTION_DECRYPTION_REFERENCES.md`
+

@@ -139,3 +139,4 @@ tx.moveCall({
 - Update frontend to create registry entry before encryption
 - Update all contract calls to include registry and registry entry parameters
 
+

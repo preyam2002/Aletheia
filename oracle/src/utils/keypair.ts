@@ -16,3 +16,4 @@ export function loadKeypairFromEnv(): Ed25519Keypair {
     return Ed25519Keypair.fromSecretKey(Buffer.from(privateKey, "hex"));
   }
 }
+

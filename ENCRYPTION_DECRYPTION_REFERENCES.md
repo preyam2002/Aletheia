@@ -352,3 +352,4 @@ encryptionId = encryptedObj.id; // May be in different format than expected
 - **Aletheia:** Encrypts with temporary ID (comment doesn't exist yet)
 - **Lumora:** `seal_approve` takes only conversation ID bytes (32 bytes)
 - **Aletheia:** `seal_approve` takes `[package ID][encryption ID]` (64 bytes)
+

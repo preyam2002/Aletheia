@@ -27,3 +27,4 @@ export function CategoryBadge({ categoryId, className = "" }: CategoryBadgeProps
   );
 }
 
+

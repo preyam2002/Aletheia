@@ -120,3 +120,4 @@ export async function deleteSessionKey(
   const key = getKey(address, packageId);
   sessionKeyCache.delete(key);
 }
+
