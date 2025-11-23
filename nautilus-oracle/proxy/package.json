@@ -1,0 +1,17 @@
+{
+  "name": "nautilus-oracle-proxy",
+  "version": "1.0.0",
+  "description": "Parent EC2 proxy service for Nautilus Oracle enclave communication",
+  "main": "proxy-server.js",
+  "scripts": {
+    "start": "node proxy-server.js",
+    "dev": "nodemon proxy-server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "axios": "^1.6.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}

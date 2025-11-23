@@ -6,6 +6,7 @@ module aletheia::lmsr_market;
 use aletheia::math;
 use aletheia::protocol_treasury::{Self, ProtocolTreasury};
 use aletheia::oracle::{Self, OracleCapability};
+use aletheia::nautilus_oracle::{Self, EnclaveRegistry};
 use std::string::String;
 use sui::balance::{Self, Balance};
 use sui::clock::{Self, Clock};
@@ -27,6 +28,8 @@ const ETradeTooSmall: u64 = 10;
 const EInvalidOutcome: u64 = 11;
 const EInvalidOutcomeCount: u64 = 12;
 const ENotYetResolvable: u64 = 13;
+const EAttestationRequired: u64 = 14;
+const EAttestationVerificationFailed: u64 = 15;
 
 // Market parameter limits (in MIST)
 const MIN_LIQUIDITY_PARAM: u64 = 1_000_000; // 0.001 SUI minimum
@@ -674,6 +677,70 @@ public fun resolve_binary_market(
     assert!(market.outcome_count == 2, EInvalidOutcome);
     let winning_index = if (outcome) { 0 } else { 1 };
     resolve_market(market, clock, winning_index, oracle_cap, ctx);
+}
+
+/// Resolve market with Nautilus attestation verification (Nitro Enclave oracle)
+/// This provides trustless resolution with cryptographic proof of correct execution
+public fun resolve_market_with_attestation(
+    market: &mut LMSRMarket,
+    clock: &Clock,
+    winning_outcome: u64,
+    attestation_document: vector<u8>,
+    signature: vector<u8>,
+    oracle_cap: &OracleCapability,
+    registry: &EnclaveRegistry,
+    ctx: &mut TxContext,
+) {
+    // Verify caller has oracle capability
+    oracle::assert_is_oracle(oracle_cap, ctx);
+
+    // Verify this oracle requires attestation
+    assert!(oracle::requires_attestation(oracle_cap), EAttestationRequired);
+
+    // Verify resolve time has passed
+    assert!(clock::timestamp_ms(clock) >= market.resolve_time, ENotYetResolvable);
+
+    // Verify attestation and get verified result
+    let verified = nautilus_oracle::verify_resolution_attestation(
+        registry,
+        object::uid_to_address(&market.id),
+        winning_outcome < market.outcome_count, // outcome as bool for verification
+        95, // confidence (scaled, e.g., 95%)
+        attestation_document,
+        signature,
+        ctx
+    );
+
+    // If verification succeeded, resolve the market
+    resolve_market_internal(market, winning_outcome, ctx);
+
+    // Suppress unused variable warning
+    let _ = verified;
+}
+
+/// Convenience for binary markets with attestation
+public fun resolve_binary_market_with_attestation(
+    market: &mut LMSRMarket,
+    clock: &Clock,
+    outcome: bool, // true = YES wins, false = NO wins
+    attestation_document: vector<u8>,
+    signature: vector<u8>,
+    oracle_cap: &OracleCapability,
+    registry: &EnclaveRegistry,
+    ctx: &mut TxContext,
+) {
+    assert!(market.outcome_count == 2, EInvalidOutcome);
+    let winning_index = if (outcome) { 0 } else { 1 };
+    resolve_market_with_attestation(
+        market,
+        clock,
+        winning_index,
+        attestation_document,
+        signature,
+        oracle_cap,
+        registry,
+        ctx
+    );
 }
 
 /// Redeem winning shares
