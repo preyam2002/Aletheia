@@ -1,0 +1,44 @@
+[package]
+name = "nautilus-oracle"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# AWS Nitro Enclave dependencies
+aws-nitro-enclaves-nsm-api = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_cbor = "0.11"
+
+# HTTP client for API calls
+reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+tokio = { version = "1", features = ["full"] }
+
+# Cryptography
+ring = "0.17"
+base64 = "0.22"
+sha2 = "0.10"
+
+# Sui SDK for blockchain interaction
+sui-sdk = "0.55"
+sui-types = "0.55"
+sui-keys = "0.55"
+
+# Error handling
+anyhow = "1.0"
+thiserror = "1.0"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = "0.3"
+
+# Utilities
+hex = "0.4"
+chrono = "0.4"
+
+# Axum for HTTP server (exposed via parent EC2)
+axum = { version = "0.7", features = ["json"] }
+tower = "0.4"
+
+[dev-dependencies]
+mockito = "1.0"
