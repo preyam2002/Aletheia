@@ -24,8 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, X, AlertCircle, Shield } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { MediaUploadWithMetadata } from "./MediaUploadWithMetadata";
-import { type MediaMetadata, formatMetadataForDisplay } from "@/lib/mediaMetadata";
-import { encryptEvidence } from "@/lib/seal";
+import { type MediaMetadata } from "@/lib/mediaMetadata";
 import { suiClient } from "@/lib/suiClient";
 import { useSuiClient } from "@mysten/dapp-kit";
 import { MARKET_CATEGORIES } from "@/lib/categories";
@@ -191,51 +190,15 @@ export function UnifiedMarketForm() {
       if (marketType === "media" && mediaFile && mediaMetadata) {
         // Upload media file to Walrus first
         setCurrentStep("Uploading media file to Walrus...");
-        const mediaArrayBuffer = await mediaFile.arrayBuffer();
-        const mediaBlob = new Blob([mediaArrayBuffer], { type: mediaFile.type });
-        const mediaFormData = new FormData();
-        mediaFormData.append("file", mediaBlob);
-
-        const mediaUploadResponse = await fetch("/api/walrus/upload", {
-          method: "POST",
-          body: mediaFormData,
-        });
-
-        if (!mediaUploadResponse.ok) {
-          throw new Error("Failed to upload media to Walrus");
-        }
-
-        const mediaResult = await mediaUploadResponse.json();
+        const mediaResult = await uploadToWalrus(mediaFile);
         mediaBlobId = mediaResult.cid;
         setUploadProgress(20);
 
-        // Get oracle address for SEAL encryption
-        const oracleAddress = process.env.NEXT_PUBLIC_ORACLE_ADDRESS;
-        if (!oracleAddress) {
-          throw new Error("Oracle address not configured");
-        }
-
-        // Encrypt metadata with SEAL for oracle-only access
-        setCurrentStep("Encrypting metadata with SEAL...");
-        const metadataJson = formatMetadataForDisplay(mediaMetadata);
-        const encryptedMetadata = await encryptEvidence(metadataJson, oracleAddress, suiClient);
-
-        // Upload encrypted metadata to Walrus
-        const encryptedBlob = new Blob([JSON.stringify(encryptedMetadata)], { type: "application/json" });
-        const encryptedFormData = new FormData();
-        encryptedFormData.append("file", encryptedBlob);
-
-        const encryptedUploadResponse = await fetch("/api/walrus/upload", {
-          method: "POST",
-          body: encryptedFormData,
-        });
-
-        if (!encryptedUploadResponse.ok) {
-          throw new Error("Failed to upload encrypted metadata");
-        }
-
-        const encryptedResult = await encryptedUploadResponse.json();
-        const encryptedMetadataBlobId = encryptedResult.cid;
+        // Upload metadata as JSON string to Walrus
+        setCurrentStep("Uploading metadata to Walrus...");
+        const metadataJson = JSON.stringify(mediaMetadata);
+        const metadataResult = await uploadToWalrus(metadataJson);
+        const metadataBlobId = metadataResult.cid;
 
         evidenceData = JSON.stringify({
           statement: formData.statement,
@@ -243,7 +206,7 @@ export function UnifiedMarketForm() {
           marketType: isMultiOutcome ? "MULTI_OUTCOME_MEDIA" : "MEDIA_VERIFICATION",
           mediaType: mediaFile.type,
           mediaBlobId: mediaBlobId,
-          encryptedMetadataBlobId: encryptedMetadataBlobId,
+          metadataBlobId: metadataBlobId,
           mediaHash: mediaMetadata.hash.sha256,
           outcomes: isMultiOutcome ? filledOutcomes : undefined,
           creator: account.address,

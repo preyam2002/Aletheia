@@ -36,6 +36,11 @@ export interface IMarket extends Document {
   outcomeCount?: number; // Number of outcomes
   winningOutcomeIndex?: number; // Index of winning outcome (for resolved multi-outcome)
 
+  // Media verification fields
+  mediaBlobId?: string; // Walrus CID of media file (image/video)
+  metadataBlobId?: string; // Walrus CID of metadata JSON
+  mediaType?: string; // MIME type of media file
+
   // Price prediction fields
   asset?: string; // BTC, ETH, SUI, SOL
   timeframe?: number; // Timeframe in milliseconds
@@ -107,6 +112,11 @@ const MarketSchema: Schema = new Schema({
   outcomes: { type: [String] }, // Array of outcome strings
   outcomeCount: { type: Number },
   winningOutcomeIndex: { type: Number },
+
+  // Media verification fields
+  mediaBlobId: { type: String }, // Walrus CID of media file
+  metadataBlobId: { type: String }, // Walrus CID of metadata JSON
+  mediaType: { type: String }, // MIME type of media file
 
   // Price prediction fields
   asset: { type: String, index: true }, // For filtering price prediction markets

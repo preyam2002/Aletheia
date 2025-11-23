@@ -5,7 +5,7 @@ import ProbabilitySnapshot from "../models/ProbabilitySnapshot";
 import Comment from "../models/Comment";
 import { Position } from "../models/Position";
 import { getWebSocketService } from "./WebSocketService";
-import { getMarketCategory } from "../lib/walrus";
+import { getMarketCategory, getMarketEvidence } from "../lib/walrus";
 import { updateMarketStats, updateUserStatsOnTrade } from "./analyticsService";
 
 interface MarketCreatedEvent {
@@ -117,15 +117,30 @@ export async function handleMarketCreatedEvents(
               market.walrusCid = fields.walrus_cid;
               marketObjectFetched = true;
 
-              // Fetch category and privacy settings from Walrus evidence
+              // Fetch category and media data from Walrus evidence
               if (fields.walrus_cid) {
                 try {
-                  const category = await getMarketCategory(fields.walrus_cid);
-                  if (category) {
-                    market.category = category;
+                  const evidence = await getMarketEvidence(fields.walrus_cid);
+                  if (evidence) {
+                    // Extract category
+                    if (evidence.category) {
+                      market.category = evidence.category;
+                    }
+                    // Extract media blob IDs if this is a media verification market
+                    if (evidence.marketType === "MEDIA_VERIFICATION" || evidence.marketType === "MULTI_OUTCOME_MEDIA") {
+                      if (evidence.mediaBlobId) {
+                        market.mediaBlobId = evidence.mediaBlobId;
+                      }
+                      if (evidence.metadataBlobId) {
+                        market.metadataBlobId = evidence.metadataBlobId;
+                      }
+                      if (evidence.mediaType) {
+                        market.mediaType = evidence.mediaType;
+                      }
+                    }
                   }
                 } catch (error) {
-                  console.error("⚠️  Error fetching metadata from Walrus:");
+                  console.error("⚠️  Error fetching evidence from Walrus:");
                   if (error instanceof Error) {
                     console.error(`   Error: ${error.message}`);
                   }
@@ -1636,8 +1651,22 @@ export async function handleSealedMarketCreatedEvents(
           // Fetch Walrus metadata for category
           if (market.walrusCid) {
             try {
-              const category = await getMarketCategory(market.walrusCid);
-              market.category = category;
+              const evidence = await getMarketEvidence(market.walrusCid);
+              if (evidence) {
+                market.category = evidence.category;
+                // Extract media blob IDs if this is a media verification market
+                if (evidence.marketType === "MEDIA_VERIFICATION" || evidence.marketType === "MULTI_OUTCOME_MEDIA") {
+                  if (evidence.mediaBlobId) {
+                    market.mediaBlobId = evidence.mediaBlobId;
+                  }
+                  if (evidence.metadataBlobId) {
+                    market.metadataBlobId = evidence.metadataBlobId;
+                  }
+                  if (evidence.mediaType) {
+                    market.mediaType = evidence.mediaType;
+                  }
+                }
+              }
             } catch {
               // Silently fail - category is optional
             }

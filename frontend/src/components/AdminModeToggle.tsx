@@ -10,7 +10,7 @@ export function AdminModeToggle() {
   const { isAdmin, isTestMode, toggleTestMode } = useAdmin();
 
   return (
-    <div className="fixed bottom-4 left-4 lg:bottom-4 lg:right-4 z-50 flex flex-col items-end gap-2">
+    <div className="fixed bottom-4 left-4 lg:bottom-4 lg:right-4 z-50 flex flex-col items-end gap-2 pointer-events-none">
       <AnimatePresence>
         {isAdmin && (
           <motion.div
@@ -18,6 +18,7 @@ export function AdminModeToggle() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: 20 }}
             transition={{ duration: 0.2 }}
+            className="pointer-events-auto"
           >
             <Badge
               variant={isTestMode ? "default" : "outline"}
@@ -37,7 +38,7 @@ export function AdminModeToggle() {
         onClick={toggleTestMode}
         variant={isTestMode ? "default" : "outline"}
         size="sm"
-        className="glassmorphic hover:scale-105 transition-transform"
+        className="glassmorphic hover:scale-105 transition-transform pointer-events-auto"
       >
         {isTestMode ? (
           <>

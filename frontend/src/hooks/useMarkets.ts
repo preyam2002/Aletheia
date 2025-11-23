@@ -33,6 +33,10 @@ export interface Market {
   outcomeCount?: number;
   winningOutcomeIndex?: number;
   outcomeProbabilities?: number[]; // For multi-outcome markets
+  // Media verification fields
+  mediaBlobId?: string; // Walrus CID of media file
+  metadataBlobId?: string; // Walrus CID of metadata JSON
+  mediaType?: string; // MIME type of media file
 }
 
 interface BackendMarket {
@@ -56,6 +60,10 @@ interface BackendMarket {
   outcomes?: string[];
   outcomeCount?: number;
   winningOutcomeIndex?: number;
+  // Media verification fields
+  mediaBlobId?: string;
+  metadataBlobId?: string;
+  mediaType?: string;
 }
 
 interface ProbabilityData {
@@ -157,6 +165,10 @@ export function useMarkets() {
               outcomeCount: market.outcomeCount,
               winningOutcomeIndex: market.winningOutcomeIndex,
               outcomeProbabilities: probabilityData.outcomeProbabilities,
+              // Media verification fields
+              mediaBlobId: market.mediaBlobId,
+              metadataBlobId: market.metadataBlobId,
+              mediaType: market.mediaType,
             };
 
             return marketData;
@@ -197,6 +209,10 @@ export function useMarkets() {
               outcomeCount: market.outcomeCount,
               winningOutcomeIndex: market.winningOutcomeIndex,
               outcomeProbabilities: defaultOutcomeProbabilities,
+              // Media verification fields
+              mediaBlobId: market.mediaBlobId,
+              metadataBlobId: market.metadataBlobId,
+              mediaType: market.mediaType,
             };
           }
         })

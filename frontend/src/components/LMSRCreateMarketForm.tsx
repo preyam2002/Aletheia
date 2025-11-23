@@ -11,7 +11,10 @@ import { PACKAGE_ID } from "@/lib/suiClient";
 import { uploadToWalrus } from "@/lib/walrus";
 import { useToast } from "@/hooks/useToast";
 import { useTransactionError } from "@/contexts/TransactionErrorContext";
-import { isTransactionSuccessful, extractTransactionResultError } from "@/lib/utils";
+import {
+  isTransactionSuccessful,
+  extractTransactionResultError,
+} from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { TransactionButton } from "./TransactionButton";
 import { ProgressWithSteps } from "./ProgressWithSteps";
@@ -27,8 +30,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import { MediaUploadWithMetadata } from "./MediaUploadWithMetadata";
-import { type MediaMetadata, formatMetadataForDisplay } from "@/lib/mediaMetadata";
-import { encryptEvidence } from "@/lib/seal";
+import { type MediaMetadata } from "@/lib/mediaMetadata";
 import { suiClient } from "@/lib/suiClient";
 
 export function LMSRCreateMarketForm() {
@@ -36,7 +38,6 @@ export function LMSRCreateMarketForm() {
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const { showToast } = useToast();
   const { showError: showTransactionError } = useTransactionError();
-  
 
   // Calculate default dates: close in 10 minutes, resolve in 15 minutes
   const getDefaultDates = () => {
@@ -62,7 +63,9 @@ export function LMSRCreateMarketForm() {
     };
   });
   const [mediaFile, setMediaFile] = useState<File | null>(null);
-  const [mediaMetadata, setMediaMetadata] = useState<MediaMetadata | null>(null);
+  const [mediaMetadata, setMediaMetadata] = useState<MediaMetadata | null>(
+    null
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState<string>("");
@@ -80,12 +83,12 @@ export function LMSRCreateMarketForm() {
   // Load data from AI suggestion query parameters
   useEffect(() => {
     // Get query params from URL in a safe way (avoid useSearchParams SSR issue)
-    if (typeof window === 'undefined') return;
-    
+    if (typeof window === "undefined") return;
+
     const params = new URLSearchParams(window.location.search);
-    const statement = params.get('statement');
-    const description = params.get('description');
-    const duration = params.get('duration');
+    const statement = params.get("statement");
+    const description = params.get("description");
+    const duration = params.get("duration");
 
     if (statement) {
       const durationDays = duration ? parseInt(duration) : 30;
@@ -95,12 +98,12 @@ export function LMSRCreateMarketForm() {
       const resolveDate = new Date(closeDate);
       resolveDate.setDate(resolveDate.getDate() + 7); // 7 days after close for resolution
 
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
         statement: statement,
         evidence: description || "",
-        closeTime: closeDate.toISOString().split('T')[0],
-        resolveTime: resolveDate.toISOString().split('T')[0],
+        closeTime: closeDate.toISOString().split("T")[0],
+        resolveTime: resolveDate.toISOString().split("T")[0],
       }));
 
       showToast("Form pre-filled from AI suggestion", "success");
@@ -165,58 +168,22 @@ export function LMSRCreateMarketForm() {
       if (marketType === "media" && mediaFile && mediaMetadata) {
         // Upload media file to Walrus first
         setCurrentStep("Uploading media file to Walrus...");
-        const mediaArrayBuffer = await mediaFile.arrayBuffer();
-        const mediaBlob = new Blob([mediaArrayBuffer], { type: mediaFile.type });
-        const mediaFormData = new FormData();
-        mediaFormData.append("file", mediaBlob);
-
-        const mediaUploadResponse = await fetch("/api/walrus/upload", {
-          method: "POST",
-          body: mediaFormData,
-        });
-
-        if (!mediaUploadResponse.ok) {
-          throw new Error("Failed to upload media to Walrus");
-        }
-
-        const mediaResult = await mediaUploadResponse.json();
+        const mediaResult = await uploadToWalrus(mediaFile);
         mediaBlobId = mediaResult.cid;
         setUploadProgress(20);
 
-        // Get oracle address for SEAL encryption
-        const oracleAddress = process.env.NEXT_PUBLIC_ORACLE_ADDRESS;
-        if (!oracleAddress) {
-          throw new Error("Oracle address not configured");
-        }
-
-        // Encrypt metadata with SEAL for oracle-only access
-        setCurrentStep("Encrypting metadata with SEAL...");
-        const metadataJson = formatMetadataForDisplay(mediaMetadata);
-        const encryptedMetadata = await encryptEvidence(metadataJson, oracleAddress, suiClient);
-
-        // Upload encrypted metadata to Walrus
-        const encryptedBlob = new Blob([JSON.stringify(encryptedMetadata)], { type: "application/json" });
-        const encryptedFormData = new FormData();
-        encryptedFormData.append("file", encryptedBlob);
-
-        const encryptedUploadResponse = await fetch("/api/walrus/upload", {
-          method: "POST",
-          body: encryptedFormData,
-        });
-
-        if (!encryptedUploadResponse.ok) {
-          throw new Error("Failed to upload encrypted metadata");
-        }
-
-        const encryptedResult = await encryptedUploadResponse.json();
-        const encryptedMetadataBlobId = encryptedResult.cid;
+        // Upload metadata as JSON string to Walrus
+        setCurrentStep("Uploading metadata to Walrus...");
+        const metadataJson = JSON.stringify(mediaMetadata);
+        const metadataResult = await uploadToWalrus(metadataJson);
+        const metadataBlobId = metadataResult.cid;
 
         evidenceData = JSON.stringify({
           statement: formData.statement,
           marketType: "MEDIA_VERIFICATION",
           mediaType: mediaFile.type,
           mediaBlobId: mediaBlobId,
-          encryptedMetadataBlobId: encryptedMetadataBlobId,
+          metadataBlobId: metadataBlobId,
           mediaHash: mediaMetadata.hash.sha256,
           creator: account.address,
           timestamp: Date.now(),
@@ -261,10 +228,7 @@ export function LMSRCreateMarketForm() {
       }
 
       if (liquidityParamSUI < 0.001) {
-        showToast(
-          "Liquidity parameter must be at least 0.001 SUI",
-          "error"
-        );
+        showToast("Liquidity parameter must be at least 0.001 SUI", "error");
         setIsSubmitting(false);
         return;
       }
@@ -282,7 +246,9 @@ export function LMSRCreateMarketForm() {
       const minFunding = calculateMinimumFunding();
       if (initialFundingAmount < minFunding) {
         showToast(
-          `Insufficient funding. Minimum required: ${minFunding.toFixed(6)} SUI. Please increase initial funding.`,
+          `Insufficient funding. Minimum required: ${minFunding.toFixed(
+            6
+          )} SUI. Please increase initial funding.`,
           "error"
         );
         setIsSubmitting(false);
@@ -325,12 +291,17 @@ export function LMSRCreateMarketForm() {
         {
           onSuccess: (result) => {
             console.log("LMSR Market created:", result);
-            
+
             // Check if transaction actually succeeded
             if (!isTransactionSuccessful(result)) {
-              const errorMessage = extractTransactionResultError(result) || "Transaction failed on-chain";
+              const errorMessage =
+                extractTransactionResultError(result) ||
+                "Transaction failed on-chain";
               console.error("Transaction failed on-chain:", errorMessage);
-              showTransactionError(new Error(errorMessage), "Transaction Failed - Create LMSR Market");
+              showTransactionError(
+                new Error(errorMessage),
+                "Transaction Failed - Create LMSR Market"
+              );
               setIsSubmitting(false);
               setUploadProgress(0);
               setCurrentStep("");
@@ -357,7 +328,10 @@ export function LMSRCreateMarketForm() {
           },
           onError: (error) => {
             console.error("Error creating LMSR market:", error);
-            showTransactionError(error, "Transaction Failed - Create LMSR Market");
+            showTransactionError(
+              error,
+              "Transaction Failed - Create LMSR Market"
+            );
             setIsSubmitting(false);
             setUploadProgress(0);
             setCurrentStep("");
@@ -388,7 +362,10 @@ export function LMSRCreateMarketForm() {
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Market Type Selection */}
-          <Tabs value={marketType} onValueChange={(v) => setMarketType(v as "text" | "media")}>
+          <Tabs
+            value={marketType}
+            onValueChange={(v) => setMarketType(v as "text" | "media")}
+          >
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="text">Text Claim</TabsTrigger>
               <TabsTrigger value="media">Media Verification</TabsTrigger>
@@ -441,7 +418,8 @@ export function LMSRCreateMarketForm() {
                   disabled={isSubmitting}
                 />
                 <p className="text-xs text-muted-foreground">
-                  What claim are you making about the authenticity of this media?
+                  What claim are you making about the authenticity of this
+                  media?
                 </p>
               </div>
 
@@ -458,7 +436,9 @@ export function LMSRCreateMarketForm() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="liquidityParam">Liquidity Parameter (b) in SUI</Label>
+              <Label htmlFor="liquidityParam">
+                Liquidity Parameter (b) in SUI
+              </Label>
               <Input
                 id="liquidityParam"
                 type="number"
@@ -503,7 +483,9 @@ export function LMSRCreateMarketForm() {
             <Alert variant="default" className="border-yellow-500 bg-yellow-50">
               <AlertCircle className="h-4 w-4 text-yellow-600" />
               <AlertDescription className="text-sm text-yellow-800">
-                <strong>Insufficient Funding:</strong> You need at least {minRequiredFunding.toFixed(6)} SUI for this market configuration. Please increase initial funding.
+                <strong>Insufficient Funding:</strong> You need at least{" "}
+                {minRequiredFunding.toFixed(6)} SUI for this market
+                configuration. Please increase initial funding.
               </AlertDescription>
             </Alert>
           )}
@@ -560,11 +542,7 @@ export function LMSRCreateMarketForm() {
             className="w-full"
             size="lg"
           >
-            {account ? (
-              "Create LMSR Market"
-            ) : (
-              "Connect Wallet to Create"
-            )}
+            {account ? "Create LMSR Market" : "Connect Wallet to Create"}
           </TransactionButton>
         </form>
       </CardContent>

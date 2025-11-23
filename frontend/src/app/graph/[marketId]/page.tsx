@@ -20,6 +20,7 @@ import {
   User,
   Star,
   Target,
+  Image as ImageIcon,
 } from "lucide-react";
 import { useProbabilityHistory } from "@/hooks/useProbabilityHistory";
 import { CommentSection } from "@/components/CommentSection";
@@ -63,6 +64,10 @@ interface Market {
   outcomeCount?: number;
   outcomes?: string[];
   winningOutcomeIndex?: number;
+  // Media verification fields
+  mediaBlobId?: string;
+  metadataBlobId?: string;
+  mediaType?: string;
 }
 
 export default function GraphPage() {
@@ -72,6 +77,8 @@ export default function GraphPage() {
   const [market, setMarket] = useState<Market | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
+  const [metadata, setMetadata] = useState<any | null>(null);
 
   const {
     data,
@@ -352,6 +359,37 @@ export default function GraphPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marketId, account]);
+
+  // Fetch media and metadata for media verification markets
+  useEffect(() => {
+    const fetchMediaData = async () => {
+      if (!market) return;
+
+      // Fetch media if available
+      if (market.mediaBlobId) {
+        const WALRUS_AGGREGATOR = process.env.NEXT_PUBLIC_WALRUS_AGGREGATOR || "https://aggregator.walrus-testnet.walrus.space";
+        const mediaUrl = `${WALRUS_AGGREGATOR}/v1/blobs/${market.mediaBlobId}`;
+        setMediaUrl(mediaUrl);
+      }
+
+      // Fetch metadata if available
+      if (market.metadataBlobId) {
+        try {
+          const WALRUS_AGGREGATOR = process.env.NEXT_PUBLIC_WALRUS_AGGREGATOR || "https://aggregator.walrus-testnet.walrus.space";
+          const response = await fetch(`${WALRUS_AGGREGATOR}/v1/blobs/${market.metadataBlobId}`);
+          if (response.ok) {
+            const metadataText = await response.text();
+            const metadataJson = JSON.parse(metadataText);
+            setMetadata(metadataJson);
+          }
+        } catch (error) {
+          console.error("Error fetching metadata:", error);
+        }
+      }
+    };
+
+    fetchMediaData();
+  }, [market?.mediaBlobId, market?.metadataBlobId]);
 
   // Fetch outcome-specific data for multi-outcome markets
   useEffect(() => {
@@ -882,6 +920,70 @@ export default function GraphPage() {
               </div>
             </div>
           </CardHeader>
+
+          {/* Media Verification Section */}
+          {(market.mediaBlobId || metadata) && (
+            <CardContent className="border-t">
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 text-purple-400">
+                  <ImageIcon className="w-5 h-5" />
+                  <h3 className="font-semibold">Media Verification Evidence</h3>
+                </div>
+
+                {mediaUrl && (
+                  <div className="rounded-lg overflow-hidden border border-border/50">
+                    <img
+                      src={mediaUrl}
+                      alt="Market evidence"
+                      className="w-full h-auto max-h-96 object-contain bg-black/20"
+                      onError={(e) => {
+                        e.currentTarget.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect fill='%23222' width='400' height='300'/%3E%3Ctext fill='%23888' x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage failed to load%3C/text%3E%3C/svg%3E";
+                      }}
+                    />
+                  </div>
+                )}
+
+                {metadata && (
+                  <div className="bg-gray-800/30 rounded-lg p-4 text-sm">
+                    <h4 className="font-semibold mb-2 text-muted-foreground">Metadata Analysis</h4>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      {metadata.filename && (
+                        <div><span className="text-muted-foreground">Filename:</span> <span className="text-foreground">{metadata.filename}</span></div>
+                      )}
+                      {metadata.fileSize && (
+                        <div><span className="text-muted-foreground">Size:</span> <span className="text-foreground">{(metadata.fileSize / 1024).toFixed(2)} KB</span></div>
+                      )}
+                      {metadata.dimensions && (
+                        <div><span className="text-muted-foreground">Dimensions:</span> <span className="text-foreground">{metadata.dimensions.width}x{metadata.dimensions.height}</span></div>
+                      )}
+                      {metadata.mimeType && (
+                        <div><span className="text-muted-foreground">Type:</span> <span className="text-foreground">{metadata.mimeType}</span></div>
+                      )}
+                      {metadata.hash?.sha256 && (
+                        <div className="col-span-2"><span className="text-muted-foreground">SHA-256:</span> <span className="text-foreground font-mono text-xs truncate block">{metadata.hash.sha256}</span></div>
+                      )}
+                      {metadata.aiDetectionHints && (
+                        <div className="col-span-2">
+                          <span className="text-muted-foreground">AI Detection:</span>
+                          <div className="mt-1 space-y-1">
+                            {metadata.aiDetectionHints.isSuspicious && (
+                              <Badge variant="outline" className="text-xs border-yellow-500/50 text-yellow-400">SUSPICIOUS</Badge>
+                            )}
+                            {metadata.aiDetectionHints.indicators && metadata.aiDetectionHints.indicators.length > 0 && (
+                              <div className="text-xs text-muted-foreground mt-1">
+                                {metadata.aiDetectionHints.indicators.join(", ")}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          )}
+
           {!isMultiOutcomeMarket && (
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -264,7 +264,8 @@ Respond in JSON format:
    */
   async verifyMediaClaim(
     evidenceData: {
-      encryptedMetadataBlobId?: string;
+      metadataBlobId?: string;
+      mediaBlobId?: string;
       marketType?: string;
       [key: string]: unknown;
     },
@@ -276,67 +277,86 @@ Respond in JSON format:
     );
 
     try {
-      // Extract metadata from blob (SEAL/Walrus skipped for now)
-      const metadataBlobId = evidenceData.encryptedMetadataBlobId;
+      // Fetch metadata from Walrus
+      const metadataBlobId = evidenceData.metadataBlobId;
       if (!metadataBlobId || typeof metadataBlobId !== "string") {
         throw new Error("Metadata blob ID is missing or invalid");
       }
-      logger.verbose(`   Metadata blob: ${metadataBlobId}`);
+      logger.verbose(`   Fetching metadata blob: ${metadataBlobId}`);
 
-      // For now, treat metadata as plain text (SEAL/Walrus skipped)
-      // If it's JSON, parse it; otherwise use it as-is
-      let decryptedMetadata: string;
-      try {
-        // Try to parse as JSON first
-        const parsed = JSON.parse(metadataBlobId);
-        decryptedMetadata =
-          typeof parsed === "string" ? parsed : JSON.stringify(parsed);
-      } catch {
-        // If not JSON, use as plain text
-        decryptedMetadata = metadataBlobId;
+      const metadataJson = await this.walrus.retrieve(metadataBlobId);
+      logger.verbose(
+        `   ${colors.green}Metadata fetched successfully${colors.reset}`
+      );
+      logger.verbose(
+        `   Metadata preview:\n${metadataJson.substring(0, 300)}...`
+      );
+
+      // Fetch image from Walrus
+      const mediaBlobId = evidenceData.mediaBlobId;
+      if (!mediaBlobId || typeof mediaBlobId !== "string") {
+        throw new Error("Media blob ID is missing or invalid");
       }
+      logger.verbose(`   Fetching media blob: ${mediaBlobId}`);
 
+      const imageData = await this.walrus.retrieve(mediaBlobId);
+      // Convert to base64 for GPT-4 Vision
+      const imageBase64 = Buffer.from(imageData).toString('base64');
       logger.verbose(
-        `   ${colors.green}Metadata loaded successfully${colors.reset}`
-      );
-      logger.verbose(
-        `   Metadata preview:\n${decryptedMetadata.substring(0, 300)}...`
+        `   ${colors.green}Image fetched and converted to base64${colors.reset}`
       );
 
-      // Build prompt for GPT-4 Vision (or regular GPT-4 with metadata analysis)
-      const prompt = `
-You are an expert AI-generated image detection system. Analyze the following metadata from an image and determine if the claim is TRUE or FALSE.
+      // Build prompt for GPT-4 Vision with both image and metadata
+      const textPrompt = `
+You are an expert AI-generated image detection system. Analyze both the image and its metadata to determine if the claim is TRUE or FALSE.
 
 CLAIM: ${claim}
 
 IMAGE METADATA:
-${decryptedMetadata}
+${metadataJson}
 
 ANALYSIS GUIDELINES:
-1. Look for EXIF data presence/absence (AI images often lack EXIF)
-2. Check for software tags indicating AI generation tools
-3. Analyze compression patterns (unusual compression may indicate AI)
-4. Review filename patterns for AI tool references
-5. Consider file size relative to resolution
-6. Evaluate suspicious patterns flagged in the metadata
+1. Visually inspect the image for AI generation artifacts (unnatural textures, inconsistent lighting, anatomical errors, etc.)
+2. Check EXIF data presence/absence (AI images often lack EXIF)
+3. Look for software tags indicating AI generation tools
+4. Analyze compression patterns (unusual compression may indicate AI)
+5. Review filename patterns for AI tool references
+6. Consider file size relative to resolution
+7. Look for typical AI generation patterns (smooth textures, repetitive elements, unusual backgrounds)
 
-Based on this metadata analysis, determine if the claim is TRUE or FALSE.
+Based on BOTH the visual analysis and metadata analysis, determine if the claim is TRUE or FALSE.
 
 Respond in JSON format:
 {
   "outcome": true/false,
   "confidence": 0.0-1.0,
-  "reasoning": "detailed technical explanation based on metadata analysis"
+  "reasoning": "detailed technical explanation based on both visual and metadata analysis"
 }
 `;
 
       logger.verbose(
-        `${colors.yellow}[MEDIA VERIFICATION] Sending to GPT-4...${colors.reset}`
+        `${colors.yellow}[MEDIA VERIFICATION] Sending to GPT-4 Vision...${colors.reset}`
       );
       const aiStart = Date.now();
       const response = await this.openai.chat.completions.create({
-        model: "gpt-4-turbo-preview",
-        messages: [{ role: "user", content: prompt }],
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: textPrompt,
+              },
+              {
+                type: "image_url",
+                image_url: {
+                  url: `data:image/jpeg;base64,${imageBase64}`,
+                },
+              },
+            ],
+          },
+        ],
         response_format: { type: "json_object" },
       });
       const aiTime = Date.now() - aiStart;

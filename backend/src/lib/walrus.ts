@@ -79,3 +79,19 @@ export async function getMarketCategory(
     return undefined;
   }
 }
+
+/**
+ * Parse evidence JSON from Walrus and extract all evidence data
+ */
+export async function getMarketEvidence(
+  walrusCid: string
+): Promise<any | undefined> {
+  try {
+    const evidenceJson = await retrieveFromWalrus(walrusCid);
+    const evidence = JSON.parse(evidenceJson);
+    return evidence;
+  } catch (error) {
+    console.error("Error fetching evidence from Walrus:", error);
+    return undefined;
+  }
+}

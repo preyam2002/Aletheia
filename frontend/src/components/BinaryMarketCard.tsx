@@ -22,7 +22,7 @@ import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { FeeBreakdown } from "@/components/ui/fee-breakdown";
 import { OracleReputationBadge } from "./OracleReputationBadge";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Image } from "lucide-react";
 import { PrivacyMode, getPrivacyBadge, formatTrader } from "@/lib/privacy";
 import { formatTimeRemaining } from "@/lib/marketUtils";
 import { CategoryBadge } from "./CategoryBadge";
@@ -616,6 +616,15 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
           <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
             <div className="flex gap-2 flex-wrap">
               <CategoryBadge categoryId={market.category} />
+              {market.mediaBlobId && (
+                <Badge
+                  variant="outline"
+                  className="text-xs border-purple-500/50 text-purple-400"
+                >
+                  <Image className="h-3 w-3 mr-1" />
+                  MEDIA
+                </Badge>
+              )}
               {privacyMode !== PrivacyMode.PUBLIC && (
                 <Badge
                   variant="outline"
