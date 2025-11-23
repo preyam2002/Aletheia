@@ -19,7 +19,6 @@ import {
   Gift,
   Activity,
   Users,
-  Scale,
   UserSearch,
   Rss,
 } from "lucide-react";
@@ -50,7 +49,7 @@ const navigation: NavigationItem[] = [
   { name: "Activity Feed", href: "/feed", icon: Rss },
   { name: "Traders", href: "/traders", icon: UserSearch },
   { name: "Social", href: "/social", icon: Users },
-  { name: "Resolutions", href: "/resolutions", icon: Scale },
+  // { name: "Resolutions", href: "/resolutions", icon: Scale }, // Removed from UI
   { name: "Leaderboard", href: "/leaderboard", icon: Trophy },
   // { name: "Analytics", href: "/analytics", icon: LineChart },
   // { name: "Referrals", href: "/referrals", icon: Gift },

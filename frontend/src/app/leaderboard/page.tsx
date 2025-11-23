@@ -37,6 +37,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useCurrentAccount } from "@mysten/dapp-kit";
 import { useToast } from "@/hooks/use-toast";
+import { useSuiNSBatch } from "@/hooks/useSuiNS";
 import Link from "next/link";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
@@ -84,6 +85,15 @@ export default function LeaderboardPage() {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [searchedProfile, setSearchedProfile] = useState<UserProfile | null>(null);
   const [searching, setSearching] = useState(false);
+
+  // Get all addresses for batch SuiNS resolution
+  const allAddresses = [
+    ...leaderboard.map(e => e.address),
+    ...trendingTraders.map(t => t.address),
+    ...(userProfile ? [userProfile.address] : []),
+    ...(searchedProfile ? [searchedProfile.address] : []),
+  ];
+  const { formatAddress: formatAddressWithSuiNS } = useSuiNSBatch(allAddresses);
 
   useEffect(() => {
     loadLeaderboardData();
@@ -203,7 +213,7 @@ export default function LeaderboardPage() {
   };
 
   const formatAddress = (address: string) => {
-    return `${address.slice(0, 6)}...${address.slice(-4)}`;
+    return formatAddressWithSuiNS(address, () => `${address.slice(0, 6)}...${address.slice(-4)}`);
   };
 
   const formatVolume = (volume: number) => {

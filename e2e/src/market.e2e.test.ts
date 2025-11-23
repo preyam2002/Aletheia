@@ -33,6 +33,7 @@ import {
   getAllMarketsFromAPI,
 } from "./utils/api-helpers";
 import { uploadToWalrus } from "./utils/walrus-helper";
+import { retryWithBackoff } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -206,8 +207,6 @@ async function testCreateMarket(): Promise<string> {
 
   // LMSR markets don't use treasuries - proceed directly to market creation
 
-  const tx = new Transaction();
-
   // Create LMSR market parameters
   const statement = "Bitcoin will reach $100,000 by end of 2024";
   const now = Date.now();
@@ -219,30 +218,67 @@ async function testCreateMarket(): Promise<string> {
   const liquidityParam = 1_000_000; // b parameter for liquidity (minimum: 0.001 SUI)
   const initialFunding = 10_000_000n; // 0.01 SUI for initial funding
 
-  // Split gas coin for initial funding
-  const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
+  // Execute transaction with retry - build fresh transaction on each retry to avoid lock conflicts
+  const result = await retryWithBackoff(async () => {
+    // Get fresh gas coins for each retry attempt to avoid lock conflicts
+    const gasCoins = await suiClient.getCoins({
+      owner: keypair.toSuiAddress(),
+      coinType: "0x2::sui::SUI",
+    });
 
-  // Create LMSR market
-  tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
-    arguments: [
-      tx.pure.string(statement),
-      tx.pure.u64(closeTime),
-      tx.pure.u64(resolveTime),
-      tx.pure.string(walrusCid),
-      tx.pure.u64(liquidityParam),
-      fundingCoin,
-    ],
-  });
+    if (gasCoins.data.length === 0) {
+      throw new Error("No gas coins available");
+    }
 
-  // Execute transaction
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-      showObjectChanges: true,
+    // Create a fresh transaction for each retry attempt
+    const tx = new Transaction();
+    
+    // Set gas budget to prevent timeout issues
+    tx.setGasBudget(50_000_000);
+
+    // Split gas coin for initial funding
+    const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
+
+    // Create LMSR market
+    tx.moveCall({
+      target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
+      arguments: [
+        tx.pure.string(statement),
+        tx.pure.u64(closeTime),
+        tx.pure.u64(resolveTime),
+        tx.pure.string(walrusCid),
+        tx.pure.u64(liquidityParam),
+        fundingCoin,
+      ],
+    });
+
+    return await suiClient.signAndExecuteTransaction({
+      signer: keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+        showObjectChanges: true,
+      },
+    });
+  }, {
+    retryableErrors: (error: unknown) => {
+      if (error instanceof Error) {
+        const message = error.message.toLowerCase();
+        // Retry on network errors and object lock conflicts (which can be transient)
+        return (
+          message.includes("504") ||
+          message.includes("timeout") ||
+          message.includes("gateway") ||
+          message.includes("503") ||
+          message.includes("502") ||
+          message.includes("network") ||
+          message.includes("already locked") ||
+          message.includes("object already locked") ||
+          message.includes("locked by a different transaction")
+        );
+      }
+      return false;
     },
   });
 
@@ -326,14 +362,16 @@ async function testBuyYes(marketId: string): Promise<void> {
     ],
   });
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-      showObjectChanges: true,
-    },
+  const result = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+        showObjectChanges: true,
+      },
+    });
   });
 
   await waitForTransaction(result.digest);
@@ -414,14 +452,16 @@ async function testBuyNo(marketId: string): Promise<void> {
     ],
   });
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-      showObjectChanges: true,
-    },
+  const result = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+        showObjectChanges: true,
+      },
+    });
   });
 
   await waitForTransaction(result.digest);
@@ -598,13 +638,15 @@ async function testRequestResolution(marketId: string): Promise<void> {
         ],
       });
 
-      const result = await suiClient.signAndExecuteTransaction({
-        signer: keypair,
-        transaction: tx,
-        options: {
-          showEffects: true,
-          showEvents: true,
-        },
+      const result = await retryWithBackoff(async () => {
+        return await suiClient.signAndExecuteTransaction({
+          signer: keypair,
+          transaction: tx,
+          options: {
+            showEffects: true,
+            showEvents: true,
+          },
+        });
       });
 
       await waitForTransaction(result.digest);
@@ -678,31 +720,89 @@ async function testResolveMarket(marketId: string): Promise<void> {
 
   console.log(`   🔑 Using Oracle capability: ${oracleCapId}`);
 
-  const tx = new Transaction();
+  // Add delay to ensure market object version is stable after request_resolution
+  console.log("   ⏳ Waiting 2 seconds for market object version to stabilize after resolution request...");
+  await new Promise((resolve) => setTimeout(resolve, 2000));
 
   // Resolve market as YES (outcome = 0 for YES, 1 for NO)
   const outcome = true; // Market resolves to YES
 
-  // Clock object ID is 0x6 (well-known shared object in Sui)
-  const CLOCK_OBJECT_ID = "0x6";
-  tx.moveCall({
-    target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
-    arguments: [
-      tx.object(marketId),
-      tx.object(CLOCK_OBJECT_ID), // Clock object
-      tx.pure.u64(outcome ? 0 : 1), // 0 = YES, 1 = NO
-      tx.object(oracleCapId),
-    ],
-  });
+  // Retry logic for version mismatches
+  let retries = 3;
+  let result;
+  let lastError: unknown = null;
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-    },
-  });
+  while (retries > 0) {
+    try {
+      // Fetch latest market object version before each attempt
+      await suiClient.getObject({
+        id: marketId,
+        options: { showContent: true },
+      });
+
+      const tx = new Transaction();
+
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
+        arguments: [
+          tx.object(marketId),
+          tx.object(CLOCK_OBJECT_ID), // Clock object
+          tx.pure.u64(outcome ? 0 : 1), // 0 = YES, 1 = NO
+          tx.object(oracleCapId),
+        ],
+      });
+
+      result = await retryWithBackoff(async () => {
+        return await suiClient.signAndExecuteTransaction({
+          signer: keypair,
+          transaction: tx,
+          options: {
+            showEffects: true,
+            showEvents: true,
+          },
+        });
+      });
+      break; // Success, exit retry loop
+    } catch (error: unknown) {
+      lastError = error;
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+
+      // Check if it's a version mismatch error
+      if (
+        errorMessage.includes("not available for consumption") ||
+        errorMessage.includes("current version")
+      ) {
+        retries--;
+        if (retries > 0) {
+          console.log(
+            `   ⚠️  Version mismatch detected, retrying... (${retries} attempts left)`
+          );
+          // Fetch the object again to get the latest version
+          await suiClient.getObject({
+            id: marketId,
+            options: { showContent: true },
+          });
+          // Longer delay before retry
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        } else {
+          throw error; // No more retries, throw the error
+        }
+      } else {
+        // Not a version mismatch error, throw immediately
+        throw error;
+      }
+    }
+  }
+
+  if (!result) {
+    throw (
+      lastError ||
+      new Error("Failed to execute resolve transaction after retries")
+    );
+  }
 
   await waitForTransaction(result.digest);
 
@@ -819,14 +919,16 @@ async function testRedeemWinnings(marketId: string): Promise<void> {
     arguments: [tx.object(marketId)],
   });
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-      showBalanceChanges: true,
-    },
+  const result = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+        showBalanceChanges: true,
+      },
+    });
   });
 
   await waitForTransaction(result.digest);
@@ -911,14 +1013,16 @@ async function testEarlyResolution(): Promise<void> {
     ],
   });
 
-  const createResult = await suiClient.signAndExecuteTransaction({
-    signer: keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-      showObjectChanges: true,
-    },
+  const createResult = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+        showObjectChanges: true,
+      },
+    });
   });
 
   await waitForTransaction(createResult.digest);
@@ -1009,13 +1113,15 @@ async function testEarlyResolution(): Promise<void> {
     ],
   });
 
-  const requestResult = await suiClient.signAndExecuteTransaction({
-    signer: keypair,
-    transaction: requestTx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-    },
+  const requestResult = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: keypair,
+      transaction: requestTx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+      },
+    });
   });
 
   await waitForTransaction(requestResult.digest);
@@ -1098,13 +1204,15 @@ async function testEarlyResolution(): Promise<void> {
 
     while (retries > 0) {
       try {
-        resolveResult = await suiClient.signAndExecuteTransaction({
-          signer: keypair,
-          transaction: resolveTx,
-          options: {
-            showEffects: true,
-            showEvents: true,
-          },
+        resolveResult = await retryWithBackoff(async () => {
+          return await suiClient.signAndExecuteTransaction({
+            signer: keypair,
+            transaction: resolveTx,
+            options: {
+              showEffects: true,
+              showEvents: true,
+            },
+          });
         });
         break; // Success, exit retry loop
       } catch (error: any) {
@@ -1510,6 +1618,11 @@ async function runE2ETests() {
       }
 
       await testRequestResolution(marketId);
+      
+      // Add delay after requesting resolution to allow object versions to stabilize
+      console.log("⏳ Waiting 2 seconds after resolution request for object versions to stabilize...");
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      
       // Test 6: Resolve market (oracle action)
       await testResolveMarket(marketId);
       // Test 7: Redeem winnings

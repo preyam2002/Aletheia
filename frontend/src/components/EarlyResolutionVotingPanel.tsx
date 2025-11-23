@@ -40,11 +40,25 @@ export function EarlyResolutionVotingPanel({ marketId }: EarlyResolutionVotingPa
   const { showToast } = useToast();
   const [earlyResolution, setEarlyResolution] = useState<EarlyResolution | null>(null);
   const [votes, setVotes] = useState<Vote[]>([]);
+  const [marketResolveTime, setMarketResolveTime] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchEarlyResolution();
+    fetchMarketDetails();
   }, [marketId]);
+
+  const fetchMarketDetails = async () => {
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/markets/${marketId}`);
+      if (response.ok) {
+        const data = await response.json();
+        setMarketResolveTime(data.resolveTime);
+      }
+    } catch (error) {
+      console.error("Error fetching market details:", error);
+    }
+  };
 
   const fetchEarlyResolution = async () => {
     try {
@@ -125,7 +139,7 @@ export function EarlyResolutionVotingPanel({ marketId }: EarlyResolutionVotingPa
       case 'voting':
         return <Badge variant="outline" className="gap-1"><Clock className="h-3 w-3" /> Voting</Badge>;
       case 'approved':
-        return <Badge className="gap-1 bg-green-500"><CheckCircle2 className="h-3 w-3" /> Approved</Badge>;
+        return <Badge className="gap-1 bg-chart-2"><CheckCircle2 className="h-3 w-3" /> Approved</Badge>;
       case 'rejected':
         return <Badge variant="destructive" className="gap-1"><XCircle className="h-3 w-3" /> Rejected</Badge>;
       default:
@@ -164,14 +178,14 @@ export function EarlyResolutionVotingPanel({ marketId }: EarlyResolutionVotingPa
         {/* Approval Stats */}
         <div className="grid grid-cols-3 gap-3">
           <div className="text-center">
-            <div className="flex items-center justify-center gap-1 text-green-500 mb-1">
+            <div className="flex items-center justify-center gap-1 text-chart-2 mb-1">
               <ThumbsUp className="h-4 w-4" />
               <span className="text-lg font-bold">{earlyResolution.approveVotes}</span>
             </div>
             <p className="text-xs text-muted-foreground">Approve</p>
           </div>
           <div className="text-center">
-            <div className="flex items-center justify-center gap-1 text-red-500 mb-1">
+            <div className="flex items-center justify-center gap-1 text-destructive mb-1">
               <ThumbsDown className="h-4 w-4" />
               <span className="text-lg font-bold">{earlyResolution.rejectVotes}</span>
             </div>
@@ -203,12 +217,28 @@ export function EarlyResolutionVotingPanel({ marketId }: EarlyResolutionVotingPa
         )}
 
         {/* Time Remaining */}
-        {earlyResolution.status === 'voting' && timeRemaining > 0 && (
+        {earlyResolution.status === 'voting' && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Clock className="h-4 w-4" />
-            <span>
-              {hoursRemaining}h {minutesRemaining}m remaining
-            </span>
+            {timeRemaining > 0 ? (
+              <span>
+                {hoursRemaining}h {minutesRemaining}m remaining
+              </span>
+            ) : (
+              <span>
+                {marketResolveTime ? (
+                  (() => {
+                    const resolutionTimeRemaining = Math.max(0, marketResolveTime - Date.now());
+                    const resMinutes = Math.floor(resolutionTimeRemaining / (1000 * 60));
+                    return resolutionTimeRemaining > 0 
+                      ? `Resolution in ${resMinutes} mins`
+                      : "Resolution pending...";
+                  })()
+                ) : (
+                  "Voting closed"
+                )}
+              </span>
+            )}
           </div>
         )}
 
@@ -236,13 +266,13 @@ export function EarlyResolutionVotingPanel({ marketId }: EarlyResolutionVotingPa
                   </div>
                   <div className="flex items-center gap-2">
                     {vote.vote === 'approve' && (
-                      <Badge variant="outline" className="gap-1 text-green-500 border-green-500">
+                      <Badge variant="outline" className="gap-1 text-chart-2 border-chart-2">
                         <ThumbsUp className="h-3 w-3" />
                         Approve
                       </Badge>
                     )}
                     {vote.vote === 'reject' && (
-                      <Badge variant="outline" className="gap-1 text-red-500 border-red-500">
+                      <Badge variant="outline" className="gap-1 text-destructive border-destructive">
                         <ThumbsDown className="h-3 w-3" />
                         Reject
                       </Badge>

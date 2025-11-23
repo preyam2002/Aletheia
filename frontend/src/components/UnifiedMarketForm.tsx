@@ -464,9 +464,9 @@ export function UnifiedMarketForm() {
 
           {/* Admin Success Indicator */}
           {isAdmin && (
-            <Alert className="border-green-500 bg-green-50 dark:bg-green-950">
-              <Shield className="h-4 w-4 text-green-600" />
-              <AlertDescription className="text-green-800 dark:text-green-200">
+            <Alert className="border-chart-2 bg-chart-2/10 dark:bg-chart-2/20">
+              <Shield className="h-4 w-4 text-chart-2" />
+              <AlertDescription className="text-chart-2">
                 <strong>Admin Access:</strong> You have permission to create markets.
               </AlertDescription>
             </Alert>

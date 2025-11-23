@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 import dotenv from "dotenv";
+import { getConfig } from "../utils/config";
+import { logger } from "../utils/logger";
 
 dotenv.config();
 
@@ -11,11 +13,11 @@ export class MongoDB {
 
   async connect(): Promise<void> {
     try {
-      const mongoUri =
-        process.env.MONGODB_URI || "mongodb://localhost:27017/aletheia";
+      const config = getConfig();
+      const mongoUri = config.mongodbUri;
       
-      console.log("📦 Connecting to MongoDB via Mongoose...");
-      console.log(`   URI: ${mongoUri.replace(/\/\/[^:]+:[^@]+@/, "//***:***@")}`); // Hide credentials in logs
+      logger.info("📦 Connecting to MongoDB via Mongoose...");
+      logger.verbose(`   URI: ${mongoUri.replace(/\/\/[^:]+:[^@]+@/, "//***:***@")}`); // Hide credentials in logs
       
       await mongoose.connect(mongoUri, {
         serverSelectionTimeoutMS: 5000, // Fail fast if server selection fails
@@ -31,13 +33,13 @@ export class MongoDB {
         });
       }
       
-      console.log("✅ Successfully connected to MongoDB!");
-      console.log(`   Database: ${mongoose.connection.db?.databaseName || "unknown"}`);
+      logger.info("✅ Successfully connected to MongoDB!");
+      logger.verbose(`   Database: ${mongoose.connection.db?.databaseName || "unknown"}`);
     } catch (e) {
-      console.error("❌ Error connecting to MongoDB:", e);
+      logger.error("❌ Error connecting to MongoDB:", e);
       if (e instanceof Error) {
-        console.error(`   Error message: ${e.message}`);
-        console.error(`   Make sure MongoDB is running and MONGODB_URI is correct`);
+        logger.error(`   Error message: ${e.message}`);
+        logger.error(`   Make sure MongoDB is running and MONGODB_URI is correct`);
       }
       throw e;
     }
@@ -46,9 +48,9 @@ export class MongoDB {
   async disconnect(): Promise<void> {
     try {
       await mongoose.disconnect();
-      console.log("📦 Disconnected from MongoDB");
+      logger.info("📦 Disconnected from MongoDB");
     } catch (e) {
-      console.error("❌ Error disconnecting from MongoDB:", e);
+      logger.error("❌ Error disconnecting from MongoDB:", e);
     }
   }
 

@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCurrentAccount } from '@mysten/dapp-kit';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { useSuiNS } from '@/hooks/useSuiNS';
 import { Logo } from '@/components/Logo';
 
 interface TraderProfile {
@@ -47,6 +48,7 @@ export default function ProfilePage() {
   const address = params.address as string;
   const account = useCurrentAccount();
   const { toast } = useToast();
+  const { formatAddress: formatAddressWithSuiNS } = useSuiNS(address);
 
   const [profile, setProfile] = useState<TraderProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,12 +65,13 @@ export default function ProfilePage() {
   // Set page title dynamically based on profile
   useEffect(() => {
     if (profile) {
-      const displayName = profile.username || `${address.slice(0, 6)}...${address.slice(-4)}`;
+      const fallbackName = `${address.slice(0, 6)}...${address.slice(-4)}`;
+      const displayName = profile.username || formatAddressWithSuiNS(() => fallbackName);
       document.title = `${displayName} | Aletheia`;
     } else {
       document.title = 'Trader Profile | Aletheia';
     }
-  }, [profile, address]);
+  }, [profile, address, formatAddressWithSuiNS]);
 
   const fetchProfile = async () => {
     try {
@@ -199,7 +202,8 @@ export default function ProfilePage() {
     );
   }
 
-  const displayName = profile.username || `${address.slice(0, 6)}...${address.slice(-4)}`;
+  const fallbackName = `${address.slice(0, 6)}...${address.slice(-4)}`;
+  const displayName = profile.username || formatAddressWithSuiNS(() => fallbackName);
   const isOwnProfile = account?.address === address;
 
   return (
@@ -237,7 +241,7 @@ export default function ProfilePage() {
                       )}
                     </div>
                     <p className="text-sm text-muted-foreground font-mono">
-                      {address.slice(0, 16)}...{address.slice(-16)}
+                      {formatAddressWithSuiNS(() => `${address.slice(0, 16)}...${address.slice(-16)}`)}
                     </p>
                     <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
                       <Calendar className="h-4 w-4" />

@@ -22,7 +22,7 @@ const routeTitles: Record<string, { title: string; subtitle?: string }> = {
   '/feed': { title: 'Activity Feed', subtitle: 'Recent market activity' },
   '/portfolio': { title: 'My Portfolio', subtitle: 'Track your positions and performance' },
   '/social': { title: 'Social', subtitle: 'Connect with other traders' },
-  '/resolutions': { title: 'Resolutions', subtitle: 'Market resolutions and outcomes' },
+  // '/resolutions': { title: 'Resolutions', subtitle: 'Market resolutions and outcomes' }, // Removed from UI
   '/leaderboard': { title: 'Leaderboard', subtitle: 'Top performers' },
   '/create-market': { title: 'Create Market', subtitle: 'Start a new prediction market' },
   '/earnings': { title: 'My Earnings', subtitle: 'View your earnings' },

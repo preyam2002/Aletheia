@@ -5,6 +5,7 @@ import Trade from '../models/Trade';
 import Market from '../models/Market';
 import ProbabilitySnapshot from '../models/ProbabilitySnapshot';
 import type { Document } from 'mongoose';
+import { getActualPositionValue } from '../lib/positionValue';
 
 interface PositionWithCurrentPrice extends Omit<IPosition, keyof Document> {
   currentPrice: number;
@@ -13,6 +14,10 @@ interface PositionWithCurrentPrice extends Omit<IPosition, keyof Document> {
 }
 
 const router = express.Router();
+
+// Configuration
+const SUI_RPC_URL = process.env.SUI_RPC_URL || 'https://fullnode.testnet.sui.io:443';
+const PACKAGE_ID = process.env.PACKAGE_ID || '';
 
 // Get user's portfolio with P/L calculations
 router.get('/', async (req, res) => {
@@ -90,7 +95,25 @@ router.get('/', async (req, res) => {
               ? position.totalCost / 1_000_000_000
               : position.totalCost;
 
-            const currentValue = sharesInSui * currentPrice;
+            // Get actual position value from on-chain calculation (cached)
+            let currentValue = sharesInSui * currentPrice; // Fallback to approximation
+
+            if (PACKAGE_ID && !market.isResolved) {
+              const outcomeIndex = position.outcomeIndex ?? (position.position === 'YES' ? 0 : 1);
+              const onChainValue = await getActualPositionValue(
+                SUI_RPC_URL,
+                position.marketId,
+                address as string,
+                outcomeIndex,
+                PACKAGE_ID
+              );
+
+              if (onChainValue && onChainValue.afterFee > 0) {
+                // Use actual on-chain value (convert from MIST to SUI)
+                currentValue = onChainValue.afterFee / 1_000_000_000;
+              }
+            }
+
             const unrealizedPnL = currentValue - totalCostInSui;
 
             const now = Date.now();
@@ -214,7 +237,87 @@ router.get('/:marketId', async (req, res) => {
       return pos;
     }) as typeof positions;
 
-    res.json({ positions });
+    // Add current prices and values (similar to main portfolio route)
+    const positionsWithValues = await Promise.all(
+      positions.map(async (position) => {
+        try {
+          const [market, latestProb] = await Promise.all([
+            Market.findOne({ marketId: position.marketId }).lean(),
+            ProbabilitySnapshot.findOne({ marketId: position.marketId })
+              .sort({ timestamp: -1 })
+              .lean(),
+          ]);
+
+          if (market && latestProb) {
+            let currentPrice = 0;
+
+            // Get current price based on market type
+            if (latestProb.probabilityYes !== undefined) {
+              // Binary market
+              currentPrice = position.position === 'YES'
+                ? latestProb.probabilityYes / 10000
+                : (10000 - latestProb.probabilityYes) / 10000;
+            } else if (latestProb.outcomeProbabilities && latestProb.outcomeProbabilities.length > 0) {
+              // Multi-outcome market
+              const outcomeIndex = position.outcomeIndex ?? 0;
+              if (outcomeIndex < latestProb.outcomeProbabilities.length) {
+                currentPrice = latestProb.outcomeProbabilities[outcomeIndex] / 10000;
+              } else {
+                currentPrice = 1 / (latestProb.outcomeCount || 2) / 10000;
+              }
+            }
+
+            const sharesInSui = position.shares;
+            const totalCostInSui = position.totalCost;
+
+            // Get actual position value from on-chain calculation (cached)
+            let currentValue = sharesInSui * currentPrice; // Fallback to approximation
+
+            if (PACKAGE_ID && !market.isResolved) {
+              const outcomeIndex = position.outcomeIndex ?? (position.position === 'YES' ? 0 : 1);
+              const onChainValue = await getActualPositionValue(
+                SUI_RPC_URL,
+                position.marketId,
+                address as string,
+                outcomeIndex,
+                PACKAGE_ID
+              );
+
+              if (onChainValue && onChainValue.afterFee > 0) {
+                // Use actual on-chain value (convert from MIST to SUI)
+                currentValue = onChainValue.afterFee / 1_000_000_000;
+              }
+            }
+
+            const unrealizedPnL = currentValue - totalCostInSui;
+
+            return {
+              ...position,
+              currentPrice,
+              currentValue,
+              unrealizedPnL,
+            };
+          }
+
+          return {
+            ...position,
+            currentPrice: 0,
+            currentValue: 0,
+            unrealizedPnL: 0,
+          };
+        } catch (error) {
+          console.error(`Error updating position ${position.marketId}:`, error);
+          return {
+            ...position,
+            currentPrice: 0,
+            currentValue: 0,
+            unrealizedPnL: 0,
+          };
+        }
+      })
+    );
+
+    res.json({ positions: positionsWithValues });
   } catch (error) {
     console.error('Error fetching position:', error);
     res.status(500).json({ error: 'Failed to fetch position' });

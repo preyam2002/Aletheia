@@ -22,12 +22,12 @@ export function LiquidityIndicator({
 
   const liquidityColor =
     liquidityLevel === "High"
-      ? "text-green-500"
-      : liquidityLevel === "Medium"
-      ? "text-yellow-500"
-      : liquidityLevel === "Low"
-      ? "text-orange-500"
-      : "text-red-500";
+      ? "text-chart-2"
+      : totalShares >= 1000
+      ? "text-highlight"
+      : totalShares >= 100
+      ? "text-chart-4"
+      : "text-destructive";
 
   return (
     <Badge variant="outline" className={`text-xs ${liquidityColor} ${className}`}>

@@ -56,6 +56,7 @@ router.get('/:marketId/probability', async (req, res) => {
     const snapshots = await ProbabilitySnapshot.find({
       marketId: req.params.marketId,
     })
+      .select('timestamp probabilityYes qYes qNo outcomeProbabilities outcomeCount')
       .sort({ timestamp: 1 })
       .limit(limit);
     res.json(snapshots);
@@ -69,7 +70,9 @@ router.get('/:marketId/probability/current', async (req, res) => {
   try {
     const latest = await ProbabilitySnapshot.findOne({
       marketId: req.params.marketId,
-    }).sort({ timestamp: -1 });
+    })
+      .select('timestamp probabilityYes qYes qNo outcomeProbabilities outcomeCount outcomeShares')
+      .sort({ timestamp: -1 });
 
     if (!latest) {
       return res.status(404).json({ error: 'No probability data found' });

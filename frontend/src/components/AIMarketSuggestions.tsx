@@ -310,11 +310,11 @@ export function AIMarketSuggestions({
 
             {suggestion.votes && (
               <div className="flex items-center gap-1 ml-auto">
-                <Badge variant="outline" className="gap-1 text-green-600 border-green-600/30">
+                <Badge variant="outline" className="gap-1 text-chart-2 border-chart-2/30">
                   <ThumbsUp className="h-3 w-3" />
                   {suggestion.votes.upvotes || 0}
                 </Badge>
-                <Badge variant="outline" className="gap-1 text-red-600 border-red-600/30">
+                <Badge variant="outline" className="gap-1 text-destructive border-destructive/30">
                   <ThumbsDown className="h-3 w-3" />
                   {suggestion.votes.downvotes || 0}
                 </Badge>
@@ -340,7 +340,7 @@ export function AIMarketSuggestions({
                   <Info className="h-3 w-3" />
                   AI Estimate
                 </p>
-                <p className="text-lg font-bold font-data text-purple-500">
+                <p className="text-lg font-bold font-data text-chart-5">
                   {formatProbability(suggestion.estimatedProbability)} YES
                 </p>
               </div>
@@ -377,7 +377,7 @@ export function AIMarketSuggestions({
           <TooltipTrigger asChild>
             <div className="mb-3 p-3 bg-muted/20 rounded cursor-help">
               <div className="flex items-start gap-2">
-                <Lightbulb className="h-4 w-4 text-yellow-500 mt-0.5 flex-shrink-0" />
+                <Lightbulb className="h-4 w-4 text-highlight mt-0.5 flex-shrink-0" />
                 <p className="text-xs text-muted-foreground">
                   {suggestion.reasoning}
                 </p>
@@ -468,7 +468,7 @@ export function AIMarketSuggestions({
                 onClick={() => copyToClipboard(suggestion.statement, index)}
               >
                 {copiedIndex === index ? (
-                  <Check className="h-4 w-4 text-green-500" />
+                  <Check className="h-4 w-4 text-chart-2" />
                 ) : (
                   <Copy className="h-4 w-4" />
                 )}
@@ -488,7 +488,7 @@ export function AIMarketSuggestions({
       <CardHeader>
         <div className="flex items-center justify-between mb-4">
           <CardTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-purple-500" />
+            <Sparkles className="h-5 w-5 text-chart-5" />
             AI Market Suggestions
           </CardTitle>
           <div className="flex items-center gap-2">

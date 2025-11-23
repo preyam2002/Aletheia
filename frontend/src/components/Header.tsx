@@ -1,33 +1,63 @@
-'use client';
+"use client";
 
-import { usePathname } from 'next/navigation';
-import { WalletButton } from '@/components/WalletButton';
+import { usePathname } from "next/navigation";
+import { WalletButton } from "@/components/WalletButton";
 
 // Route to title mapping
 const routeTitles: Record<string, { title: string; subtitle?: string }> = {
-  '/': { title: 'Markets', subtitle: 'Explore prediction markets' },
-  '/traders': { title: 'Traders', subtitle: 'Top traders and their performance' },
-  '/discover': { title: 'Discover', subtitle: 'Find new markets' },
-  '/feed': { title: 'Activity Feed', subtitle: 'Recent market activity' },
-  '/portfolio': { title: 'My Portfolio', subtitle: 'Track your positions and performance' },
-  '/social': { title: 'Social', subtitle: 'Connect with other traders' },
-  '/resolutions': { title: 'Resolutions', subtitle: 'Market resolutions and outcomes' },
-  '/leaderboard': { title: 'Leaderboard', subtitle: 'Top performers' },
-  '/create-market': { title: 'Create Market', subtitle: 'Start a new prediction market' },
-  '/earnings': { title: 'My Earnings', subtitle: 'View your earnings' },
-  // '/buy-sui': { title: 'Buy Tokens', subtitle: 'Purchase SUI tokens' }, // COMMENTED OUT - /buy-sui page temporarily disabled
-  '/admin': { title: 'Admin Panel', subtitle: 'Administrative controls' },
-  '/admin/dashboard': { title: 'Admin Dashboard', subtitle: 'System overview and controls' },
-  '/admin/resolutions': { title: 'Admin Resolutions', subtitle: 'Manage market resolutions' },
-  '/admin/oracles': { title: 'Admin Oracles', subtitle: 'Manage oracle accounts' },
-  '/graph/[marketId]': { title: 'Market Analysis', subtitle: 'Detailed market insights and charts' },
-  '/trader/[address]': { title: 'Trader Profile', subtitle: 'View trader statistics and activity' },
-  '/profile/[address]': { title: 'Profile', subtitle: 'User profile and trading history' },
+  "/": { title: "Markets", subtitle: "Explore prediction markets" },
+  "/traders": {
+    title: "Traders",
+    subtitle: "Top traders and their performance",
+  },
+  "/discover": { title: "Discover", subtitle: "Find new markets" },
+  "/feed": { title: "Activity Feed", subtitle: "Recent market activity" },
+  "/portfolio": {
+    title: "My Portfolio",
+    subtitle: "Track your positions and performance",
+  },
+  "/social": { title: "Social", subtitle: "Connect with other traders" },
+  // "/resolutions": {
+  //   title: "Resolutions",
+  //   subtitle: "Market resolutions and outcomes",
+  // }, // Removed from UI
+  "/leaderboard": { title: "Leaderboard", subtitle: "Top performers" },
+  "/create-market": {
+    title: "Create Market",
+    subtitle: "Start a new prediction market",
+  },
+  "/earnings": { title: "My Earnings", subtitle: "View your earnings" },
+  "/buy-sui": { title: "Buy Tokens", subtitle: "Purchase SUI tokens" },
+  "/admin": { title: "Admin Panel", subtitle: "Administrative controls" },
+  "/admin/dashboard": {
+    title: "Admin Dashboard",
+    subtitle: "System overview and controls",
+  },
+  "/admin/resolutions": {
+    title: "Admin Resolutions",
+    subtitle: "Manage market resolutions",
+  },
+  "/admin/oracles": {
+    title: "Admin Oracles",
+    subtitle: "Manage oracle accounts",
+  },
+  "/graph/[marketId]": {
+    title: "Market Analysis",
+    subtitle: "Detailed market insights and charts",
+  },
+  "/trader/[address]": {
+    title: "Trader Profile",
+    subtitle: "View trader statistics and activity",
+  },
+  "/profile/[address]": {
+    title: "Profile",
+    subtitle: "User profile and trading history",
+  },
 };
 
 export function Header() {
   const pathname = usePathname();
-  const showHeader = pathname !== '/landing';
+  const showHeader = pathname !== "/landing";
 
   if (!showHeader) {
     return null;
@@ -35,18 +65,18 @@ export function Header() {
 
   // Get title from route mapping, handling dynamic routes
   let routeInfo = routeTitles[pathname];
-  
+
   // Handle dynamic routes
   if (!routeInfo) {
-    if (pathname.startsWith('/graph/')) {
-      routeInfo = routeTitles['/graph/[marketId]'];
-    } else if (pathname.startsWith('/trader/')) {
-      routeInfo = routeTitles['/trader/[address]'];
-    } else if (pathname.startsWith('/profile/')) {
-      routeInfo = routeTitles['/profile/[address]'];
+    if (pathname.startsWith("/graph/")) {
+      routeInfo = routeTitles["/graph/[marketId]"];
+    } else if (pathname.startsWith("/trader/")) {
+      routeInfo = routeTitles["/trader/[address]"];
+    } else if (pathname.startsWith("/profile/")) {
+      routeInfo = routeTitles["/profile/[address]"];
     }
   }
-  
+
   const displayTitle = routeInfo?.title;
   const displaySubtitle = routeInfo?.subtitle;
 

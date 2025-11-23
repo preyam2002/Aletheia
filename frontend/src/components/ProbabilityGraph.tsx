@@ -1,12 +1,22 @@
-'use client';
+"use client";
 
-import { useEffect, useRef, useState } from 'react';
-import { useProbabilityHistory, ProbabilitySnapshot } from '@/hooks/useProbabilityHistory';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Spinner } from '@/components/ui/spinner';
-import { Badge } from '@/components/ui/badge';
-import { TrendingUp, TrendingDown, Activity } from 'lucide-react';
-import { createChart, ColorType, IChartApi, ISeriesApi, Time, AreaSeries } from 'lightweight-charts';
+import { useEffect, useRef, useState } from "react";
+import {
+  useProbabilityHistory,
+  ProbabilitySnapshot,
+} from "@/hooks/useProbabilityHistory";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
+import { Badge } from "@/components/ui/badge";
+import { TrendingUp, TrendingDown, Activity } from "lucide-react";
+import {
+  createChart,
+  ColorType,
+  IChartApi,
+  ISeriesApi,
+  Time,
+  AreaSeries,
+} from "lightweight-charts";
 
 interface ProbabilityGraphProps {
   marketId: string;
@@ -17,17 +27,34 @@ interface ProbabilityGraphProps {
   outcomeCount?: number; // For multi-outcome markets
 }
 
-export function ProbabilityGraph({ marketId, data: externalData, loading: externalLoading, error: externalError, outcomes, outcomeCount }: ProbabilityGraphProps) {
-  const { data: internalData, loading: internalLoading, error: internalError } = useProbabilityHistory(marketId, 100);
+export function ProbabilityGraph({
+  marketId,
+  data: externalData,
+  loading: externalLoading,
+  error: externalError,
+  outcomes,
+  outcomeCount,
+}: ProbabilityGraphProps) {
+  // Use external data from parent component (graph page).
+  // Only fetch internally if no data is provided (standalone usage).
+  const shouldUseFallback = !externalData && externalLoading === undefined;
+
+  const {
+    data: internalData,
+    loading: internalLoading,
+    error: internalError,
+  } = useProbabilityHistory(marketId, 100);
 
   const data = externalData || internalData;
-  const loading = externalLoading !== undefined ? externalLoading : internalLoading;
-  const error = externalError !== undefined ? externalError : internalError;
+  const loading =
+    externalLoading !== undefined ? externalLoading : (shouldUseFallback ? internalLoading : false);
+  const error = externalError !== undefined ? externalError : (shouldUseFallback ? internalError : null);
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const yesSeriesRef = useRef<ISeriesApi<"Area"> | null>(null);
   const noSeriesRef = useRef<ISeriesApi<"Area"> | null>(null);
   const outcomeSeriesRefs = useRef<Map<number, ISeriesApi<"Area">>>(new Map());
+  const lastUpdateLengthRef = useRef<number>(0);
 
   // Detect if this is a multi-outcome market
   const isMultiOutcome = (outcomeCount && outcomeCount > 2) || 
@@ -63,7 +90,7 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
   }
 
   const getVolatility = () => {
-    if (data.length < 10) return { level: 'Low', color: 'text-green-500' };
+    if (data.length < 10) return { level: "Low", color: "text-green-500" };
 
     let totalChange = 0;
     for (let i = 1; i < data.length; i++) {
@@ -84,9 +111,9 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
     }
     const avgChange = totalChange / (data.length - 1);
 
-    if (avgChange > 500) return { level: 'High', color: 'text-red-500' };
-    if (avgChange > 200) return { level: 'Medium', color: 'text-yellow-500' };
-    return { level: 'Low', color: 'text-green-500' };
+    if (avgChange > 500) return { level: "High", color: "text-red-500" };
+    if (avgChange > 200) return { level: "Medium", color: "text-yellow-500" };
+    return { level: "Low", color: "text-green-500" };
   };
 
   const volatility = getVolatility();
@@ -109,22 +136,22 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
     // Initialize chart
     const chart = createChart(chartContainerRef.current, {
       layout: {
-        background: { type: ColorType.Solid, color: 'transparent' },
-        textColor: '#9ca3af', // text-muted-foreground
+        background: { type: ColorType.Solid, color: "transparent" },
+        textColor: "#9ca3af", // text-muted-foreground
       },
       grid: {
-        vertLines: { color: 'rgba(255, 255, 255, 0.1)' },
-        horzLines: { color: 'rgba(255, 255, 255, 0.1)' },
+        vertLines: { color: "rgba(255, 255, 255, 0.1)" },
+        horzLines: { color: "rgba(255, 255, 255, 0.1)" },
       },
       width: chartContainerRef.current.clientWidth,
       height: 350,
       timeScale: {
         timeVisible: true,
         secondsVisible: false,
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+        borderColor: "rgba(255, 255, 255, 0.1)",
       },
       rightPriceScale: {
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+        borderColor: "rgba(255, 255, 255, 0.1)",
         scaleMargins: {
           top: 0.1,
           bottom: 0.1,
@@ -133,7 +160,7 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
       crosshair: {
         vertLine: {
           width: 1,
-          color: 'rgba(255, 255, 255, 0.4)',
+          color: "rgba(255, 255, 255, 0.4)",
           style: 0,
         },
         horzLine: {
@@ -172,7 +199,7 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
           bottomColor: color.bottom,
           lineWidth: 2,
           priceFormat: {
-            type: 'price',
+            type: "price",
             precision: 2,
             minMove: 0.01,
           },
@@ -182,12 +209,12 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
     } else {
       // Binary market: YES and NO series
       const yesSeries = chart.addSeries(AreaSeries, {
-        lineColor: '#10b981',
-        topColor: 'rgba(16, 185, 129, 0.4)',
-        bottomColor: 'rgba(16, 185, 129, 0.0)',
+        lineColor: "#10b981",
+        topColor: "rgba(16, 185, 129, 0.4)",
+        bottomColor: "rgba(16, 185, 129, 0.0)",
         lineWidth: 2,
         priceFormat: {
-          type: 'price',
+          type: "price",
           precision: 2,
           minMove: 0.01,
         },
@@ -195,12 +222,12 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
       yesSeriesRef.current = yesSeries;
 
       const noSeries = chart.addSeries(AreaSeries, {
-        lineColor: '#ef4444',
-        topColor: 'rgba(239, 68, 68, 0.4)',
-        bottomColor: 'rgba(239, 68, 68, 0.0)',
+        lineColor: "#ef4444",
+        topColor: "rgba(239, 68, 68, 0.4)",
+        bottomColor: "rgba(239, 68, 68, 0.0)",
         lineWidth: 2,
         priceFormat: {
-          type: 'price',
+          type: "price",
           precision: 2,
           minMove: 0.01,
         },
@@ -230,14 +257,14 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
             const series = outcomeSeriesRefs.current.get(i);
             if (series) {
               const seriesData = param.seriesData.get(series);
-              outcomeValues[i] = seriesData && 'value' in seriesData ? (seriesData.value as number) : 0;
+              outcomeValues[i] = seriesData && "value" in seriesData ? (seriesData.value as number) : 0;
             }
           }
 
           const date = new Date((param.time as number) * 1000);
           const timeStr = date.toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
+            hour: "2-digit",
+            minute: "2-digit",
           });
 
           const tooltipWidth = 200;
@@ -247,15 +274,15 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
           let y = param.point.y as any;
 
           if (x + tooltipWidth > chartContainerRef.current!.clientWidth) {
-              x = x - tooltipWidth - 20;
+            x = x - tooltipWidth - 20;
           } else {
-              x = x + 20;
+            x = x + 20;
           }
 
           if (y + tooltipHeight > chartContainerRef.current!.clientHeight) {
-              y = y - tooltipHeight - 20;
+            y = y - tooltipHeight - 20;
           } else {
-              y = y + 20;
+            y = y + 20;
           }
           
           y = Math.max(0, Math.min(y, chartContainerRef.current!.clientHeight - tooltipHeight));
@@ -272,13 +299,13 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
           const yesData = param.seriesData.get(yesSeriesRef.current!);
           const noData = param.seriesData.get(noSeriesRef.current!);
           
-          const yesValue = yesData && 'value' in yesData ? (yesData.value as number) : 0;
-          const noValue = noData && 'value' in noData ? (noData.value as number) : 0;
+          const yesValue = yesData && "value" in yesData ? (yesData.value as number) : 0;
+          const noValue = noData && "value" in noData ? (noData.value as number) : 0;
 
           const date = new Date((param.time as number) * 1000);
           const timeStr = date.toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
+            hour: "2-digit",
+            minute: "2-digit",
           });
 
           const tooltipWidth = 200;
@@ -288,15 +315,15 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
           let y = param.point.y as any;
 
           if (x + tooltipWidth > chartContainerRef.current!.clientWidth) {
-              x = x - tooltipWidth - 20;
+            x = x - tooltipWidth - 20;
           } else {
-              x = x + 20;
+            x = x + 20;
           }
 
           if (y + tooltipHeight > chartContainerRef.current!.clientHeight) {
-              y = y - tooltipHeight - 20;
+            y = y - tooltipHeight - 20;
           } else {
-              y = y + 20;
+            y = y + 20;
           }
           
           y = Math.max(0, Math.min(y, chartContainerRef.current!.clientHeight - tooltipHeight));
@@ -320,10 +347,10 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
       }
     };
 
-    window.addEventListener('resize', handleResize);
+    window.addEventListener("resize", handleResize);
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener("resize", handleResize);
       chart.remove();
     };
   }, [outcomeCount, outcomes]);
@@ -332,58 +359,157 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
   useEffect(() => {
     if (data.length === 0) return;
 
-    // Sort data by timestamp ascending
-    const sortedData = [...data].sort((a, b) => a.timestamp - b.timestamp);
-
     const isMultiOutcomeMarket = (outcomeCount && outcomeCount > 2) || 
-      (sortedData.length > 0 && sortedData[0].outcomeProbabilities && sortedData[0].outcomeProbabilities.length > 2);
-    const numOutcomes = outcomeCount || (sortedData.length > 0 && sortedData[0].outcomeCount) || 
-      (sortedData.length > 0 && sortedData[0].outcomeProbabilities?.length) || 2;
+      (data.length > 0 && data[0].outcomeProbabilities && data[0].outcomeProbabilities.length > 2);
+    const numOutcomes = outcomeCount || (data.length > 0 && data[0].outcomeCount) || 
+      (data.length > 0 && data[0].outcomeProbabilities?.length) || 2;
 
     if (isMultiOutcomeMarket && numOutcomes > 2) {
       // Multi-outcome market: update all outcome series
+      const sortedData = [...data].sort((a, b) => a.timestamp - b.timestamp);
+      
       for (let i = 0; i < numOutcomes; i++) {
         const series = outcomeSeriesRefs.current.get(i);
         if (series) {
           const outcomeData = sortedData
-            .filter(d => d.outcomeProbabilities && d.outcomeProbabilities.length > i)
-            .map(d => ({
-              time: Math.floor(d.timestamp / 1000) as Time,
-              value: (d.outcomeProbabilities![i] || 0) / 100,
-            }))
+            .map((d) => {
+              const probs = d.outcomeProbabilities || [];
+              if (probs.length <= i || probs[i] === undefined || probs[i] === null || isNaN(probs[i])) {
+                return null;
+              }
+              const value = probs[i] / 100;
+              if (isNaN(value) || !isFinite(value)) {
+                return null;
+              }
+              return {
+                time: Math.floor(d.timestamp / 1000) as Time,
+                value: value,
+              };
+            })
+            .filter((v): v is { time: Time; value: number } => v !== null)
             .filter((v, idx, arr) => idx === 0 || v.time !== arr[idx - 1].time);
           
-          series.setData(outcomeData);
+              if (outcomeData.length > 0) {
+            series.setData(outcomeData);
+          }
         }
       }
+      
+      lastUpdateLengthRef.current = data.length;
     } else {
-      // Binary market: update YES and NO series
+      // Binary market
       if (!yesSeriesRef.current || !noSeriesRef.current) return;
 
+      const isInitialLoad = lastUpdateLengthRef.current === 0;
+      const newPointsCount = data.length - lastUpdateLengthRef.current;
+
+    if (isInitialLoad || newPointsCount >= data.length * 0.5) {
+      // For initial load or large changes (50%+ new data), do a full refresh
+      // Sort data by timestamp ascending
+      const sortedData = [...data].sort((a, b) => a.timestamp - b.timestamp);
+
       const yesData = sortedData
-        .filter(d => d.probabilityYes !== undefined)
-        .map(d => ({
-          time: Math.floor(d.timestamp / 1000) as Time,
-          value: (d.probabilityYes || 0) / 100,
-        }))
-        .filter((v, i, a) => i === 0 || v.time !== a[i - 1].time);
+        .map((d) => {
+          const probYes = d.probabilityYes;
+          if (probYes === undefined || probYes === null || isNaN(probYes)) {
+            return null;
+          }
+          const value = probYes / 100;
+          if (isNaN(value) || !isFinite(value)) {
+            return null;
+          }
+          return {
+            time: Math.floor(d.timestamp / 1000) as Time,
+            value: value,
+          };
+        })
+        .filter((v): v is { time: Time; value: number } => v !== null);
 
       const noData = sortedData
-        .filter(d => d.probabilityYes !== undefined)
-        .map(d => ({
-          time: Math.floor(d.timestamp / 1000) as Time,
-          value: (10000 - (d.probabilityYes || 0)) / 100,
-        }))
-        .filter((v, i, a) => i === 0 || v.time !== a[i - 1].time);
+        .map((d) => {
+          const probYes = d.probabilityYes;
+          if (probYes === undefined || probYes === null || isNaN(probYes)) {
+            return null;
+          }
+          const value = (10000 - probYes) / 100;
+          if (isNaN(value) || !isFinite(value)) {
+            return null;
+          }
+          return {
+            time: Math.floor(d.timestamp / 1000) as Time,
+            value: value,
+          };
+        })
+        .filter((v): v is { time: Time; value: number } => v !== null);
 
-      yesSeriesRef.current.setData(yesData);
-      noSeriesRef.current.setData(noData);
+      // Deduplicate by time
+      const uniqueYesData = yesData.filter(
+        (v, i, a) => i === 0 || v.time !== a[i - 1].time
+      );
+      const uniqueNoData = noData.filter(
+        (v, i, a) => i === 0 || v.time !== a[i - 1].time
+      );
+
+      // Full data replacement
+      if (uniqueYesData.length > 0) {
+        yesSeriesRef.current.setData(uniqueYesData);
+      }
+      if (uniqueNoData.length > 0) {
+        noSeriesRef.current.setData(uniqueNoData);
+      }
+    } else if (newPointsCount > 0) {
+      // For small updates, add only new data points incrementally
+      const newData = data.slice(lastUpdateLengthRef.current);
+
+      const newYesPoints = newData
+        .map((d) => {
+          const probYes = d.probabilityYes;
+          if (probYes === undefined || probYes === null || isNaN(probYes)) {
+            return null;
+          }
+          const value = probYes / 100;
+          if (isNaN(value) || !isFinite(value)) {
+            return null;
+          }
+          return {
+            time: Math.floor(d.timestamp / 1000) as Time,
+            value: value,
+          };
+        })
+        .filter((v): v is { time: Time; value: number } => v !== null);
+
+      const newNoPoints = newData
+        .map((d) => {
+          const probYes = d.probabilityYes;
+          if (probYes === undefined || probYes === null || isNaN(probYes)) {
+            return null;
+          }
+          const value = (10000 - probYes) / 100;
+          if (isNaN(value) || !isFinite(value)) {
+            return null;
+          }
+          return {
+            time: Math.floor(d.timestamp / 1000) as Time,
+            value: value,
+          };
+        })
+        .filter((v): v is { time: Time; value: number } => v !== null);
+
+      // Add new points only
+      if (newYesPoints.length > 0) {
+        yesSeriesRef.current.update(newYesPoints[0]);
+      }
+      if (newNoPoints.length > 0) {
+        noSeriesRef.current.update(newNoPoints[0]);
+      }
+      }
+      
+      lastUpdateLengthRef.current = data.length;
     }
-    
+
     if (chartRef.current) {
-        chartRef.current.timeScale().fitContent();
+      chartRef.current.timeScale().fitContent();
     }
-
   }, [data, outcomeCount]);
 
   if (loading && data.length === 0) {
@@ -423,18 +549,24 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div className="flex items-center gap-2">
             <Activity className="h-5 w-5 text-primary" />
-            <CardTitle className="text-lg md:text-xl">Probability History</CardTitle>
+            <CardTitle className="text-lg md:text-xl">
+              Probability History
+            </CardTitle>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             {change !== 0 && (
-              <Badge variant={change > 0 ? "default" : "destructive"} className="gap-1.5 px-3 py-1">
+              <Badge
+                variant={change > 0 ? "default" : "destructive"}
+                className="gap-1.5 px-3 py-1"
+              >
                 {change > 0 ? (
                   <TrendingUp className="h-3.5 w-3.5" />
                 ) : (
                   <TrendingDown className="h-3.5 w-3.5" />
                 )}
                 <span className="font-data">
-                  {change > 0 ? '+' : ''}{changePercent.toFixed(2)}%
+                  {change > 0 ? "+" : ""}
+                  {changePercent.toFixed(2)}%
                 </span>
               </Badge>
             )}
@@ -447,65 +579,67 @@ export function ProbabilityGraph({ marketId, data: externalData, loading: extern
       </CardHeader>
       <CardContent>
         <div className="relative">
-            <div ref={chartContainerRef} className="w-full h-[350px]" />
-            {tooltip && tooltip.visible && (
-                <div
-                    className="absolute z-10 glassmorphic p-3 border border-border/50 shadow-2xl rounded-lg backdrop-blur-md pointer-events-none"
-                    style={{
-                        left: tooltip.x,
-                        top: tooltip.y,
-                        minWidth: '180px',
-                    }}
-                >
-                    <p className="text-sm font-semibold mb-2 text-primary">{tooltip.time}</p>
-                    <div className="space-y-1.5">
-                        {tooltip.outcomeValues !== undefined ? (
-                          // Multi-outcome tooltip
-                          Object.entries(tooltip.outcomeValues).map(([idx, value]) => {
-                            const outcomeIndex = parseInt(idx);
-                            const outcomeName = outcomes && outcomes[outcomeIndex] ? outcomes[outcomeIndex] : `Outcome ${outcomeIndex + 1}`;
-                            const colors = ['bg-green-500', 'bg-red-500', 'bg-blue-500', 'bg-amber-500', 'bg-purple-500', 'bg-pink-500', 'bg-cyan-500', 'bg-lime-500', 'bg-orange-500', 'bg-indigo-500'];
-                            const textColors = ['text-green-500', 'text-red-500', 'text-blue-500', 'text-amber-500', 'text-purple-500', 'text-pink-500', 'text-cyan-500', 'text-lime-500', 'text-orange-500', 'text-indigo-500'];
-                            const colorClass = colors[outcomeIndex % colors.length];
-                            const textColorClass = textColors[outcomeIndex % textColors.length];
-                            return (
-                              <div key={idx} className="flex items-center justify-between gap-4">
-                                <div className="flex items-center gap-2">
-                                  <div className={`w-2 h-2 rounded-full ${colorClass}`} />
-                                  <span className="text-xs text-muted-foreground">{outcomeName}</span>
-                                </div>
-                                <span className={`text-sm font-bold font-data ${textColorClass}`}>
-                                  {value.toFixed(2)}%
-                                </span>
-                              </div>
-                            );
-                          })
-                        ) : (
-                          // Binary market tooltip
-                          <>
-                            <div className="flex items-center justify-between gap-4">
-                              <div className="flex items-center gap-2">
-                                <div className="w-2 h-2 rounded-full bg-green-500" />
-                                <span className="text-xs text-muted-foreground">YES</span>
-                              </div>
-                              <span className="text-sm font-bold text-green-500 font-data">
-                                {tooltip.yesValue?.toFixed(2) || '0.00'}%
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-4">
-                              <div className="flex items-center gap-2">
-                                <div className="w-2 h-2 rounded-full bg-red-500" />
-                                <span className="text-xs text-muted-foreground">NO</span>
-                              </div>
-                              <span className="text-sm font-bold text-red-500 font-data">
-                                {tooltip.noValue?.toFixed(2) || '0.00'}%
-                              </span>
-                            </div>
-                          </>
-                        )}
+          <div ref={chartContainerRef} className="w-full h-[350px]" />
+          {tooltip && tooltip.visible && (
+            <div
+              className="absolute z-10 glassmorphic p-3 border border-border/50 shadow-2xl rounded-lg backdrop-blur-md pointer-events-none"
+              style={{
+                left: tooltip.x,
+                top: tooltip.y,
+                minWidth: "180px",
+              }}
+            >
+              <p className="text-sm font-semibold mb-2 text-primary">
+                {tooltip.time}
+              </p>
+              <div className="space-y-1.5">
+                {tooltip.outcomeValues !== undefined ? (
+                  // Multi-outcome tooltip
+                  Object.entries(tooltip.outcomeValues).map(([idx, value]) => {
+                    const outcomeIndex = parseInt(idx);
+                    const outcomeName = outcomes && outcomes[outcomeIndex] ? outcomes[outcomeIndex] : `Outcome ${outcomeIndex + 1}`;
+                    const colors = ['bg-green-500', 'bg-red-500', 'bg-blue-500', 'bg-amber-500', 'bg-purple-500', 'bg-pink-500', 'bg-cyan-500', 'bg-lime-500', 'bg-orange-500', 'bg-indigo-500'];
+                    const textColors = ['text-green-500', 'text-red-500', 'text-blue-500', 'text-amber-500', 'text-purple-500', 'text-pink-500', 'text-cyan-500', 'text-lime-500', 'text-orange-500', 'text-indigo-500'];
+                    const colorClass = colors[outcomeIndex % colors.length];
+                    const textColorClass = textColors[outcomeIndex % textColors.length];
+                    return (
+                      <div key={idx} className="flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-2">
+                          <div className={`w-2 h-2 rounded-full ${colorClass}`} />
+                          <span className="text-xs text-muted-foreground">{outcomeName}</span>
+                        </div>
+                        <span className={`text-sm font-bold font-data ${textColorClass}`}>
+                          {value.toFixed(2)}%
+                        </span>
+                      </div>
+                    );
+                  })
+                ) : (
+                  // Binary market tooltip
+                  <>
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full bg-green-500" />
+                        <span className="text-xs text-muted-foreground">YES</span>
+                      </div>
+                      <span className="text-sm font-bold text-green-500 font-data">
+                        {tooltip.yesValue?.toFixed(2) || "0.00"}%
+                      </span>
                     </div>
-                </div>
-            )}
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full bg-red-500" />
+                        <span className="text-xs text-muted-foreground">NO</span>
+                      </div>
+                      <span className="text-sm font-bold text-red-500 font-data">
+                        {tooltip.noValue?.toFixed(2) || "0.00"}%
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </div>
         <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
           <span>{data.length} data points</span>

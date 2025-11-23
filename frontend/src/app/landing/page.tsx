@@ -239,16 +239,6 @@ export default function LandingPage() {
             className="border-4 border-foreground bg-background p-6 mb-6 max-w-3xl mx-auto animate-slide-in-left delay-400"
           >
             <p className="text-xl md:text-2xl brutalist-mono uppercase leading-relaxed">
-              FROM ANCIENT GREEK
-              {/* <span
-                className="bg-foreground text-background px-1 greek-text"
-                lang="el"
-              >
-                ἀλήθεια
-              </span>{" "}
-              (ALḖTHEIA):
-              <br /> */}
-              <br />
               <span className="border-b-4 border-foreground inline-block mt-2">
                 &ldquo;UN-CONCEALMENT&rdquo;
               </span>{" "}
@@ -862,10 +852,10 @@ export default function LandingPage() {
             >
               <div className="grid md:grid-cols-2 gap-8 mb-8">
                 <motion.div
-                  className="p-8  border-2 border-success/30"
+                  className="p-8  border-2 border-foreground/30"
                   whileHover={{
                     scale: 1.03,
-                    borderColor: "rgba(34, 197, 94, 0.5)",
+                    borderColor: "hsl(var(--foreground))",
                   }}
                   transition={{ type: "spring", stiffness: 300, damping: 20 }}
                 >
@@ -908,10 +898,10 @@ export default function LandingPage() {
                 </motion.div>
 
                 <motion.div
-                  className="p-8  border-2 border-destructive/30"
+                  className="p-8  border-2 border-foreground/30"
                   whileHover={{
                     scale: 1.03,
-                    borderColor: "rgba(239, 68, 68, 0.5)",
+                    borderColor: "hsl(var(--foreground))",
                   }}
                   transition={{ type: "spring", stiffness: 300, damping: 20 }}
                 >

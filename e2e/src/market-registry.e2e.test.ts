@@ -12,7 +12,7 @@ import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
-import { waitForTransaction, extractMarketId } from "./utils/test-helpers";
+import { waitForTransaction, extractMarketId, retryWithBackoff } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -123,14 +123,16 @@ async function createAndRegisterMarket(registryId: string): Promise<string> {
     ],
   });
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-      showObjectChanges: true,
-    },
+  const result = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+        showObjectChanges: true,
+      },
+    });
   });
 
   await waitForTransaction(suiClient, result.digest);
@@ -155,13 +157,15 @@ async function createAndRegisterMarket(registryId: string): Promise<string> {
   });
 
   try {
-    const registerResult = await suiClient.signAndExecuteTransaction({
-      signer: keypair,
-      transaction: registerTx,
-      options: {
-        showEffects: true,
-        showEvents: true,
-      },
+    const registerResult = await retryWithBackoff(async () => {
+      return await suiClient.signAndExecuteTransaction({
+        signer: keypair,
+        transaction: registerTx,
+        options: {
+          showEffects: true,
+          showEvents: true,
+        },
+      });
     });
 
     await waitForTransaction(suiClient, registerResult.digest);
@@ -224,30 +228,85 @@ async function markMarketResolved(
 ): Promise<void> {
   console.log("✅ Step 4: Marking market as resolved in registry...");
 
-  const tx = new Transaction();
+  // Add delay to ensure registry object version is stable after previous operations
+  console.log("   ⏳ Waiting 2 seconds for registry object version to stabilize...");
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+
+  let tx = new Transaction();
   tx.moveCall({
     target: `${PACKAGE_ID}::registry::mark_resolved`,
     arguments: [tx.object(registryId), tx.pure.id(marketId)],
   });
 
-  try {
-    const result = await suiClient.signAndExecuteTransaction({
-      signer: keypair,
-      transaction: tx,
-      options: {
-        showEffects: true,
-        showEvents: true,
-      },
-    });
+  // Retry logic for version mismatches
+  let retries = 3;
+  let lastError: unknown = null;
 
-    await waitForTransaction(suiClient, result.digest);
-    console.log(`   ✅ Market marked as resolved\n`);
-  } catch (error) {
-    console.log(
-      `   ⚠️  Mark resolved may have failed: ${
-        error instanceof Error ? error.message : "Unknown"
-      }\n`
-    );
+  while (retries > 0) {
+    try {
+      // Fetch latest object version before each attempt to avoid version mismatch
+      await suiClient.getObject({
+        id: registryId,
+        options: { showContent: true },
+      });
+
+      const result = await retryWithBackoff(async () => {
+        return await suiClient.signAndExecuteTransaction({
+          signer: keypair,
+          transaction: tx,
+          options: {
+            showEffects: true,
+            showEvents: true,
+          },
+        });
+      });
+
+      await waitForTransaction(suiClient, result.digest);
+      console.log(`   ✅ Market marked as resolved\n`);
+      return; // Success!
+    } catch (error: unknown) {
+      lastError = error;
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+
+      // Check if it's a version mismatch error
+      if (
+        errorMessage.includes("not available for consumption") ||
+        errorMessage.includes("current version")
+      ) {
+        retries--;
+        if (retries > 0) {
+          console.log(
+            `   ⚠️  Version mismatch detected, retrying... (${retries} attempts left)`
+          );
+          // Fetch the object again to get the latest version
+          await suiClient.getObject({
+            id: registryId,
+            options: { showContent: true },
+          });
+          // Longer delay before retry to allow version to stabilize
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          // Rebuild the transaction with fresh object reference
+          tx = new Transaction();
+          tx.moveCall({
+            target: `${PACKAGE_ID}::registry::mark_resolved`,
+            arguments: [tx.object(registryId), tx.pure.id(marketId)],
+          });
+        } else {
+          // No more retries, log and continue (test can still pass)
+          console.log(
+            `   ⚠️  Mark resolved failed after retries: ${errorMessage}\n`
+          );
+          return;
+        }
+      } else {
+        // Not a version mismatch error, log and continue
+        console.log(
+          `   ⚠️  Mark resolved failed: ${errorMessage}\n`
+        );
+        return;
+      }
+    }
   }
 }
 
@@ -279,17 +338,23 @@ async function resolveMarketAndUpdateRegistry(
     ],
   });
 
-  const resolveResult = await suiClient.signAndExecuteTransaction({
-    signer: keypair,
-    transaction: resolveTx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-    },
+  const resolveResult = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: keypair,
+      transaction: resolveTx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+      },
+    });
   });
 
   await waitForTransaction(suiClient, resolveResult.digest);
   console.log(`   ✅ Market resolved\n`);
+
+  // Add delay to ensure registry object version is stable after resolution
+  console.log("   ⏳ Waiting 2 seconds for registry to stabilize after resolution...");
+  await new Promise((resolve) => setTimeout(resolve, 2000));
 
   // Mark as resolved in registry
   await markMarketResolved(registryId, marketId);

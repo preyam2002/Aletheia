@@ -12,6 +12,7 @@ import { Transaction } from "@mysten/sui/transactions";
 import { getOrCreateSessionKey } from "./sessionKeyStorage";
 
 const PACKAGE_ID = process.env.NEXT_PUBLIC_PACKAGE_ID!;
+const COMMENT_REGISTRY_ID = process.env.NEXT_PUBLIC_COMMENT_REGISTRY_ID!;
 const WALRUS_PUBLISHER =
   process.env.NEXT_PUBLIC_WALRUS_PUBLISHER_URL ||
   process.env.NEXT_PUBLIC_WALRUS_PUBLISHER ||
@@ -108,18 +109,73 @@ async function fetchFromWalrus(blobId: string): Promise<Uint8Array> {
 // ===== Encryption =====
 
 /**
- * Encrypt a comment with SEAL for identity-based access control
+ * Extract comment ID from transaction result
+ * Looks for CommentPosted event or created EncryptedComment object
+ */
+function extractCommentId(result: any): string | null {
+  // Try to find CommentPosted event
+  if (result.events) {
+    for (const event of result.events) {
+      if (
+        event.type?.includes("CommentPosted") ||
+        event.type?.includes("encrypted_comments::CommentPosted")
+      ) {
+        const parsedJson = event.parsedJson as any;
+        if (parsedJson?.comment_id) {
+          return typeof parsedJson.comment_id === "string"
+            ? parsedJson.comment_id
+            : (parsedJson.comment_id as any)?.id ||
+                String(parsedJson.comment_id);
+        }
+      }
+    }
+  }
+
+  // Try to find created EncryptedComment object
+  if (result.objectChanges) {
+    for (const change of result.objectChanges) {
+      if (
+        change.type === "created" &&
+        change.objectType?.includes("EncryptedComment")
+      ) {
+        return change.objectId;
+      }
+    }
+  }
+
+  // Try effects.created
+  if (result.effects?.created) {
+    for (const created of result.effects.created) {
+      if (
+        created.reference?.objectId &&
+        typeof created.owner === "object" &&
+        created.owner !== null &&
+        "Shared" in created.owner
+      ) {
+        // Check if it's an EncryptedComment by looking at the transaction
+        // For now, return the first shared object (likely the comment)
+        return created.reference.objectId;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Encrypt a comment with SEAL using the registry ID
+ * This uses COMMENT_REGISTRY_ID as the encryption ID (exists before encryption)
  *
  * @param plaintext - The comment text
+ * @param registryId - The comment registry ID (COMMENT_REGISTRY_ID)
  * @param marketId - The market this comment belongs to
- * @param unlockPrice - Price in MIST (0 for free)
  * @param suiClient - Sui client instance
  * @returns Encrypted data to upload to Walrus
  */
 export async function encryptComment(
   plaintext: string,
+  registryId: string,
   marketId: string,
-  unlockPrice: number,
   suiClient: SuiClient
 ): Promise<{ encryptedObject: Uint8Array; metadata: any }> {
   // Import SEAL SDK
@@ -142,34 +198,27 @@ export async function encryptComment(
       verifyKeyServers: false,
     });
 
-    // NOTE: We cannot encrypt with the comment ID because the comment doesn't exist yet.
-    // This is a limitation - we'll need to either:
-    // 1. Create comment first, then encrypt (requires flow change)
-    // 2. Use deterministic ID based on predictable values
-    // 3. Store encryption ID on-chain and use it in seal_approve
-    // For now, using temp ID - this will cause decryption to fail unless we fix the flow
-    // Generate a temporary ID (32 bytes) - we'll use this for encryption
-    const tempIdBytes = new Uint8Array(32);
-    const timestamp = BigInt(Date.now());
-    const timestampView = new DataView(tempIdBytes.buffer, 0, 8);
-    timestampView.setBigUint64(0, timestamp, false);
-    crypto.getRandomValues(tempIdBytes.subarray(8));
-
-    // Convert tempIdBytes to hex string for use as ID
-    const tempId = bytesToHex(tempIdBytes);
+    // Use the registry ID for encryption (registry exists before encryption)
+    // Convert registryId to bytes for encryption
+    const registryIdBytes = hexToBytes(registryId);
+    if (registryIdBytes.length !== 32) {
+      throw new Error(
+        `Invalid registry ID length: ${registryIdBytes.length}, expected 32`
+      );
+    }
 
     // Prepare plaintext for encryption
     const plaintextBytes = new TextEncoder().encode(plaintext);
     const aad = new TextEncoder().encode(`aletheia:comment:${marketId}`);
 
-    // Encrypt with SEAL
+    // Encrypt with SEAL using registryId
     // Use threshold 1 for testnet, 2+ for mainnet
     const threshold = NETWORK === "mainnet" ? 2 : 1;
 
     const result = await sealClient.encrypt({
       threshold,
       packageId: PACKAGE_ID,
-      id: tempId, // Use hex string as ID
+      id: registryId, // Use registry ID (hex string) - exists before encryption
       data: plaintextBytes,
       aad,
     });
@@ -178,10 +227,9 @@ export async function encryptComment(
       encryptedObject: result.encryptedObject,
       metadata: {
         marketId,
-        unlockPrice,
+        registryId,
         timestamp: Date.now(),
         packageId: PACKAGE_ID,
-        tempId,
       },
     };
   } catch (error) {
@@ -195,52 +243,62 @@ export async function encryptComment(
 }
 
 /**
- * Post an encrypted comment to the blockchain and Walrus
+ * Post a comment with unencrypted, preview and premium content
  *
- * @param plaintext - The comment text
+ * @param unencryptedContent - Always-visible unencrypted content (plaintext, supports markdown)
+ * @param premiumContent - Optional paid content (encrypted if unlockPrice > 0)
  * @param marketId - The market this comment belongs to
- * @param unlockPrice - Price in MIST (0 for free)
+ * @param unlockPrice - Price in MIST (0 for free comment)
  * @param suiClient - Sui client instance
  * @param signAndExecute - Function to sign and execute transaction
+ * @param userAddress - User's address (for deterministic ID generation)
  * @returns Comment ID and transaction digest
  */
 export async function postEncryptedComment(
-  plaintext: string,
+  unencryptedContent: string,
   marketId: string,
   unlockPrice: number,
   suiClient: SuiClient,
-  signAndExecute: (tx: Transaction) => Promise<any>
-): Promise<{ digest: string }> {
-  let walrusCid: string;
-
-  // Only encrypt if this is a paid comment (unlockPrice > 0)
-  if (unlockPrice > 0) {
-    // 1. Encrypt with SEAL for paid comments
-    const { encryptedObject } = await encryptComment(
-      plaintext,
-      marketId,
-      unlockPrice,
-      suiClient
+  signAndExecute: (tx: Transaction) => Promise<any>,
+  userAddress?: string,
+  premiumContent?: string
+): Promise<{ digest: string; commentId?: string }> {
+  if (!COMMENT_REGISTRY_ID) {
+    throw new Error(
+      "COMMENT_REGISTRY_ID not configured. Please set NEXT_PUBLIC_COMMENT_REGISTRY_ID in environment variables."
     );
-
-    // 2. Upload encrypted data to Walrus
-    walrusCid = await uploadToWalrus(encryptedObject);
-  } else {
-    // For free comments, just upload plaintext to Walrus
-    // Convert string to Uint8Array for uploadToWalrus
-    const plaintextBytes = new TextEncoder().encode(plaintext);
-    walrusCid = await uploadToWalrus(plaintextBytes);
   }
 
-  // 3. Post to blockchain
+  // Upload unencrypted content as plaintext (always visible)
+  const unencryptedBytes = new TextEncoder().encode(unencryptedContent);
+  const unencryptedCid = await uploadToWalrus(unencryptedBytes);
+
+  // For backward compatibility, use unencrypted content as preview too
+  const previewCid = unencryptedCid;
+
+  // For premium content: upload placeholder if price is 0, or encrypted if price > 0
+  let premiumCid: string;
+  if (!premiumContent || unlockPrice === 0) {
+    // No premium content or free comment - use empty string
+    premiumCid = "";
+  } else {
+    // Paid premium content - upload plaintext first (will be replaced with encrypted version)
+    const premiumBytes = new TextEncoder().encode(premiumContent);
+    premiumCid = await uploadToWalrus(premiumBytes);
+  }
+
+  // Create comment on blockchain with unencrypted, preview and premium CIDs
   const tx = new Transaction();
   const now = Date.now();
 
   tx.moveCall({
     target: `${PACKAGE_ID}::encrypted_comments::post_encrypted_comment`,
     arguments: [
+      tx.object(COMMENT_REGISTRY_ID), // Registry object
       tx.pure.id(marketId),
-      tx.pure.string(walrusCid),
+      tx.pure.string(unencryptedCid), // unencrypted_walrus_cid
+      tx.pure.string(previewCid), // preview_walrus_cid (for backward compatibility)
+      tx.pure.string(premiumCid), // walrus_cid (premium content)
       tx.pure.u64(unlockPrice),
       tx.pure.u64(now),
     ],
@@ -252,8 +310,53 @@ export async function postEncryptedComment(
     throw new Error("Transaction failed: no digest returned");
   }
 
+  // Extract commentId from transaction result
+  const commentId = extractCommentId(result);
+
+  // For paid premium content: Encrypt with registry ID (exists before encryption) and update walrus_cid
+  if (premiumContent && unlockPrice > 0 && commentId) {
+    try {
+      // Encrypt premium content with COMMENT_REGISTRY_ID (exists before encryption, like Lumora pattern)
+      const { encryptedObject } = await encryptComment(
+        premiumContent,
+        COMMENT_REGISTRY_ID, // Use registry ID instead of comment ID
+        marketId,
+        suiClient
+      );
+
+      // Upload encrypted premium data (creates new CID)
+      const encryptedCid = await uploadToWalrus(encryptedObject);
+
+      // Update comment's walrus_cid with encrypted version
+      const updateTx = new Transaction();
+      updateTx.moveCall({
+        target: `${PACKAGE_ID}::encrypted_comments::update_walrus_cid`,
+        arguments: [
+          updateTx.object(commentId),
+          updateTx.pure.string(encryptedCid),
+        ],
+      });
+
+      await signAndExecute(updateTx);
+      console.log(
+        "✅ Premium content encrypted with registry ID:",
+        COMMENT_REGISTRY_ID
+      );
+      console.log("✅ Updated walrus_cid to encrypted version");
+    } catch (error) {
+      console.error("Error encrypting/updating premium content:", error);
+      // Continue anyway - comment is created with preview, just premium not encrypted
+      throw new Error(
+        `Comment created but premium encryption failed: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`
+      );
+    }
+  }
+
   return {
     digest: result.digest,
+    commentId: commentId || undefined,
   };
 }
 
@@ -312,81 +415,29 @@ export async function decryptComment(
   // The seal_approve() function will check if user is author or in purchasers list
   // If access is denied, SEAL will reject the request with a clear error message
 
+  if (!COMMENT_REGISTRY_ID) {
+    throw new Error(
+      "COMMENT_REGISTRY_ID not configured. Please set NEXT_PUBLIC_COMMENT_REGISTRY_ID in environment variables."
+    );
+  }
+
   // 3. Prepare IDs for seal_approve transaction
   const packageIdBytes = hexToBytes(PACKAGE_ID);
   if (!packageIdBytes || packageIdBytes.length !== 32) {
     throw new Error("Invalid package ID");
   }
 
-  const commentIdBytes = hexToBytes(commentId);
-  if (!commentIdBytes || commentIdBytes.length !== 32) {
-    throw new Error("Invalid comment ID");
+  // Use COMMENT_REGISTRY_ID for encryption/decryption (exists before encryption, like Lumora pattern)
+  // The comment was encrypted with COMMENT_REGISTRY_ID, so we use it for seal_approve
+  const registryIdBytes = hexToBytes(COMMENT_REGISTRY_ID);
+  if (registryIdBytes.length !== 32) {
+    throw new Error(
+      `Invalid registry ID length: ${registryIdBytes.length}, expected 32`
+    );
   }
 
   try {
-    // 4. Parse encrypted object FIRST to get the encryption ID
-    // The encrypted object contains the ID that was used during encryption
-    // We need to use this ID for seal_approve() to match what was used during encryption
-    const { EncryptedObject } = seal;
-    let encryptedObj: any;
-    let encryptionId: string;
-    let encryptionIdBytes: Uint8Array;
-
-    try {
-      encryptedObj = EncryptedObject.parse(encryptedBytes);
-      encryptionId = encryptedObj.id;
-      console.log("Encryption ID from encrypted object:", encryptionId);
-      console.log("Comment ID:", commentId);
-
-      // Convert encryption ID to bytes using the same method as Lumora
-      // Use fromHex from @mysten/bcs for proper conversion
-      const { fromHex } = await import("@mysten/bcs");
-      if (typeof encryptionId === "string") {
-        // Remove 0x prefix if present, then convert to bytes
-        const cleanId = encryptionId.startsWith("0x")
-          ? encryptionId.slice(2)
-          : encryptionId;
-        // Pad to 64 hex chars (32 bytes) if needed
-        const paddedId = cleanId.padStart(64, "0");
-        encryptionIdBytes = fromHex(paddedId);
-      } else {
-        encryptionIdBytes = new Uint8Array(encryptionId);
-      }
-
-      if (encryptionIdBytes.length !== 32) {
-        throw new Error(
-          `Invalid encryption ID length: ${encryptionIdBytes.length}, expected 32`
-        );
-      }
-
-      // Check if IDs match
-      if (
-        encryptionId !== commentId &&
-        !encryptionId.includes(commentId.replace("0x", "")) &&
-        !commentId.includes(encryptionId.replace("0x", ""))
-      ) {
-        console.warn(
-          "ID mismatch detected! Encryption ID:",
-          encryptionId,
-          "Comment ID:",
-          commentId
-        );
-        console.warn(
-          "Using encryption ID for seal_approve() to match what was used during encryption."
-        );
-        console.warn(
-          "NOTE: This may fail if the Move contract enforces comment ID matching."
-        );
-      }
-    } catch (error) {
-      console.error("Error parsing encrypted object:", error);
-      // Fallback to comment ID if parsing fails
-      encryptionId = commentId;
-      encryptionIdBytes = commentIdBytes;
-      console.warn("Falling back to comment ID for seal_approve()");
-    }
-
-    // 5. Get or create SessionKey for authentication (cached to avoid repeated signing)
+    // 4. Get or create SessionKey for authentication (cached to avoid repeated signing)
     if (!signPersonalMessage) {
       throw new Error(
         "Personal message signing is required for SEAL decryption. Please provide a signPersonalMessage function."
@@ -418,25 +469,23 @@ export async function decryptComment(
     }
 
     // 6. Create a transaction that calls seal_approve() for key server verification
-    // IMPORTANT: Use the encryption ID (not comment ID) for the seal_approve() call
-    // to match what was used during encryption. The key servers need this ID to derive keys.
-    // However, the Move contract may still verify access using the comment object.
+    // Use COMMENT_REGISTRY_ID (which was used for encryption) and registry for access verification
     const { Transaction } = await import("@mysten/sui/transactions");
     const tx = new Transaction();
 
-    // Call seal_approve() - use encryption ID to match what was used during encryption
-    // The id parameter format: [32 bytes package ID][32 bytes encryption ID]
-    // Convert to number array like Lumora does
+    // Call seal_approve() - use COMMENT_REGISTRY_ID (which matches what was used during encryption)
+    // The id parameter format: [32 bytes package ID][32 bytes registry ID]
     const fullSealId = new Uint8Array(64);
     fullSealId.set(packageIdBytes, 0);
-    fullSealId.set(encryptionIdBytes, 32);
+    fullSealId.set(registryIdBytes, 32);
     const fullSealIdArray = Array.from(fullSealId);
 
     tx.moveCall({
       target: `${PACKAGE_ID}::encrypted_comments::seal_approve`,
       arguments: [
         tx.pure.vector("u8", fullSealIdArray),
-        tx.object(commentId), // Still pass comment object for access verification
+        tx.object(COMMENT_REGISTRY_ID), // Registry object
+        tx.pure.id(commentId), // Comment ID for registry lookup
       ],
     });
 
@@ -494,7 +543,7 @@ export async function decryptComment(
       console.log("Encrypted bytes length:", encryptedBytes.length);
       console.log("Session key:", sessionKey ? "present" : "missing");
       console.log("Tx bytes length:", txBytes.length);
-      console.log("Encryption ID:", encryptionId);
+      console.log("Comment ID:", commentId);
 
       plaintextBytes = await sealClient.decrypt({
         data: encryptedBytes,
@@ -543,13 +592,9 @@ export async function decryptComment(
       }
 
       // Check for specific error patterns
-      if (
-        errorMsg.includes("ID mismatch") ||
-        errorMsg.includes("id") ||
-        (encryptionId && encryptionId !== commentId)
-      ) {
+      if (errorMsg.includes("ID mismatch") || errorMsg.includes("id")) {
         throw new Error(
-          `ID mismatch error: The comment was encrypted with ID "${encryptionId}" but the comment ID is "${commentId}". This is a known issue - the comment needs to be re-encrypted with the correct comment ID.`
+          `ID mismatch error: The comment was encrypted with registry ID "${COMMENT_REGISTRY_ID}" but there may be a mismatch. Please ensure the comment was encrypted with the correct registry ID.`
         );
       }
 
@@ -653,15 +698,53 @@ export async function purchaseCommentAccess(
   unlockPrice: number,
   signAndExecute: (tx: Transaction) => Promise<any>
 ): Promise<string> {
+  if (!COMMENT_REGISTRY_ID) {
+    throw new Error(
+      "COMMENT_REGISTRY_ID not configured. Please set NEXT_PUBLIC_COMMENT_REGISTRY_ID in environment variables."
+    );
+  }
+
+  // Validate and convert unlockPrice to integer
+  const priceMist = Math.floor(Number(unlockPrice));
+  if (!priceMist || priceMist <= 0) {
+    throw new Error(
+      `Invalid unlock price: ${unlockPrice}. Must be a positive integer in MIST.`
+    );
+  }
+
+  // Validate commentId format
+  if (
+    !commentId ||
+    typeof commentId !== "string" ||
+    !commentId.startsWith("0x")
+  ) {
+    throw new Error(
+      `Invalid comment ID: ${commentId}. Must be a valid Sui object ID.`
+    );
+  }
+
+  console.log("Purchase access:", {
+    commentId,
+    priceMist,
+    registryId: COMMENT_REGISTRY_ID,
+  });
+
   const tx = new Transaction();
 
-  // Split coins for payment - unlockPrice is already in MIST
-  const [paymentCoin] = tx.splitCoins(tx.gas, [unlockPrice]);
+  // Split coins for payment - priceMist is already in MIST
+  const [paymentCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(priceMist)]);
 
-  // Purchase access
+  // Set gas budget to prevent automatic budget calculation issues
+  tx.setGasBudget(20_000_000); // 0.02 SUI
+
+  // Purchase access (updates both comment and registry)
   tx.moveCall({
     target: `${PACKAGE_ID}::encrypted_comments::purchase_access`,
-    arguments: [tx.object(commentId), paymentCoin],
+    arguments: [
+      tx.object(COMMENT_REGISTRY_ID), // Registry object
+      tx.object(commentId), // Comment object
+      paymentCoin,
+    ],
   });
 
   const result = await signAndExecute(tx);
@@ -684,11 +767,20 @@ export async function getFreeAccess(
   commentId: string,
   signAndExecute: (tx: Transaction) => Promise<any>
 ): Promise<string> {
+  if (!COMMENT_REGISTRY_ID) {
+    throw new Error(
+      "COMMENT_REGISTRY_ID not configured. Please set NEXT_PUBLIC_COMMENT_REGISTRY_ID in environment variables."
+    );
+  }
+
   const tx = new Transaction();
 
   tx.moveCall({
     target: `${PACKAGE_ID}::encrypted_comments::free_access`,
-    arguments: [tx.object(commentId)],
+    arguments: [
+      tx.object(COMMENT_REGISTRY_ID), // Registry object
+      tx.object(commentId), // Comment object
+    ],
   });
 
   const result = await signAndExecute(tx);

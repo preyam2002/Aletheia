@@ -97,7 +97,7 @@ export async function getOracleReputationId(
         const value = (fieldData.data.content as { fields: Record<string, unknown> }).fields.value as string;
         return value;
       }
-    } catch (error) {
+    } catch {
       // Oracle not found in registry - this is expected for unregistered oracles
       // Return null instead of throwing
       return null;

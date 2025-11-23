@@ -118,3 +118,62 @@ export async function queryEventsFromChain(
   }
 }
 
+/**
+ * Retry a function with exponential backoff for network errors
+ */
+export async function retryWithBackoff<T>(
+  fn: () => Promise<T>,
+  options: {
+    maxRetries?: number;
+    initialDelay?: number;
+    maxDelay?: number;
+    retryableErrors?: (error: unknown) => boolean;
+  } = {}
+): Promise<T> {
+  const {
+    maxRetries = 5,
+    initialDelay = 1000,
+    maxDelay = 30000,
+    retryableErrors = (error: unknown) => {
+      if (error instanceof Error) {
+        const message = error.message.toLowerCase();
+        return (
+          message.includes("504") ||
+          message.includes("timeout") ||
+          message.includes("gateway") ||
+          message.includes("503") ||
+          message.includes("502") ||
+          message.includes("network")
+        );
+      }
+      return false;
+    },
+  } = options;
+
+  let lastError: unknown;
+  let delay = initialDelay;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+
+      if (attempt === maxRetries || !retryableErrors(error)) {
+        throw error;
+      }
+
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      console.log(
+        `   ⚠️  Retry attempt ${attempt + 1}/${maxRetries} after ${delay}ms: ${errorMessage.substring(0, 100)}`
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      delay = Math.min(delay * 2, maxDelay);
+    }
+  }
+
+  throw lastError;
+}
+

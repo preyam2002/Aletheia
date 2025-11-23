@@ -51,6 +51,12 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
   );
   const [userYesShares, setUserYesShares] = useState<number>(0);
   const [userNoShares, setUserNoShares] = useState<number>(0);
+  const [userYesValue, setUserYesValue] = useState<number>(0);
+  const [userNoValue, setUserNoValue] = useState<number>(0);
+  const [userYesPnL, setUserYesPnL] = useState<number>(0);
+  const [userNoPnL, setUserNoPnL] = useState<number>(0);
+  const [userYesCost, setUserYesCost] = useState<number>(0);
+  const [userNoCost, setUserNoCost] = useState<number>(0);
   const [isLoadingPosition, setIsLoadingPosition] = useState(false);
   const [isCheckingShares, setIsCheckingShares] = useState(false);
   const [sharesError, setSharesError] = useState<string | null>(null);
@@ -132,6 +138,12 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
         // Shares are already in SUI (converted by backend API)
         setUserYesShares(yesPosition?.shares || 0);
         setUserNoShares(noPosition?.shares || 0);
+        setUserYesValue(yesPosition?.currentValue || 0);
+        setUserNoValue(noPosition?.currentValue || 0);
+        setUserYesPnL(yesPosition?.unrealizedPnL || 0);
+        setUserNoPnL(noPosition?.unrealizedPnL || 0);
+        setUserYesCost(yesPosition?.totalCost || 0);
+        setUserNoCost(noPosition?.totalCost || 0);
       } catch (error) {
         console.error("Error fetching user position:", error);
         setUserYesShares(0);
@@ -543,12 +555,12 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
       : "Very Low";
   const liquidityColor =
     liquidityLevel === "High"
-      ? "text-green-500"
-      : liquidityLevel === "Medium"
-      ? "text-yellow-500"
-      : liquidityLevel === "Low"
-      ? "text-orange-500"
-      : "text-red-500";
+      ? "text-chart-2"
+      : totalShares >= 1000
+      ? "text-highlight"
+      : totalShares >= 100
+      ? "text-chart-4"
+      : "text-destructive";
 
 
   // Get privacy info
@@ -596,7 +608,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
       className="cursor-pointer h-full"
     >
       <Card
-        className="glassmorphic hover:border-primary/30 transition-all duration-300 overflow-visible relative group h-full flex flex-col !bg-background/60"
+        className="glassmorphic hover:border-foreground/30 transition-all duration-300 overflow-visible relative group h-full flex flex-col !bg-background/60"
         onClick={handleCardClick}
       >
         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
@@ -701,8 +713,8 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
               )}
 
               {sharesError && !isCheckingShares && (
-                <div className="bg-red-900/20 border border-red-700/50 rounded-lg p-4 text-center space-y-2">
-                  <p className="text-sm text-red-400">
+                <div className="bg-destructive/20 border border-foreground/50 rounded-lg p-4 text-center space-y-2">
+                  <p className="text-sm text-destructive">
                     Error checking shares: {sharesError}
                   </p>
                   <Button
@@ -788,36 +800,40 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                       </p>
                       <div className="grid grid-cols-2 gap-3 text-sm">
                         {userYesShares > 0 && (
-                          <div className="p-2 bg-green-500/10 border border-green-500/30 rounded">
+                          <div className="p-2 bg-chart-2/10 border border-foreground/30 rounded">
                             <div className="flex items-center justify-between mb-1">
                               <span className="text-muted-foreground">
                                 YES:
                               </span>
-                              <span className="font-semibold text-green-400">
-                                {formatSuiAmount(
-                                  userYesShares * (probabilityYes / 100)
-                                )}{" "}
-                                SUI
+                              <span className="font-semibold text-chart-2">
+                                {formatSuiAmount(userYesValue)} SUI
                               </span>
                             </div>
-                            <div className="text-xs text-muted-foreground">
-                              {formatSuiAmount(userYesShares)} shares
+                            <div className="flex justify-between text-xs">
+                              <span className="text-muted-foreground">
+                                {formatSuiAmount(userYesShares)} shares
+                              </span>
+                              <span className={userYesPnL >= 0 ? "text-green-500" : "text-red-500"}>
+                                {userYesPnL >= 0 ? "+" : ""}{formatSuiAmount(userYesPnL)}
+                              </span>
                             </div>
                           </div>
                         )}
                         {userNoShares > 0 && (
-                          <div className="p-2 bg-red-500/10 border border-red-500/30 rounded">
+                          <div className="p-2 bg-destructive/10 border border-foreground/30 rounded">
                             <div className="flex items-center justify-between mb-1">
                               <span className="text-muted-foreground">NO:</span>
-                              <span className="font-semibold text-red-400">
-                                {formatSuiAmount(
-                                  userNoShares * (probabilityNo / 100)
-                                )}{" "}
-                                SUI
+                              <span className="font-semibold text-destructive">
+                                {formatSuiAmount(userNoValue)} SUI
                               </span>
                             </div>
-                            <div className="text-xs text-muted-foreground">
-                              {formatSuiAmount(userNoShares)} shares
+                            <div className="flex justify-between text-xs">
+                              <span className="text-muted-foreground">
+                                {formatSuiAmount(userNoShares)} shares
+                              </span>
+                              <span className={userNoPnL >= 0 ? "text-green-500" : "text-red-500"}>
+                                {userNoPnL >= 0 ? "+" : ""}{formatSuiAmount(userNoPnL)}
+                              </span>
                             </div>
                           </div>
                         )}
@@ -843,7 +859,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                             variant={sellingSide ? "default" : "secondary"}
                             disabled={userYesShares === 0}
                             className={`flex-1 min-h-12 text-base ${
-                              sellingSide ? "bg-red-600 hover:bg-red-700" : ""
+                              sellingSide ? "bg-destructive hover:bg-destructive/90" : ""
                             }`}
                           >
                             YES ({formatSuiAmount(userYesShares)})
@@ -853,7 +869,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                             variant={!sellingSide ? "default" : "secondary"}
                             disabled={userNoShares === 0}
                             className={`flex-1 min-h-12 text-base ${
-                              !sellingSide ? "bg-red-600 hover:bg-red-700" : ""
+                              !sellingSide ? "bg-destructive hover:bg-destructive/90" : ""
                             }`}
                           >
                             NO ({formatSuiAmount(userNoShares)})
@@ -874,7 +890,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                           <Button
                             onClick={handleSell}
                             disabled={!account || !sellAmount || isSelling}
-                            className="min-h-12 px-6 bg-red-600 hover:bg-red-700"
+                            className="min-h-12 px-6 bg-destructive hover:bg-destructive/90"
                           >
                             {isSelling ? (
                               <span className="flex items-center gap-2">
@@ -913,8 +929,13 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
               {isClosed && !market.isResolved && !canRequestResolution && (
                 <Card className="text-center py-3 px-4 bg-gray-800/50 border-gray-700/50">
                   <p className="text-sm text-foreground">
-                    Market closed - Resolution available{" "}
-                    {formatDate(market.resolveTime)}
+                    {(() => {
+                      const resolutionTimeRemaining = market.resolveTime - Date.now();
+                      const resMinutes = Math.floor(resolutionTimeRemaining / (1000 * 60));
+                      return resolutionTimeRemaining > 0 
+                        ? `Resolution in ${resMinutes} mins`
+                        : "Resolution pending...";
+                    })()}
                   </p>
                 </Card>
               )}

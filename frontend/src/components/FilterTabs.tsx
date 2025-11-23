@@ -36,7 +36,7 @@ export function FilterTabs({
             <TabsTrigger
               key={option.value}
               value={option.value}
-              className="text-xs sm:text-sm"
+              className="text-xs sm:text-sm data-[state=active]:bg-chart-1 data-[state=active]:text-white"
             >
               {Icon && <Icon className="h-4 w-4 mr-2" />}
               <span className="hidden sm:inline">

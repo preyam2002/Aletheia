@@ -1,7 +1,8 @@
-import { SuiClient } from '@mysten/sui/client';
-import { Transaction } from '@mysten/sui/transactions';
-import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
-import axios from 'axios';
+import { SuiClient } from "@mysten/sui/client";
+import { Transaction } from "@mysten/sui/transactions";
+import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
+import axios from "axios";
+import { logger } from "./utils/logger";
 
 export interface OracleReputationData {
   oracleReputationId?: string;
@@ -25,17 +26,19 @@ export class OracleReputationService {
     keypair: Ed25519Keypair,
     packageId: string,
     registryId: string,
-    backendUrl: string = 'http://localhost:4001'
+    backendUrl: string = "http://localhost:4001"
   ) {
-    console.log('🔧 [ORACLE REPUTATION] Initializing OracleReputationService...');
+    logger.verbose(
+      "🔧 [ORACLE REPUTATION] Initializing OracleReputationService..."
+    );
     this.client = client;
     this.keypair = keypair;
     this.packageId = packageId;
     this.registryId = registryId;
     this.backendUrl = backendUrl;
-    console.log(`   Backend URL: ${backendUrl}`);
-    console.log(`   Registry ID: ${registryId || 'NOT SET'}`);
-    console.log('✅ [ORACLE REPUTATION] Service initialized');
+    logger.verbose(`   Backend URL: ${backendUrl}`);
+    logger.verbose(`   Registry ID: ${registryId || "NOT SET"}`);
+    logger.info("✅ [ORACLE REPUTATION] Service initialized");
   }
 
   /**
@@ -49,12 +52,12 @@ export class OracleReputationService {
     responseTimeMs: number
   ): Promise<string> {
     try {
-      console.log('📝 [ORACLE REPUTATION] Recording resolution on-chain...');
-      console.log(`   Oracle Reputation ID: ${oracleReputationId}`);
-      console.log(`   Market ID: ${marketId}`);
-      console.log(`   Was Correct: ${wasCorrect}`);
-      console.log(`   Confidence: ${(confidence * 100).toFixed(2)}%`);
-      console.log(`   Response Time: ${responseTimeMs}ms`);
+      logger.verbose("📝 [ORACLE REPUTATION] Recording resolution on-chain...");
+      logger.verbose(`   Oracle Reputation ID: ${oracleReputationId}`);
+      logger.verbose(`   Market ID: ${marketId}`);
+      logger.verbose(`   Was Correct: ${wasCorrect}`);
+      logger.verbose(`   Confidence: ${(confidence * 100).toFixed(2)}%`);
+      logger.verbose(`   Response Time: ${responseTimeMs}ms`);
 
       const tx = new Transaction();
 
@@ -77,88 +80,16 @@ export class OracleReputationService {
         transaction: tx,
       });
 
-      console.log('✅ [ORACLE REPUTATION] Resolution recorded on-chain');
-      console.log(`   Transaction: ${result.digest}`);
+      logger.info("✅ [ORACLE REPUTATION] Resolution recorded on-chain");
+      logger.verbose(`   Transaction: ${result.digest}`);
 
       return result.digest;
     } catch (error) {
-      console.error('❌ [ORACLE REPUTATION] Error recording resolution on-chain:', error);
+      logger.error(
+        "❌ [ORACLE REPUTATION] Error recording resolution on-chain:",
+        error
+      );
       throw error;
-    }
-  }
-
-  /**
-   * Sync oracle with backend API
-   */
-  async syncOracleWithBackend(oracleId: string): Promise<void> {
-    try {
-      if (!this.registryId) {
-        console.log('⚠️  [ORACLE REPUTATION] Registry ID not set, skipping backend sync');
-        return;
-      }
-
-      console.log('🔄 [ORACLE REPUTATION] Syncing oracle with backend...');
-      console.log(`   Oracle ID: ${oracleId}`);
-
-      await axios.post(
-        `${this.backendUrl}/api/oracles/${oracleId}/sync-onchain`,
-        { registryId: this.registryId },
-        { timeout: 10000 }
-      );
-
-      console.log('✅ [ORACLE REPUTATION] Oracle synced with backend');
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        console.error('❌ [ORACLE REPUTATION] Backend sync error:', error.response?.data || error.message);
-      } else {
-        console.error('❌ [ORACLE REPUTATION] Backend sync error:', error);
-      }
-      // Don't throw - backend sync is not critical
-    }
-  }
-
-  /**
-   * Submit oracle resolution opinion to backend
-   */
-  async submitOpinionToBackend(
-    resolutionId: string,
-    oracleId: string,
-    oracleAddress: string,
-    oracleName: string,
-    vote: boolean,
-    confidence: number,
-    reasoning: string,
-    responseTime: number
-  ): Promise<void> {
-    try {
-      console.log('📤 [ORACLE REPUTATION] Submitting opinion to backend...');
-      console.log(`   Resolution ID: ${resolutionId}`);
-      console.log(`   Oracle ID: ${oracleId}`);
-      console.log(`   Vote: ${vote ? 'YES' : 'NO'}`);
-      console.log(`   Confidence: ${(confidence * 100).toFixed(2)}%`);
-
-      await axios.post(
-        `${this.backendUrl}/api/oracle-resolutions/${resolutionId}/submit-opinion`,
-        {
-          oracleId,
-          oracleAddress,
-          oracleName,
-          vote,
-          confidence: Math.round(confidence * 100),
-          reasoning,
-          responseTime,
-        },
-        { timeout: 10000 }
-      );
-
-      console.log('✅ [ORACLE REPUTATION] Opinion submitted to backend');
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        console.error('❌ [ORACLE REPUTATION] Backend submission error:', error.response?.data || error.message);
-      } else {
-        console.error('❌ [ORACLE REPUTATION] Backend submission error:', error);
-      }
-      // Don't throw - backend submission is not critical
     }
   }
 
@@ -172,7 +103,7 @@ export class OracleReputationService {
     feesEarned: number = 0
   ): Promise<void> {
     try {
-      console.log('📊 [ORACLE REPUTATION] Updating backend metrics...');
+      logger.verbose("📊 [ORACLE REPUTATION] Updating backend metrics...");
 
       await axios.post(
         `${this.backendUrl}/api/oracles/${oracleId}/update-metrics`,
@@ -184,12 +115,18 @@ export class OracleReputationService {
         { timeout: 10000 }
       );
 
-      console.log('✅ [ORACLE REPUTATION] Backend metrics updated');
+      logger.verbose("✅ [ORACLE REPUTATION] Backend metrics updated");
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        console.error('❌ [ORACLE REPUTATION] Backend metrics update error:', error.response?.data || error.message);
+        logger.error(
+          "❌ [ORACLE REPUTATION] Backend metrics update error:",
+          error.response?.data || error.message
+        );
       } else {
-        console.error('❌ [ORACLE REPUTATION] Backend metrics update error:', error);
+        logger.error(
+          "❌ [ORACLE REPUTATION] Backend metrics update error:",
+          error
+        );
       }
       // Don't throw - backend update is not critical
     }

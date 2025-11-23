@@ -72,20 +72,31 @@ export function getPrivacyBadge(mode: PrivacyMode): {
 
 /**
  * Format trader display based on privacy settings
+ * @param address The trader address
+ * @param config Privacy configuration
+ * @param currentUserAddress Optional current user's address
+ * @param suiNSName Optional SuiNS name for the address
  */
 export function formatTrader(
   address: string,
   config: PrivacyConfig,
-  currentUserAddress?: string
+  currentUserAddress?: string,
+  suiNSName?: string | null
 ): string {
   // Always show current user's own address
   if (currentUserAddress && address === currentUserAddress) {
-    return `You (${address.slice(0, 6)}...${address.slice(-4)})`;
+    const displayAddress = suiNSName || `${address.slice(0, 6)}...${address.slice(-4)}`;
+    return `You (${displayAddress})`;
   }
 
   // Anonymize if configured
   if (config.anonymizeTraders) {
     return anonymizeAddress(address);
+  }
+
+  // Use SuiNS name if available, otherwise show abbreviated address
+  if (suiNSName) {
+    return suiNSName;
   }
 
   // Default: show abbreviated address

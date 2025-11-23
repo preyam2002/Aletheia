@@ -1,5 +1,6 @@
 import { EventId } from "@mysten/sui/client";
 import EventCursor from "../models/EventCursor";
+import { logger } from "../utils/logger";
 
 class CursorDbClient {
   getLatestCursor = async (eventType: string): Promise<EventId | undefined> => {
@@ -12,7 +13,7 @@ class CursorDbClient {
         };
       }
     } catch (error) {
-      console.error(`❌ Error fetching cursor for ${eventType}:`, error);
+      logger.error(`❌ Error fetching cursor for ${eventType}:`, error);
     }
     return undefined;
   };
@@ -31,7 +32,7 @@ class CursorDbClient {
         { upsert: true, new: true }
       );
     } catch (error) {
-      console.error(`❌ Error saving cursor for ${eventType}:`, error);
+      logger.error(`❌ Error saving cursor for ${eventType}:`, error);
     }
   };
 }

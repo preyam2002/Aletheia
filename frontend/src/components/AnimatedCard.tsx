@@ -33,7 +33,7 @@ export function AnimatedCard({
     whileHover: {
       scale: hoverScale,
       y: hoverY,
-      transition: { duration: 0.2, ease: "easeOut" }
+      transition: { duration: 0.2, ease: "easeOut" as const }
     },
     whileTap: { scale: 0.98 },
     className: "cursor-pointer h-full",

@@ -25,11 +25,21 @@ export function MarketCard({ market }: MarketCardProps) {
   // Calculate probabilities for multi-outcome markets
   let outcomeProbabilities: number[] = [];
   if (isMultiOutcome) {
-    if (market.outcomeProbabilities && Array.isArray(market.outcomeProbabilities)) {
+    const outcomeCount = market.outcomeCount || market.outcomes?.length || 0;
+    
+    if (market.outcomeProbabilities && 
+        Array.isArray(market.outcomeProbabilities) && 
+        market.outcomeProbabilities.length === outcomeCount) {
       outcomeProbabilities = market.outcomeProbabilities;
+      
+      // Normalize probabilities if they don't sum to ~100% (10000 bps)
+      // This handles legacy data or backend calculation errors
+      const sum = outcomeProbabilities.reduce((a, b) => a + b, 0);
+      if (sum > 0 && (sum < 9900 || sum > 10100)) {
+        outcomeProbabilities = outcomeProbabilities.map(p => Math.round((p / sum) * 10000));
+      }
     } else {
       // Fallback: equal probability distribution
-      const outcomeCount = market.outcomeCount || market.outcomes?.length || 0;
       const equalProb = outcomeCount > 0 ? Math.round(10000 / outcomeCount) : 0;
       outcomeProbabilities = Array(outcomeCount).fill(equalProb);
     }

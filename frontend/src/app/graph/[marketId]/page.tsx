@@ -77,7 +77,7 @@ export default function GraphPage() {
     data,
     loading: historyLoading,
     refetch: refetchProbabilityHistory,
-  } = useProbabilityHistory(marketId, 500);
+  } = useProbabilityHistory(marketId, 100);
 
   // Trading state
   const account = useCurrentAccount();
@@ -98,6 +98,10 @@ export default function GraphPage() {
   const [userNoShares, setUserNoShares] = useState<number>(0);
   const [userYesCost, setUserYesCost] = useState<number>(0);
   const [userNoCost, setUserNoCost] = useState<number>(0);
+  const [userYesValue, setUserYesValue] = useState<number>(0);
+  const [userNoValue, setUserNoValue] = useState<number>(0);
+  const [userYesPnL, setUserYesPnL] = useState<number>(0);
+  const [userNoPnL, setUserNoPnL] = useState<number>(0);
   const [isLoadingPosition, setIsLoadingPosition] = useState(false);
 
   // Multi-outcome market state
@@ -105,7 +109,12 @@ export default function GraphPage() {
     []
   );
   const [userOutcomeShares, setUserOutcomeShares] = useState<{
-    [key: number]: { shares: number; totalCost: number };
+    [key: number]: { 
+      shares: number; 
+      totalCost: number;
+      currentValue: number;
+      unrealizedPnL: number;
+    };
   }>({});
   const [userWinningShares, setUserWinningShares] = useState<number>(0);
 
@@ -123,15 +132,15 @@ export default function GraphPage() {
     setLoading(true);
     setError(null);
     try {
-      // Fetch market data and current probability in parallel
-      const [marketResponse, probResponse] = await Promise.all([
-        withRetry(() => fetch(`${API_URL}/api/markets/${marketId}`), {
+      // Fetch market data only (probability history is fetched separately by useProbabilityHistory)
+      const marketResponse = await withRetry(
+        () => fetch(`${API_URL}/api/markets/${marketId}`),
+        {
           maxAttempts: 3,
           delayMs: 1000,
           exponentialBackoff: true,
-        }),
-        fetch(`${API_URL}/api/markets/${marketId}/probability/current`),
-      ]);
+        }
+      );
 
       if (!marketResponse.ok) throw new Error("Failed to fetch market");
       const marketData = await marketResponse.json();
@@ -144,17 +153,20 @@ export default function GraphPage() {
         marketData.marketId = marketData.id;
       }
 
-      // Add probability data if available
-      if (probResponse.ok) {
-        const probData = await probResponse.json();
-        marketData.probabilityYes = probData.probabilityYes;
-        marketData.qYes = probData.qYes;
-        marketData.qNo = probData.qNo;
+      // Use the latest probability from the data hook if available
+      // Otherwise fall back to market data or default
+      if (data.length > 0) {
+        const lastSnapshot = data[data.length - 1];
+        marketData.probabilityYes = lastSnapshot.probabilityYes || 5000;
+        marketData.qYes = lastSnapshot.qYes || 0;
+        marketData.qNo = lastSnapshot.qNo || 0;
       } else {
-        // Fallback to default if no probability data yet
-        marketData.probabilityYes = 5000; // 50%
-        marketData.qYes = 0;
-        marketData.qNo = 0;
+        // Fallback to market data or default if no history yet
+        if (!marketData.probabilityYes) {
+          marketData.probabilityYes = 5000; // 50%
+          marketData.qYes = 0;
+          marketData.qNo = 0;
+        }
       }
 
       setMarket(marketData);
@@ -202,12 +214,20 @@ export default function GraphPage() {
       setUserNoShares(noPosition?.shares || 0);
       setUserYesCost(yesPosition?.totalCost || 0);
       setUserNoCost(noPosition?.totalCost || 0);
+      setUserYesValue(yesPosition?.currentValue || 0);
+      setUserNoValue(noPosition?.currentValue || 0);
+      setUserYesPnL(yesPosition?.unrealizedPnL || 0);
+      setUserNoPnL(noPosition?.unrealizedPnL || 0);
     } catch (error) {
       console.error("Error fetching user position:", error);
       setUserYesShares(0);
       setUserNoShares(0);
       setUserYesCost(0);
       setUserNoCost(0);
+      setUserYesValue(0);
+      setUserNoValue(0);
+      setUserYesPnL(0);
+      setUserNoPnL(0);
     } finally {
       setIsLoadingPosition(false);
     }
@@ -220,75 +240,43 @@ export default function GraphPage() {
     const outcomeCount = market.outcomeCount || market.outcomes?.length || 0;
     if (!outcomeCount) return;
 
-    try {
-      console.log(
-        `Fetching probabilities for market ${marketId} (Expected outcomes: ${outcomeCount})`
-      );
-      const response = await fetch(
-        `${API_URL}/api/markets/${marketId}/probability/current`
-      );
+    // Get probabilities from the latest probability history snapshot instead of making an extra API call
+    if (data.length > 0) {
+      const lastSnapshot = data[data.length - 1];
 
-      if (!response.ok) {
-        throw new Error(
-          `Failed to fetch probabilities: ${response.statusText}`
-        );
-      }
-
-      const data = await response.json();
-      console.log("Raw probability data:", data);
-
-      // Check if we have multi-outcome probabilities
       if (
-        data.outcomeProbabilities &&
-        Array.isArray(data.outcomeProbabilities) &&
-        data.outcomeProbabilities.length > 0
+        lastSnapshot.outcomeProbabilities &&
+        Array.isArray(lastSnapshot.outcomeProbabilities) &&
+        lastSnapshot.outcomeProbabilities.length > 0
       ) {
-        const probs = data.outcomeProbabilities;
+        const probs = lastSnapshot.outcomeProbabilities;
         const sum = probs.reduce((a: number, b: number) => a + b, 0);
 
         console.log(
-          `Validation: Length ${probs.length} vs ${outcomeCount}, Sum ${sum}`
+          `Setting outcome probabilities: Length ${probs.length} vs ${outcomeCount}, Sum ${sum}`
         );
 
         // Validate: Must have correct number of outcomes
-        // Backend already validates sum, so we trust the backend data
         if (probs.length !== outcomeCount) {
           console.warn(
-            `⚠️ Invalid probability data received (length: ${probs.length} vs expected ${outcomeCount}). Falling back to equal distribution.`
+            `⚠️ Invalid probability data (length: ${probs.length} vs expected ${outcomeCount}). Falling back to equal distribution.`
           );
           const equalProb = Math.round(10000 / outcomeCount);
-          const fallbackProbs = Array(outcomeCount).fill(equalProb);
-          console.log("Setting fallback probabilities:", fallbackProbs);
-          setOutcomeProbabilities(fallbackProbs);
+          setOutcomeProbabilities(Array(outcomeCount).fill(equalProb));
         } else {
           console.log("✅ Probability data valid. Setting state:", probs);
           setOutcomeProbabilities(probs);
         }
-      } else if (data.probabilityYes !== undefined) {
-        // Fallback for binary market data
-        console.warn(
-          `Binary market data received for multi-outcome market. Using equal distribution.`
-        );
-        const equalProb = Math.round(10000 / outcomeCount);
-        setOutcomeProbabilities(Array(outcomeCount).fill(equalProb));
       } else {
-        // No probability data, use equal distribution
-        console.warn("No probability data found. Using equal distribution.");
+        // No multi-outcome probability data, use equal distribution
+        console.warn("No multi-outcome probability data found. Using equal distribution.");
         const equalProb = Math.round(10000 / outcomeCount);
         setOutcomeProbabilities(Array(outcomeCount).fill(equalProb));
       }
-    } catch (error) {
-      console.error("Error fetching outcome probabilities:", error);
-      // Set equal probability distribution as fallback
-      if (outcomeCount) {
-        const equalProb = Math.round(10000 / outcomeCount);
-        setOutcomeProbabilities(Array(outcomeCount).fill(equalProb));
-        console.warn(
-          `Using fallback equal probability distribution (${
-            equalProb / 100
-          }% each)`
-        );
-      }
+    } else {
+      // No history data yet, use equal distribution
+      const equalProb = Math.round(10000 / outcomeCount);
+      setOutcomeProbabilities(Array(outcomeCount).fill(equalProb));
     }
   };
 
@@ -323,7 +311,12 @@ export default function GraphPage() {
 
       // Map outcome indices to shares object
       const sharesMap: {
-        [key: number]: { shares: number; totalCost: number };
+        [key: number]: {
+          shares: number;
+          totalCost: number;
+          currentValue: number;
+          unrealizedPnL: number;
+        };
       } = {};
       positions.forEach((pos: any) => {
         // Use outcomeIndex from position data if available, otherwise look up by name
@@ -337,6 +330,8 @@ export default function GraphPage() {
           sharesMap[outcomeIndex] = {
             shares: pos.shares || 0,
             totalCost: pos.totalCost || 0,
+            currentValue: pos.currentValue || 0,
+            unrealizedPnL: pos.unrealizedPnL || 0,
           };
         }
       });
@@ -995,8 +990,8 @@ export default function GraphPage() {
                       const totalCost = position.totalCost;
                       const currentProbability =
                         (outcomeProbabilities[index] || 0) / 100;
-                      const currentValue = shares * (currentProbability / 100);
-                      const profitLoss = currentValue - totalCost;
+                      const currentValue = position.currentValue || 0;
+                      const profitLoss = position.unrealizedPnL || 0;
                       const profitLossPercent =
                         totalCost > 0 ? (profitLoss / totalCost) * 100 : 0;
 
@@ -1181,40 +1176,29 @@ export default function GraphPage() {
                               CURRENT VALUE
                             </div>
                             <div className="text-3xl font-bold text-green-600">
-                              {formatSuiAmount(
-                                userYesShares * (currentYes / 100)
-                              )}{" "}
-                              <span className="text-base text-muted-foreground">
-                                SUI
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* P/L */}
-                          {userYesCost > 0 && (
-                            <div>
-                              <div className="text-xs text-muted-foreground font-medium mb-1">
-                                PROFIT / LOSS
+                                  {formatSuiAmount(userYesValue)}{" "}
+                                  <span className="text-base text-muted-foreground">
+                                    SUI
+                                  </span>
+                                </div>
                               </div>
-                              <div className="flex items-baseline gap-2">
-                                <span
-                                  className={`text-xl font-bold ${
-                                    userYesShares * (currentYes / 100) -
-                                      userYesCost >=
-                                    0
-                                      ? "text-green-600"
-                                      : "text-red-600"
-                                  }`}
-                                >
-                                  {userYesShares * (currentYes / 100) -
-                                    userYesCost >=
-                                  0
-                                    ? "+"
-                                    : ""}
-                                  {formatSuiAmount(
-                                    userYesShares * (currentYes / 100) -
-                                      userYesCost
-                                  )}
+
+                              {/* P/L */}
+                              {userYesCost > 0 && (
+                                <div>
+                                  <div className="text-xs text-muted-foreground font-medium mb-1">
+                                    PROFIT / LOSS
+                                  </div>
+                                  <div className="flex items-baseline gap-2">
+                                    <span
+                                      className={`text-xl font-bold ${
+                                        userYesPnL >= 0
+                                          ? "text-green-600"
+                                          : "text-red-600"
+                                      }`}
+                                    >
+                                      {userYesPnL >= 0 ? "+" : ""}
+                                      {formatSuiAmount(userYesPnL)}
                                 </span>
                                 <span
                                   className={`text-sm ${
@@ -1225,16 +1209,11 @@ export default function GraphPage() {
                                       : "text-red-600"
                                   }`}
                                 >
-                                  (
-                                  {userYesCost > 0
-                                    ? (
-                                        ((userYesShares * (currentYes / 100) -
-                                          userYesCost) /
-                                          userYesCost) *
-                                        100
-                                      ).toFixed(1)
-                                    : "0"}
-                                  %)
+                                      (
+                                      {userYesCost > 0
+                                        ? ((userYesPnL / userYesCost) * 100).toFixed(1)
+                                        : "0"}
+                                      %)
                                 </span>
                               </div>
                             </div>
@@ -1310,9 +1289,7 @@ export default function GraphPage() {
                               CURRENT VALUE
                             </div>
                             <div className="text-3xl font-bold text-red-600">
-                              {formatSuiAmount(
-                                userNoShares * (currentNo / 100)
-                              )}{" "}
+                              {formatSuiAmount(userNoValue)}{" "}
                               <span className="text-base text-muted-foreground">
                                 SUI
                               </span>
@@ -1328,22 +1305,13 @@ export default function GraphPage() {
                               <div className="flex items-baseline gap-2">
                                 <span
                                   className={`text-xl font-bold ${
-                                    userNoShares * (currentNo / 100) -
-                                      userNoCost >=
-                                    0
+                                    userNoPnL >= 0
                                       ? "text-green-600"
                                       : "text-red-600"
                                   }`}
                                 >
-                                  {userNoShares * (currentNo / 100) -
-                                    userNoCost >=
-                                  0
-                                    ? "+"
-                                    : ""}
-                                  {formatSuiAmount(
-                                    userNoShares * (currentNo / 100) -
-                                      userNoCost
-                                  )}
+                                  {userNoPnL >= 0 ? "+" : ""}
+                                  {formatSuiAmount(userNoPnL)}
                                 </span>
                                 <span
                                   className={`text-sm ${
@@ -1356,12 +1324,7 @@ export default function GraphPage() {
                                 >
                                   (
                                   {userNoCost > 0
-                                    ? (
-                                        ((userNoShares * (currentNo / 100) -
-                                          userNoCost) /
-                                          userNoCost) *
-                                        100
-                                      ).toFixed(1)
+                                    ? ((userNoPnL / userNoCost) * 100).toFixed(1)
                                     : "0"}
                                   %)
                                 </span>

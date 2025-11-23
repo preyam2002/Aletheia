@@ -1,6 +1,8 @@
 import OpenAI from "openai";
 import { SuiClient } from "@mysten/sui/client";
 import { WalrusClient } from "./walrus";
+import { getConfig } from "./utils/config";
+import { logger } from "./utils/logger";
 
 export interface VerificationResult {
   winningOutcomeIndex: number; // Index of the winning outcome (0 to N-1)
@@ -25,23 +27,24 @@ export class AIOracleService {
   private suiClient: SuiClient;
 
   constructor(suiClient: SuiClient) {
-    console.log(
+    logger.info(
       `${colors.cyan}[AI ORACLE] Initializing AIOracleService...${colors.reset}`
     );
-    const hasApiKey = !!process.env.OPENAI_API_KEY;
-    console.log(
+    const config = getConfig();
+    const hasApiKey = !!config.openaiApiKey;
+    logger.info(
       `   OpenAI API Key: ${
         hasApiKey ? colors.green + "SET" : colors.yellow + "NOT SET"
       }${colors.reset}`
     );
 
     this.openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY,
+      apiKey: config.openaiApiKey,
     });
     this.walrus = new WalrusClient();
     this.suiClient = suiClient;
 
-    console.log(
+    logger.info(
       `${colors.green}[AI ORACLE] AIOracleService initialized${colors.reset}`
     );
   }
@@ -53,16 +56,16 @@ export class AIOracleService {
     directEvidence?: string // For already decrypted evidence
   ): Promise<VerificationResult> {
     const startTime = Date.now();
-    console.log(
+    logger.verbose(
       `${colors.cyan}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${colors.reset}`
     );
-    console.log(
+    logger.verbose(
       `${colors.blue}[AI ORACLE] Starting claim verification...${colors.reset}`
     );
-    console.log(
+    logger.verbose(
       `   Claim: ${claim.substring(0, 100)}${claim.length > 100 ? "..." : ""}`
     );
-    console.log(
+    logger.verbose(
       `   Evidence Blob ID: ${evidenceBlobId || "N/A (using direct evidence)"}`
     );
 
@@ -71,24 +74,24 @@ export class AIOracleService {
     if (directEvidence) {
       // Use already decrypted/provided evidence
       evidenceText = directEvidence;
-      console.log(
+      logger.verbose(
         `${colors.yellow}[AI ORACLE] Using directly provided evidence${colors.reset}`
       );
-      console.log(`   Evidence length: ${evidenceText.length} characters`);
-      console.log(
+      logger.verbose(`   Evidence length: ${evidenceText.length} characters`);
+      logger.verbose(
         `   Evidence preview: ${evidenceText.substring(0, 150)}${
           evidenceText.length > 150 ? "..." : ""
         }`
       );
     } else {
       // Fetch evidence from Walrus (plain text, no decryption needed)
-      console.log(
+      logger.verbose(
         `${colors.yellow}[AI ORACLE] Fetching evidence from Walrus...${colors.reset}`
       );
       const walrusStart = Date.now();
       const evidenceBlob = await this.walrus.retrieve(evidenceBlobId);
       const walrusTime = Date.now() - walrusStart;
-      console.log(
+      logger.verbose(
         `   ${colors.green}Evidence retrieved from Walrus in ${walrusTime}ms${colors.reset}`
       );
 
@@ -97,7 +100,7 @@ export class AIOracleService {
 
       // Check if this is a media verification market
       if (evidenceData.marketType === "MEDIA_VERIFICATION") {
-        console.log(
+        logger.verbose(
           `${colors.yellow}[AI ORACLE] Detected MEDIA VERIFICATION market${colors.reset}`
         );
         return await this.verifyMediaClaim(evidenceData, claim);
@@ -105,135 +108,180 @@ export class AIOracleService {
 
       evidenceText = evidenceData.evidence;
       const parseTime = Date.now() - parseStart;
-      console.log(
+      logger.verbose(
         `   ${colors.green}Evidence parsed in ${parseTime}ms${colors.reset}`
       );
-      console.log(`   Evidence length: ${evidenceText.length} characters`);
-      console.log(
+      logger.verbose(`   Evidence length: ${evidenceText.length} characters`);
+      logger.verbose(
         `   Evidence preview: ${evidenceText.substring(0, 150)}${
           evidenceText.length > 150 ? "..." : ""
         }`
       );
     }
 
-    // Fetch market data to get outcomes
+    // Fetch market data to get outcomes from MongoDB
     let outcomes: string[] = ["YES", "NO"]; // Default to binary
     let outcomeCount = 2;
 
     if (marketId) {
       try {
-        console.log(
-          `${colors.yellow}[AI ORACLE] Fetching market data for ${marketId}...${colors.reset}`
+        logger.verbose(
+          `${colors.yellow}[AI ORACLE] Fetching market data from MongoDB for ${marketId}...${colors.reset}`
         );
-        const marketObject = await this.suiClient.getObject({
-          id: marketId,
-          options: { showContent: true },
-        });
-
-        if (marketObject.data && "content" in marketObject.data) {
-          const content = marketObject.data.content as { fields?: Record<string, unknown> };
-          if (content.fields?.outcomes) {
-            outcomes = content.fields.outcomes as string[];
-            outcomeCount = outcomes.length;
-            console.log(
-              `   ${colors.green}Market has ${outcomeCount} outcomes: ${outcomes.join(", ")}${colors.reset}`
-            );
-          }
+        const { fetchMarketFromMongo } = await import("./utils/marketData");
+        const marketData = await fetchMarketFromMongo(marketId);
+        if (marketData.outcomes && marketData.outcomes.length > 0) {
+          outcomes = marketData.outcomes;
+          outcomeCount = outcomes.length;
+          logger.verbose(
+            `   ${
+              colors.green
+            }Market has ${outcomeCount} outcomes: ${outcomes.join(", ")}${
+              colors.reset
+            }`
+          );
         }
-      } catch (error) {
-        console.log(
-          `   ${colors.yellow}Could not fetch market data, using binary defaults${colors.reset}`
+      } catch {
+        logger.verbose(
+          `   ${colors.yellow}Could not fetch market data from MongoDB, using binary defaults${colors.reset}`
         );
       }
     }
 
-    // TODO: Implement proper AI-based resolution for multi-outcome markets
-    // For now, default to first outcome (index 0)
-    const winningOutcomeIndex = 0;
+    // Use AI to verify the claim
+    let prompt: string;
+
+    if (outcomeCount === 2) {
+      // Binary market: YES/NO
+      prompt = `
+You are an objective truth verification AI. Analyze the following claim and evidence, then determine if the claim is TRUE or FALSE.
+
+CLAIM: ${claim}
+
+EVIDENCE: ${evidenceText}
+
+Respond in JSON format:
+{
+  "outcome": true/false,
+  "confidence": 0.0-1.0,
+  "reasoning": "brief explanation"
+}
+`;
+    } else {
+      // Multi-outcome market: select winning outcome index
+      prompt = `
+You are an objective truth verification AI. Analyze the following claim and evidence, then determine which outcome is correct.
+
+CLAIM: ${claim}
+
+EVIDENCE: ${evidenceText}
+
+POSSIBLE OUTCOMES:
+${outcomes.map((outcome, idx) => `${idx}: ${outcome}`).join("\n")}
+
+Respond in JSON format:
+{
+  "winningOutcomeIndex": 0-${outcomeCount - 1},
+  "confidence": 0.0-1.0,
+  "reasoning": "brief explanation of why this outcome is correct"
+}
+`;
+    }
+
+    logger.verbose(
+      `${colors.yellow}[AI ORACLE] Sending request to OpenAI GPT-4...${colors.reset}`
+    );
+    const aiStart = Date.now();
+    const response = await this.openai.chat.completions.create({
+      model: "gpt-4-turbo-preview",
+      messages: [{ role: "user", content: prompt }],
+      response_format: { type: "json_object" },
+    });
+    const aiTime = Date.now() - aiStart;
+    logger.verbose(
+      `   ${colors.green}OpenAI API responded in ${aiTime}ms${colors.reset}`
+    );
+
+    const parseStart = Date.now();
+    const result = JSON.parse(response.choices[0].message.content || "{}");
+    const parseTime = Date.now() - parseStart;
+    logger.verbose(
+      `   ${colors.green}Response parsed in ${parseTime}ms${colors.reset}`
+    );
+
+    const totalTime = Date.now() - startTime;
+    logger.info(
+      `${colors.blue}[AI ORACLE] Verification result:${colors.reset}`
+    );
+
+    // Handle both binary and multi-outcome formats
+    let winningOutcomeIndex: number;
+    if (outcomeCount === 2) {
+      // Binary: convert boolean outcome to index (true = 0, false = 1)
+      winningOutcomeIndex = result.outcome === true ? 0 : 1;
+      logger.info(
+        `   Outcome: ${
+          result.outcome
+            ? colors.green + "TRUE (index 0)"
+            : colors.yellow + "FALSE (index 1)"
+        }${colors.reset}`
+      );
+    } else {
+      // Multi-outcome: use winningOutcomeIndex directly
+      winningOutcomeIndex = result.winningOutcomeIndex ?? 0;
+      if (winningOutcomeIndex < 0 || winningOutcomeIndex >= outcomeCount) {
+        logger.warn(
+          `   ${colors.yellow}Invalid outcome index ${winningOutcomeIndex}, defaulting to 0${colors.reset}`
+        );
+        winningOutcomeIndex = 0;
+      }
+      logger.info(
+        `   Winning Outcome: ${colors.green}${outcomes[winningOutcomeIndex]} (index ${winningOutcomeIndex})${colors.reset}`
+      );
+    }
+
+    logger.info(`   Confidence: ${(result.confidence * 100).toFixed(2)}%`);
+    logger.verbose(
+      `   Reasoning: ${result.reasoning.substring(0, 200)}${
+        result.reasoning.length > 200 ? "..." : ""
+      }`
+    );
+    logger.verbose(`   Total processing time: ${totalTime}ms`);
+    logger.verbose(
+      `${colors.cyan}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${colors.reset}`
+    );
 
     return {
       winningOutcomeIndex,
-      outcome: winningOutcomeIndex === 0, // Backward compatibility
-      confidence: 1.0,
-      reasoning: "Test reasoning - hardcoded resolution",
+      outcome: winningOutcomeIndex === 0, // Backward compatibility for binary markets
+      confidence: result.confidence ?? 0.5,
+      reasoning: result.reasoning ?? "No reasoning provided",
     };
-
-    // Use AI to verify the claim
-//     const prompt = `
-// You are an objective truth verification AI. Analyze the following claim and evidence, then determine if the claim is TRUE or FALSE.
-
-// CLAIM: ${claim}
-
-// EVIDENCE: ${evidenceText}
-
-// Respond in JSON format:
-// {
-//   "outcome": true/false,
-//   "confidence": 0.0-1.0,
-//   "reasoning": "brief explanation"
-// }
-// `;
-
-//     console.log(
-//       `${colors.yellow}[AI ORACLE] Sending request to OpenAI GPT-4...${colors.reset}`
-//     );
-//     const aiStart = Date.now();
-//     const response = await this.openai.chat.completions.create({
-//       model: "gpt-4-turbo-preview",
-//       messages: [{ role: "user", content: prompt }],
-//       response_format: { type: "json_object" },
-//     });
-//     const aiTime = Date.now() - aiStart;
-//     console.log(
-//       `   ${colors.green}OpenAI API responded in ${aiTime}ms${colors.reset}`
-//     );
-
-//     const parseStart = Date.now();
-//     const result = JSON.parse(response.choices[0].message.content || "{}");
-//     const parseTime = Date.now() - parseStart;
-//     console.log(
-//       `   ${colors.green}Response parsed in ${parseTime}ms${colors.reset}`
-//     );
-
-//     const totalTime = Date.now() - startTime;
-//     console.log(
-//       `${colors.blue}[AI ORACLE] Verification result:${colors.reset}`
-//     );
-//     console.log(
-//       `   Outcome: ${
-//         result.outcome ? colors.green + "TRUE" : colors.yellow + "FALSE"
-//       }${colors.reset}`
-//     );
-//     console.log(`   Confidence: ${(result.confidence * 100).toFixed(2)}%`);
-//     console.log(
-//       `   Reasoning: ${result.reasoning.substring(0, 200)}${
-//         result.reasoning.length > 200 ? "..." : ""
-//       }`
-//     );
-//     console.log(`   Total processing time: ${totalTime}ms`);
-//     console.log(
-//       `${colors.cyan}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${colors.reset}`
-//     );
-
-//     return result;
   }
 
   /**
    * Verify media authenticity claims (AI-generated detection, deep fake detection, etc.)
    */
   async verifyMediaClaim(
-    evidenceData: any,
+    evidenceData: {
+      encryptedMetadataBlobId?: string;
+      marketType?: string;
+      [key: string]: unknown;
+    },
     claim: string
   ): Promise<VerificationResult> {
     const startTime = Date.now();
-    console.log(
+    logger.verbose(
       `${colors.cyan}[MEDIA VERIFICATION] Analyzing media claim...${colors.reset}`
     );
 
     try {
       // Extract metadata from blob (SEAL/Walrus skipped for now)
       const metadataBlobId = evidenceData.encryptedMetadataBlobId;
-      console.log(`   Metadata blob: ${metadataBlobId}`);
+      if (!metadataBlobId || typeof metadataBlobId !== "string") {
+        throw new Error("Metadata blob ID is missing or invalid");
+      }
+      logger.verbose(`   Metadata blob: ${metadataBlobId}`);
 
       // For now, treat metadata as plain text (SEAL/Walrus skipped)
       // If it's JSON, parse it; otherwise use it as-is
@@ -248,10 +296,10 @@ export class AIOracleService {
         decryptedMetadata = metadataBlobId;
       }
 
-      console.log(
+      logger.verbose(
         `   ${colors.green}Metadata loaded successfully${colors.reset}`
       );
-      console.log(
+      logger.verbose(
         `   Metadata preview:\n${decryptedMetadata.substring(0, 300)}...`
       );
 
@@ -282,7 +330,7 @@ Respond in JSON format:
 }
 `;
 
-      console.log(
+      logger.verbose(
         `${colors.yellow}[MEDIA VERIFICATION] Sending to GPT-4...${colors.reset}`
       );
       const aiStart = Date.now();
@@ -292,22 +340,22 @@ Respond in JSON format:
         response_format: { type: "json_object" },
       });
       const aiTime = Date.now() - aiStart;
-      console.log(
+      logger.verbose(
         `   ${colors.green}GPT-4 responded in ${aiTime}ms${colors.reset}`
       );
 
       const result = JSON.parse(response.choices[0].message.content || "{}");
 
       const totalTime = Date.now() - startTime;
-      console.log(`${colors.blue}[MEDIA VERIFICATION] Result:${colors.reset}`);
-      console.log(
+      logger.info(`${colors.blue}[MEDIA VERIFICATION] Result:${colors.reset}`);
+      logger.info(
         `   Outcome: ${
           result.outcome ? colors.green + "TRUE" : colors.yellow + "FALSE"
         }${colors.reset}`
       );
-      console.log(`   Confidence: ${(result.confidence * 100).toFixed(2)}%`);
-      console.log(`   Reasoning: ${result.reasoning}`);
-      console.log(`   Total time: ${totalTime}ms`);
+      logger.info(`   Confidence: ${(result.confidence * 100).toFixed(2)}%`);
+      logger.verbose(`   Reasoning: ${result.reasoning}`);
+      logger.verbose(`   Total time: ${totalTime}ms`);
 
       // Convert boolean outcome to index for backward compatibility
       const winningOutcomeIndex = result.outcome ? 0 : 1;
@@ -319,7 +367,7 @@ Respond in JSON format:
         reasoning: result.reasoning,
       };
     } catch (error) {
-      console.error(
+      logger.error(
         `${colors.yellow}[MEDIA VERIFICATION] Error:${colors.reset}`,
         error
       );

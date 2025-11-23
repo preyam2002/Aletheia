@@ -47,15 +47,10 @@ export function MainContent({
   return (
     <main
       className={cn(
-        'min-h-screen',
-        // Sidebar spacing
         'ml-20 lg:ml-64',
-        // Header spacing (header is h-14 sm:h-16 lg:h-20, so adjust accordingly)
-        'pt-16 sm:pt-20 lg:pt-24',
-        // Bottom nav spacing on mobile (h-16) + extra padding
-        'pb-20 sm:pb-24 lg:pb-12',
-        // Horizontal padding - reduced on mobile
-        'px-3 py-4 sm:px-4 sm:py-6 md:px-8 md:py-8',
+        'pt-16 sm:pt-[4.5rem] lg:pt-[5.5rem]',
+        'pb-20 sm:pb-8 lg:pb-8',
+        'px-3 sm:px-4 md:px-8',
         className
       )}
     >

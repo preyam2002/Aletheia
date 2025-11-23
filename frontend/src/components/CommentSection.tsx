@@ -20,6 +20,7 @@ import {
   Lock,
   Unlock,
   ThumbsUp,
+  Users,
 } from "lucide-react";
 import { EmptyListState } from "./EmptyState";
 import { uploadToWalrus } from "@/lib/walrus";
@@ -33,6 +34,8 @@ import {
 import { suiClient } from "@/lib/suiClient";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
@@ -42,7 +45,10 @@ interface Comment {
   marketId: string;
   author: string;
   walrusCid: string;
+  unencrypted_walrus_cid?: string;
+  preview_walrus_cid?: string; // For backward compatibility
   content?: string;
+  unencryptedContent?: string;
   timestamp: number;
   parentId?: string;
   isEncrypted?: boolean;
@@ -64,6 +70,7 @@ export function CommentSection({ marketId }: CommentSectionProps) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [newComment, setNewComment] = useState("");
+  const [newUnencryptedComment, setNewUnencryptedComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [loadingContent, setLoadingContent] = useState<Set<string>>(new Set());
@@ -97,21 +104,49 @@ export function CommentSection({ marketId }: CommentSectionProps) {
         }
         setComments(data);
 
-        // Fetch content from Walrus for each comment (skip encrypted comments without access)
+        // Fetch content from Walrus for each comment
         data.forEach(async (comment: Comment) => {
-          if (comment.walrusCid && !comment.content) {
-            // Skip encrypted comments - they need to be decrypted separately
-            if (comment.isEncrypted) {
-              return;
-            }
+          const WALRUS_AGGREGATOR =
+            process.env.NEXT_PUBLIC_WALRUS_AGGREGATOR_URL ||
+            process.env.NEXT_PUBLIC_WALRUS_AGGREGATOR ||
+            "https://aggregator.walrus-testnet.walrus.space";
 
+          // Fetch unencrypted content if available
+          // For backward compatibility, also check preview_walrus_cid if unencrypted_walrus_cid is missing
+          const unencryptedCid =
+            comment.unencrypted_walrus_cid || comment.preview_walrus_cid;
+          if (unencryptedCid && !comment.unencryptedContent) {
             setLoadingContent((prev) => new Set(prev).add(comment._id));
             try {
-              // For free comments, fetch plaintext bytes from Walrus and decode
-              const WALRUS_AGGREGATOR =
-                process.env.NEXT_PUBLIC_WALRUS_AGGREGATOR_URL ||
-                process.env.NEXT_PUBLIC_WALRUS_AGGREGATOR ||
-                "https://aggregator.walrus-testnet.walrus.space";
+              const response = await fetch(
+                `${WALRUS_AGGREGATOR}/v1/blobs/${unencryptedCid}`
+              );
+              if (response.ok) {
+                const arrayBuffer = await response.arrayBuffer();
+                const unencryptedContent = new TextDecoder().decode(
+                  new Uint8Array(arrayBuffer)
+                );
+                setComments((prevComments) =>
+                  prevComments.map((c) =>
+                    c._id === comment._id ? { ...c, unencryptedContent } : c
+                  )
+                );
+              }
+            } catch (error) {
+              console.error("Error fetching unencrypted content:", error);
+            } finally {
+              setLoadingContent((prev) => {
+                const newSet = new Set(prev);
+                newSet.delete(comment._id);
+                return newSet;
+              });
+            }
+          }
+
+          // Fetch encrypted/decrypted content for non-encrypted comments
+          if (comment.walrusCid && !comment.content && !comment.isEncrypted) {
+            setLoadingContent((prev) => new Set(prev).add(comment._id));
+            try {
               const response = await fetch(
                 `${WALRUS_AGGREGATOR}/v1/blobs/${comment.walrusCid}`
               );
@@ -152,7 +187,8 @@ export function CommentSection({ marketId }: CommentSectionProps) {
   }, [marketId]);
 
   const handleSubmitComment = async () => {
-    if (!account || !newComment.trim()) return;
+    if (!account || (!newUnencryptedComment.trim() && !newComment.trim()))
+      return;
 
     try {
       setSubmitting(true);
@@ -164,9 +200,17 @@ export function CommentSection({ marketId }: CommentSectionProps) {
           ? Math.floor(parseFloat(unlockPrice) * 1e9)
           : 0;
 
-      // Post comment (encrypted only if paid, plaintext if free)
-      const { digest } = await postEncryptedComment(
-        newComment,
+      // Use unencrypted content (or newComment if unencrypted is empty for backward compatibility)
+      const unencryptedContent =
+        newUnencryptedComment.trim() || newComment.trim();
+      const premiumContent =
+        isEncrypted && unlockPrice && newComment.trim()
+          ? newComment.trim()
+          : undefined;
+
+      // Post comment with unencrypted content and optional premium content
+      const { digest, commentId } = await postEncryptedComment(
+        unencryptedContent, // unencryptedContent (always visible)
         marketId,
         priceMist,
         suiClient,
@@ -183,13 +227,16 @@ export function CommentSection({ marketId }: CommentSectionProps) {
                 },
               }
             );
-          })
+          }),
+        account.address, // Pass user address
+        premiumContent // premiumContent (encrypted if paid)
       );
 
       console.log("✅ Comment posted successfully. Transaction:", digest);
 
       // Reset form
       setNewComment("");
+      setNewUnencryptedComment("");
       setIsEncrypted(false);
       setUnlockPrice("");
       setReplyingTo(null);
@@ -512,41 +559,67 @@ export function CommentSection({ marketId }: CommentSectionProps) {
               </Button>
             </div>
           )}
-          <Textarea
-            placeholder="Share your thoughts..."
-            value={newComment}
-            onChange={(e) => setNewComment(e.target.value)}
-            className="bg-slate-800/50 border-slate-700 text-white placeholder:text-slate-500 min-h-[100px]"
-          />
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="encrypt"
-                checked={isEncrypted}
-                onCheckedChange={(checked) =>
-                  setIsEncrypted(checked as boolean)
-                }
-              />
-              <label
-                htmlFor="encrypt"
-                className="text-sm text-slate-300 cursor-pointer flex items-center gap-1"
-              >
-                <Lock className="w-3 h-3" />
-                Encrypt (Premium)
+          <div className="space-y-3">
+            <div>
+              <label className="text-sm text-slate-300 mb-2 block">
+                Unencrypted Content (Always Visible) - Supports Markdown
               </label>
+              <Textarea
+                placeholder="This content will always be visible to everyone. Supports markdown, images, links..."
+                value={newUnencryptedComment}
+                onChange={(e) => setNewUnencryptedComment(e.target.value)}
+                className="bg-slate-800/50 border-slate-700 text-white placeholder:text-slate-500 min-h-[100px] font-mono text-sm"
+              />
+              <p className="text-xs text-slate-500 mt-1">
+                Use markdown: **bold**, *italic*, [links](url), ![images](url)
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="encrypt"
+                  checked={isEncrypted}
+                  onCheckedChange={(checked) =>
+                    setIsEncrypted(checked as boolean)
+                  }
+                />
+                <label
+                  htmlFor="encrypt"
+                  className="text-sm text-slate-300 cursor-pointer flex items-center gap-1"
+                >
+                  <Lock className="w-3 h-3" />
+                  Add Premium Content (Pay to Decrypt)
+                </label>
+              </div>
+              {isEncrypted && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    placeholder="Price (SUI)"
+                    value={unlockPrice}
+                    onChange={(e) => setUnlockPrice(e.target.value)}
+                    className="w-24 bg-slate-800/50 border-slate-700 text-white"
+                    step="0.001"
+                    min="0"
+                  />
+                  <span className="text-xs text-slate-400">SUI</span>
+                </div>
+              )}
             </div>
             {isEncrypted && (
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  placeholder="Price (SUI)"
-                  value={unlockPrice}
-                  onChange={(e) => setUnlockPrice(e.target.value)}
-                  className="w-24 bg-slate-800/50 border-slate-700 text-white"
-                  step="0.001"
-                  min="0"
+              <div>
+                <label className="text-sm text-slate-300 mb-2 block">
+                  Premium Content (Encrypted) - Supports Markdown
+                </label>
+                <Textarea
+                  placeholder="This content will be encrypted. Users must pay to decrypt it. Supports markdown, images, links..."
+                  value={newComment}
+                  onChange={(e) => setNewComment(e.target.value)}
+                  className="bg-slate-800/50 border-slate-700 text-white placeholder:text-slate-500 min-h-[100px] font-mono text-sm"
                 />
-                <span className="text-xs text-slate-400">SUI</span>
+                <p className="text-xs text-slate-500 mt-1">
+                  Use markdown: **bold**, *italic*, [links](url), ![images](url)
+                </p>
               </div>
             )}
           </div>
@@ -554,7 +627,7 @@ export function CommentSection({ marketId }: CommentSectionProps) {
             <Button
               onClick={handleSubmitComment}
               disabled={
-                !newComment.trim() ||
+                (!newUnencryptedComment.trim() && !newComment.trim()) ||
                 submitting ||
                 (isEncrypted && !unlockPrice)
               }
@@ -667,142 +740,180 @@ export function CommentSection({ marketId }: CommentSectionProps) {
                         )}
                       </div>
                     </div>
-                    <div className="text-slate-300">
-                      {(comment.isEncrypted || comment.unlockPrice) && (
-                        <div className="mb-2 flex items-center gap-2 text-xs text-slate-400">
-                          <Lock className="w-3 h-3" />
-                          <span>Encrypted Comment</span>
-                          {comment.unlockPrice && (
-                            <span>
-                              • {(comment.unlockPrice / 1e9).toFixed(3)} SUI to
-                              unlock
-                            </span>
-                          )}
+                    <div className="text-slate-300 space-y-4">
+                      {/* Unencrypted Content - Always Visible */}
+                      {comment.unencryptedContent && (
+                        <div className="border-b border-slate-700 pb-4">
+                          <div className="prose prose-invert prose-sm max-w-none">
+                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                              {comment.unencryptedContent}
+                            </ReactMarkdown>
+                          </div>
                         </div>
                       )}
-                      {loadingContent.has(comment._id) ? (
+
+                      {/* Premium Content Section */}
+                      {comment.isEncrypted || comment.unlockPrice ? (
+                        <div className="space-y-3">
+                          {/* Pay to Decrypt Section */}
+                          <div className="border border-slate-600 rounded-lg p-4 bg-slate-800/30">
+                            <div className="flex items-center justify-between mb-3">
+                              <div className="flex items-center gap-2">
+                                <Lock className="w-4 h-4 text-slate-400" />
+                                <span className="text-sm font-semibold text-slate-200">
+                                  Premium Content
+                                </span>
+                                {comment.unlockPrice && (
+                                  <span className="text-xs text-slate-400">
+                                    {(comment.unlockPrice / 1e9).toFixed(3)} SUI
+                                    to unlock
+                                  </span>
+                                )}
+                              </div>
+                              {comment.purchasers &&
+                                comment.purchasers.length > 0 && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-xs text-slate-400 hover:text-slate-300"
+                                    title={`${comment.purchasers.length} user${
+                                      comment.purchasers.length > 1 ? "s" : ""
+                                    } have purchased access`}
+                                  >
+                                    <Users className="w-3 h-3 mr-1" />
+                                    {comment.purchasers.length}
+                                  </Button>
+                                )}
+                            </div>
+                            {(() => {
+                              // Check if user has access
+                              const isAuthor =
+                                account && comment.author === account.address;
+                              const hasPurchased =
+                                account &&
+                                comment.purchasers &&
+                                comment.purchasers.includes(account.address);
+                              const hasAccess = isAuthor || hasPurchased;
+                              const hasDecryptedContent =
+                                comment.content && hasAccess;
+
+                              if (hasDecryptedContent) {
+                                // Show decrypted content
+                                return (
+                                  <div className="mt-3 pt-3 border-t border-slate-700">
+                                    <div className="prose prose-invert prose-sm max-w-none">
+                                      <ReactMarkdown
+                                        remarkPlugins={[remarkGfm]}
+                                      >
+                                        {comment.content}
+                                      </ReactMarkdown>
+                                    </div>
+                                  </div>
+                                );
+                              }
+
+                              // Show purchase/decrypt UI
+                              return (
+                                <div className="space-y-2">
+                                  {account ? (
+                                    <div className="flex gap-2 flex-wrap">
+                                      {hasAccess ? (
+                                        // User has access - show decrypt button
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={() =>
+                                            handleDecryptComment(comment)
+                                          }
+                                          disabled={decrypting.has(
+                                            comment.commentId
+                                          )}
+                                          className="text-xs"
+                                        >
+                                          {decrypting.has(comment.commentId) ? (
+                                            <>
+                                              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                              Decrypting...
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Unlock className="w-3 h-3 mr-1" />
+                                              Decrypt
+                                            </>
+                                          )}
+                                        </Button>
+                                      ) : (
+                                        // User doesn't have access - show purchase button
+                                        <Button
+                                          size="sm"
+                                          onClick={() =>
+                                            handlePurchaseComment(comment)
+                                          }
+                                          disabled={
+                                            purchasing.has(comment.commentId) ||
+                                            !comment.unlockPrice
+                                          }
+                                          className="text-xs bg-blue-600 hover:bg-blue-700 text-white"
+                                        >
+                                          {purchasing.has(comment.commentId) ? (
+                                            <>
+                                              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                              Purchasing...
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Lock className="w-3 h-3 mr-1" />
+                                              Purchase{" "}
+                                              {comment.unlockPrice
+                                                ? `(${(
+                                                    comment.unlockPrice / 1e9
+                                                  ).toFixed(3)} SUI)`
+                                                : ""}
+                                            </>
+                                          )}
+                                        </Button>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <div className="text-sm text-slate-400">
+                                      <p className="mb-2">
+                                        Connect your wallet to purchase and view
+                                        this encrypted comment
+                                      </p>
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => {
+                                          alert(
+                                            "Please connect your wallet to purchase this comment"
+                                          );
+                                        }}
+                                        className="text-xs"
+                                      >
+                                        <Lock className="w-3 h-3 mr-1" />
+                                        Connect Wallet to Purchase
+                                      </Button>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        </div>
+                      ) : // Free comment - show content directly
+                      loadingContent.has(comment._id) ? (
                         <div className="flex items-center gap-2 text-slate-500">
                           <Loader2 className="w-4 h-4 animate-spin" />
                           Loading content...
                         </div>
-                      ) : comment.isEncrypted || comment.unlockPrice ? (
-                        // Encrypted comment - show purchase/decrypt UI
-                        <div className="space-y-2">
-                          {(() => {
-                            // Check if user has access
-                            const isAuthor =
-                              account && comment.author === account.address;
-                            const hasPurchased =
-                              account &&
-                              comment.purchasers &&
-                              comment.purchasers.includes(account.address);
-                            const hasAccess = isAuthor || hasPurchased;
-                            const hasDecryptedContent =
-                              comment.content && hasAccess;
-
-                            if (hasDecryptedContent) {
-                              // Show decrypted content if user has access and content is decrypted
-                              return (
-                                <p className="whitespace-pre-wrap">
-                                  {comment.content}
-                                </p>
-                              );
-                            }
-
-                            // Show purchase/decrypt UI
-                            return (
-                              <>
-                                <p className="text-slate-500 italic mb-2">
-                                  🔒 This is an encrypted premium comment
-                                </p>
-                                {account ? (
-                                  <div className="flex gap-2 flex-wrap">
-                                    {hasAccess ? (
-                                      // User has access - show decrypt button
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() =>
-                                          handleDecryptComment(comment)
-                                        }
-                                        disabled={decrypting.has(
-                                          comment.commentId
-                                        )}
-                                        className="text-xs"
-                                      >
-                                        {decrypting.has(comment.commentId) ? (
-                                          <>
-                                            <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                                            Decrypting...
-                                          </>
-                                        ) : (
-                                          <>
-                                            <Unlock className="w-3 h-3 mr-1" />
-                                            Decrypt
-                                          </>
-                                        )}
-                                      </Button>
-                                    ) : (
-                                      // User doesn't have access - show purchase button
-                                      <Button
-                                        size="sm"
-                                        onClick={() =>
-                                          handlePurchaseComment(comment)
-                                        }
-                                        disabled={
-                                          purchasing.has(comment.commentId) ||
-                                          !comment.unlockPrice
-                                        }
-                                        className="text-xs bg-blue-600 hover:bg-blue-700 text-white"
-                                      >
-                                        {purchasing.has(comment.commentId) ? (
-                                          <>
-                                            <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                                            Purchasing...
-                                          </>
-                                        ) : (
-                                          <>
-                                            <Lock className="w-3 h-3 mr-1" />
-                                            Purchase{" "}
-                                            {comment.unlockPrice
-                                              ? `(${(
-                                                  comment.unlockPrice / 1e9
-                                                ).toFixed(3)} SUI)`
-                                              : ""}
-                                          </>
-                                        )}
-                                      </Button>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <div className="text-sm text-slate-400">
-                                    <p className="mb-2">
-                                      Connect your wallet to purchase and view
-                                      this encrypted comment
-                                    </p>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => {
-                                        alert(
-                                          "Please connect your wallet to purchase this comment"
-                                        );
-                                      }}
-                                      className="text-xs"
-                                    >
-                                      <Lock className="w-3 h-3 mr-1" />
-                                      Connect Wallet to Purchase
-                                    </Button>
-                                  </div>
-                                )}
-                              </>
-                            );
-                          })()}
-                        </div>
                       ) : (
-                        <p className="whitespace-pre-wrap">
-                          {comment.content || "Content unavailable"}
-                        </p>
+                        comment.content && (
+                          <div className="prose prose-invert prose-sm max-w-none">
+                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                              {comment.content}
+                            </ReactMarkdown>
+                          </div>
+                        )
                       )}
                     </div>
                   </div>

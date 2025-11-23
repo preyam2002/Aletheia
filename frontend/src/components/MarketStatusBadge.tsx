@@ -24,7 +24,7 @@ export function MarketStatusBadge({
   }
 
   if (isOpen) {
-    return <Badge variant="secondary" className={className}>Open</Badge>;
+    return <Badge className={`bg-info text-info-foreground hover:bg-info/90 ${className}`}>Open</Badge>;
   }
 
   return <Badge variant="destructive" className={className}>Closed</Badge>;

@@ -22,6 +22,7 @@ import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
+import { retryWithBackoff } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -141,12 +142,14 @@ async function fundUser2(): Promise<number> {
   const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]);
   tx.transferObjects([coin], tx.pure.address(user2Address));
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: user1Keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-    },
+  const result = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: user1Keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+      },
+    });
   });
 
   await waitForTx(result.digest);
@@ -215,14 +218,16 @@ async function createMarket(): Promise<{ marketId: string; gasUsed: number }> {
     ],
   });
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: user1Keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-      showObjectChanges: true,
-    },
+  const result = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: user1Keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+        showObjectChanges: true,
+      },
+    });
   });
 
   await waitForTx(result.digest);
@@ -251,7 +256,11 @@ async function createMarket(): Promise<{ marketId: string; gasUsed: number }> {
 
   console.log(`   ✅ Market created: ${marketId}`);
   console.log(`   Statement: "${statement}"`);
-  console.log(`   Resolve time: ${new Date(resolveTime).toISOString()} (will use early resolution)`);
+  console.log(
+    `   Resolve time: ${new Date(
+      resolveTime
+    ).toISOString()} (will use early resolution)`
+  );
   console.log(`   ⛽ Gas used: ${gasUsed.toLocaleString()} MIST`);
   console.log(`   View: https://suiscan.xyz/${NETWORK}/object/${marketId}\n`);
 
@@ -270,26 +279,33 @@ async function user1BuysYes(marketId: string): Promise<number> {
     );
   }
   const tx = new Transaction();
-  const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
-  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
+  const paymentAmount = 10_000_000; // 0.01 SUI payment amount
+  const [payment] = tx.splitCoins(tx.gas, [
+    tx.pure.u64(paymentAmount + 1_000_000),
+  ]);
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
-      tx.pure.u64(sharesAmount),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
+      tx.pure.u64(paymentAmount),
       payment,
     ],
   });
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: user1Keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-    },
+  const result = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: user1Keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+      },
+    });
   });
 
   await waitForTx(result.digest);
@@ -308,7 +324,9 @@ async function user1BuysYes(marketId: string): Promise<number> {
     const prob = (costEvent.parsedJson as { new_probability?: number })
       ?.new_probability;
     console.log(
-      `   💰 Cost: ${Number(cost).toLocaleString()} MIST for ${sharesAmount.toLocaleString()} YES shares`
+      `   💰 Cost: ${Number(
+        cost
+      ).toLocaleString()} MIST for ${paymentAmount.toLocaleString()} YES shares`
     );
     console.log(`   📈 New probability: ${prob ? prob / 100 : "?"}%`);
   }
@@ -325,26 +343,33 @@ async function user2BuysNo(marketId: string): Promise<number> {
   console.log("💰 Step 4: User 2 buys NO tokens...");
 
   const tx = new Transaction();
-  const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
-  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
+  const paymentAmount = 10_000_000; // 0.01 SUI payment amount
+  const [payment] = tx.splitCoins(tx.gas, [
+    tx.pure.u64(paymentAmount + 1_000_000),
+  ]);
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx.object(marketId),
       tx.object(TREASURY_ID),
-      tx.pure.u64(sharesAmount),
+      tx.object(CLOCK_OBJECT_ID), // Clock object
+      tx.pure.u64(paymentAmount),
       payment,
     ],
   });
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: user2Keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-    },
+  const result = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: user2Keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+      },
+    });
   });
 
   await waitForTx(result.digest);
@@ -363,7 +388,9 @@ async function user2BuysNo(marketId: string): Promise<number> {
     const prob = (costEvent.parsedJson as { new_probability?: number })
       ?.new_probability;
     console.log(
-      `   💰 Cost: ${Number(cost).toLocaleString()} MIST for ${sharesAmount.toLocaleString()} NO shares`
+      `   💰 Cost: ${Number(
+        cost
+      ).toLocaleString()} MIST for ${paymentAmount.toLocaleString()} NO shares`
     );
     console.log(`   📈 New probability: ${prob ? prob / 100 : "?"}%`);
   }
@@ -402,7 +429,9 @@ async function displayMarketState(marketId: string): Promise<void> {
  * Step 6: Resolve market using EARLY RESOLUTION
  */
 async function resolveMarket(marketId: string): Promise<number> {
-  console.log("⚖️  Step 6: Resolving market as YES (using EARLY RESOLUTION)...\n");
+  console.log(
+    "⚖️  Step 6: Resolving market as YES (using EARLY RESOLUTION)...\n"
+  );
 
   console.log(`   🔑 Using Oracle capability: ${ORACLE_CAP_ID}`);
 
@@ -421,16 +450,45 @@ async function resolveMarket(marketId: string): Promise<number> {
     ],
   });
 
-  const resolveResult = await suiClient.signAndExecuteTransaction({
-    signer: user1Keypair,
-    transaction: resolveTx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-    },
+  const resolveResult = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: user1Keypair,
+      transaction: resolveTx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+      },
+    });
   });
 
   await waitForTx(resolveResult.digest);
+
+  // Assert: EarlyResolutionCompleted event should be present
+  const earlyCompleteEvent = resolveResult.events?.find((e) =>
+    e.type?.includes("EarlyResolutionCompleted")
+  );
+  if (!earlyCompleteEvent) {
+    throw new Error(
+      "EarlyResolutionCompleted event not found in transaction events. " +
+        `Transaction digest: ${resolveResult.digest}`
+    );
+  }
+
+  // Assert: Event should contain correct market ID and outcome
+  const eventData = earlyCompleteEvent.parsedJson as Record<string, unknown>;
+  if (eventData.market_id !== marketId) {
+    throw new Error(
+      `Event market_id mismatch: expected ${marketId}, got ${eventData.market_id}`
+    );
+  }
+
+  // Verify market is resolved on-chain
+  const marketState = await getMarketState(marketId);
+  if (!marketState.isResolved) {
+    throw new Error(
+      "Market should be resolved after early resolution, but is_resolved is false"
+    );
+  }
 
   const gasUsed = resolveResult.effects?.gasUsed?.computationCost
     ? Number(resolveResult.effects.gasUsed.computationCost) +
@@ -439,6 +497,7 @@ async function resolveMarket(marketId: string): Promise<number> {
     : 0;
 
   console.log(`   ✅ Market resolved early to: YES`);
+  console.log(`   ✅ Market is_resolved: ${marketState.isResolved}`);
   console.log(`   🎉 User 1 (YES holder) wins!`);
   console.log(`   😢 User 2 (NO holder) loses`);
   console.log(`   ⛽ Oracle gas used: ${gasUsed.toLocaleString()} MIST\n`);
@@ -460,13 +519,15 @@ async function user1Redeems(marketId: string): Promise<number> {
     arguments: [tx.object(marketId)],
   });
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: user1Keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showBalanceChanges: true,
-    },
+  const result = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: user1Keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showBalanceChanges: true,
+      },
+    });
   });
 
   await waitForTx(result.digest);
@@ -480,7 +541,9 @@ async function user1Redeems(marketId: string): Promise<number> {
   const balanceAfter = await getBalance(user1Address);
   const profit = balanceAfter - balanceBefore;
 
-  console.log(`   Balance after: ${Number(balanceAfter).toLocaleString()} MIST`);
+  console.log(
+    `   Balance after: ${Number(balanceAfter).toLocaleString()} MIST`
+  );
   console.log(
     `   💰 Net change: ${profit > 0n ? "+" : ""}${profit.toString()} MIST`
   );
@@ -505,13 +568,15 @@ async function user2Redeems(marketId: string): Promise<number> {
       arguments: [tx.object(marketId)],
     });
 
-    const result = await suiClient.signAndExecuteTransaction({
-      signer: user2Keypair,
-      transaction: tx,
-      options: {
-        showEffects: true,
-        showBalanceChanges: true,
-      },
+    const result = await retryWithBackoff(async () => {
+      return await suiClient.signAndExecuteTransaction({
+        signer: user2Keypair,
+        transaction: tx,
+        options: {
+          showEffects: true,
+          showBalanceChanges: true,
+        },
+      });
     });
 
     await waitForTx(result.digest);
@@ -525,7 +590,9 @@ async function user2Redeems(marketId: string): Promise<number> {
     const balanceAfter = await getBalance(user2Address);
     const change = balanceAfter - balanceBefore;
 
-    console.log(`   Balance after: ${Number(balanceAfter).toLocaleString()} MIST`);
+    console.log(
+      `   Balance after: ${Number(balanceAfter).toLocaleString()} MIST`
+    );
     console.log(
       `   💸 Net change: ${change > 0n ? "+" : ""}${change.toString()} MIST`
     );
@@ -570,13 +637,15 @@ async function reclaimLiquidity(marketId: string): Promise<number> {
     arguments: [tx.object(marketId)],
   });
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: user1Keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showBalanceChanges: true,
-    },
+  const result = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: user1Keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showBalanceChanges: true,
+      },
+    });
   });
 
   await waitForTx(result.digest);
@@ -591,7 +660,9 @@ async function reclaimLiquidity(marketId: string): Promise<number> {
   const reclaimed = balanceAfter - balanceBefore;
 
   console.log(
-    `   Creator (User 1) balance after: ${Number(balanceAfter).toLocaleString()} MIST`
+    `   Creator (User 1) balance after: ${Number(
+      balanceAfter
+    ).toLocaleString()} MIST`
   );
   console.log(`   💰 Reclaimed: ${reclaimed.toString()} MIST`);
   console.log(`   ⛽ Gas used: ${gasUsed.toLocaleString()} MIST`);
@@ -678,19 +749,22 @@ async function runMultiUserEarlyResolutionTest() {
     const balanceBeforeRedeem = await getBalance(user1Address);
     financials.user1.redemptionGas = await user1Redeems(marketId);
     const balanceAfterRedeem = await getBalance(user1Address);
-    financials.user1.redemptionProfit = balanceAfterRedeem - balanceBeforeRedeem;
+    financials.user1.redemptionProfit =
+      balanceAfterRedeem - balanceBeforeRedeem;
 
     // Step 8: User 2 tries to redeem (loser)
     const balanceBeforeRedeem2 = await getBalance(user2Address);
     financials.user2.redemptionGas = await user2Redeems(marketId);
     const balanceAfterRedeem2 = await getBalance(user2Address);
-    financials.user2.redemptionProfit = balanceAfterRedeem2 - balanceBeforeRedeem2;
+    financials.user2.redemptionProfit =
+      balanceAfterRedeem2 - balanceBeforeRedeem2;
 
     // Step 9: Creator reclaims remaining liquidity
     const balanceBeforeReclaim = await getBalance(user1Address);
     financials.user1.liquidityReclaimGas = await reclaimLiquidity(marketId);
     const balanceAfterReclaim = await getBalance(user1Address);
-    financials.user1.liquidityReclaimed = balanceAfterReclaim - balanceBeforeReclaim;
+    financials.user1.liquidityReclaimed =
+      balanceAfterReclaim - balanceBeforeReclaim;
 
     // Get final balances
     financials.user1.finalBalance = await getBalance(user1Address);
@@ -747,7 +821,9 @@ async function runMultiUserEarlyResolutionTest() {
       `   Total Gas Consumed:     ${financials.user1.totalGas.toLocaleString()} MIST`
     );
     console.log(
-      `   📊 NET PROFIT/LOSS:     ${financials.user1.totalProfit >= 0n ? "+" : ""}${financials.user1.totalProfit.toLocaleString()} MIST`
+      `   📊 NET PROFIT/LOSS:     ${
+        financials.user1.totalProfit >= 0n ? "+" : ""
+      }${financials.user1.totalProfit.toLocaleString()} MIST`
     );
     console.log("");
 
@@ -762,7 +838,9 @@ async function runMultiUserEarlyResolutionTest() {
       `   Buy NO Shares:          -${financials.user2.buyNoCost.toLocaleString()} MIST (Gas: ${financials.user2.buyNoGas.toLocaleString()} MIST)`
     );
     console.log(
-      `   Redemption (LOSS):      ${financials.user2.redemptionProfit >= 0n ? "+" : ""}${financials.user2.redemptionProfit.toLocaleString()} MIST (Gas: ${financials.user2.redemptionGas.toLocaleString()} MIST)`
+      `   Redemption (LOSS):      ${
+        financials.user2.redemptionProfit >= 0n ? "+" : ""
+      }${financials.user2.redemptionProfit.toLocaleString()} MIST (Gas: ${financials.user2.redemptionGas.toLocaleString()} MIST)`
     );
     console.log(
       `   Final Balance:          ${financials.user2.finalBalance.toLocaleString()} MIST`
@@ -771,7 +849,9 @@ async function runMultiUserEarlyResolutionTest() {
       `   Total Gas Consumed:     ${financials.user2.totalGas.toLocaleString()} MIST`
     );
     console.log(
-      `   📊 NET PROFIT/LOSS:     ${financials.user2.totalProfit >= 0n ? "+" : ""}${financials.user2.totalProfit.toLocaleString()} MIST`
+      `   📊 NET PROFIT/LOSS:     ${
+        financials.user2.totalProfit >= 0n ? "+" : ""
+      }${financials.user2.totalProfit.toLocaleString()} MIST`
     );
     console.log("");
 
@@ -785,9 +865,13 @@ async function runMultiUserEarlyResolutionTest() {
     console.log("");
 
     console.log("📈 MARKET OUTCOME:");
-    console.log(`   Resolution: YES (User 1 wins, User 2 loses) - RESOLVED EARLY`);
     console.log(
-      `   User 1 Profit: ${financials.user1.totalProfit >= 0n ? "+" : ""}${financials.user1.totalProfit.toLocaleString()} MIST`
+      `   Resolution: YES (User 1 wins, User 2 loses) - RESOLVED EARLY`
+    );
+    console.log(
+      `   User 1 Profit: ${
+        financials.user1.totalProfit >= 0n ? "+" : ""
+      }${financials.user1.totalProfit.toLocaleString()} MIST`
     );
     console.log(
       `   User 2 Loss:   ${financials.user2.totalProfit.toLocaleString()} MIST`
@@ -797,7 +881,9 @@ async function runMultiUserEarlyResolutionTest() {
     );
     console.log("");
 
-    console.log("✅ Multi-user E2E test (Early Resolution) completed successfully!\n");
+    console.log(
+      "✅ Multi-user E2E test (Early Resolution) completed successfully!\n"
+    );
     console.log("📊 Test Summary:");
     console.log("   ✅ Market created by User 1 (with future resolve_time)");
     console.log("   ✅ User 1 bought YES tokens");
@@ -809,7 +895,9 @@ async function runMultiUserEarlyResolutionTest() {
     console.log(
       `\n🔗 Market: https://suiscan.xyz/${NETWORK}/object/${marketId}`
     );
-    console.log("\n🎉 Complete prediction market flow with EARLY RESOLUTION executed successfully!");
+    console.log(
+      "\n🎉 Complete prediction market flow with EARLY RESOLUTION executed successfully!"
+    );
   } catch (error) {
     console.error("❌ Multi-user test (Early Resolution) failed:", error);
     if (error instanceof Error) {
@@ -825,5 +913,3 @@ runMultiUserEarlyResolutionTest().catch((error) => {
   console.error("Fatal error:", error);
   process.exit(1);
 });
-
-

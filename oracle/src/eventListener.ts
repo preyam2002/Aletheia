@@ -1,5 +1,6 @@
 import { SuiClient, SuiEvent } from "@mysten/sui/client";
 import { EventEmitter } from "events";
+import { logger } from "./utils/logger";
 
 export interface ResolutionRequestedEvent {
   marketId: string;
@@ -26,7 +27,7 @@ export class EventListener extends EventEmitter {
     }
 
     if (!this.packageId) {
-      console.error("❌ Package ID is required. Set PACKAGE_ID in .env file");
+      logger.error("❌ Package ID is required. Set PACKAGE_ID in .env file");
       throw new Error("Package ID is required. Set PACKAGE_ID in .env file");
     }
 
@@ -34,12 +35,12 @@ export class EventListener extends EventEmitter {
 
     // Subscribe to Sui events (don't await - let it run in background)
     this.subscribeToEvents().catch((error) => {
-      console.error("❌ Subscription error (will retry):", error instanceof Error ? error.message : error);
+      logger.error("❌ Subscription error (will retry):", error instanceof Error ? error.message : error);
       this.isRunning = false;
       // Retry after 5 seconds
       setTimeout(() => {
         if (!this.isRunning) {
-          this.start().catch(console.error);
+          this.start().catch((err) => logger.error("Retry error:", err));
         }
       }, 5000);
     });
@@ -73,7 +74,7 @@ export class EventListener extends EventEmitter {
 
       this.unsubscribe = await subscriptionPromise;
     } catch (error) {
-      console.error("❌ Error subscribing to events:", error instanceof Error ? error.message : error);
+      logger.error("❌ Error subscribing to events:", error instanceof Error ? error.message : error);
       this.isRunning = false;
       throw error;
     }

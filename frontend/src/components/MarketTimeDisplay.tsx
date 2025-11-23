@@ -4,12 +4,14 @@ import { Clock } from "lucide-react";
 
 interface MarketTimeDisplayProps {
   closeTime: number;
+  resolveTime?: number;
   isResolved: boolean;
   className?: string;
 }
 
 export function MarketTimeDisplay({
   closeTime,
+  resolveTime,
   isResolved,
   className = "",
 }: MarketTimeDisplayProps) {
@@ -26,6 +28,10 @@ export function MarketTimeDisplay({
 
   const isOpen = Date.now() < closeTime;
   const timeRemaining = closeTime - Date.now();
+  
+  // Calculate resolution time remaining
+  const resolutionTimeRemaining = resolveTime ? resolveTime - Date.now() : 0;
+  const resolutionMinutes = Math.floor(resolutionTimeRemaining / (1000 * 60));
 
   return (
     <div className={`flex items-center gap-1.5 text-xs text-muted-foreground ${className}`}>
@@ -34,7 +40,9 @@ export function MarketTimeDisplay({
         ? "Resolved"
         : isOpen
         ? `${formatTime(timeRemaining)} left`
-        : "Voting closed"}
+        : resolveTime && resolutionTimeRemaining > 0
+        ? `Resolution in ${resolutionMinutes} mins`
+        : "Resolution pending..."}
     </div>
   );
 }

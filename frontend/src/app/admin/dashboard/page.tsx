@@ -142,9 +142,7 @@ export default function AdminDashboard() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-900 via-purple-900 to-black flex items-center justify-center">
         <div className="bg-white/10 backdrop-blur-lg border border-white/20 rounded-2xl p-8 max-w-md w-full">
-          <h2 className="text-2xl font-bold text-white mb-4">
-            Connect Wallet
-          </h2>
+          <h2 className="text-2xl font-bold text-white mb-4">Connect Wallet</h2>
           <p className="text-gray-300">
             Please connect your wallet to access the admin dashboard.
           </p>
@@ -362,9 +360,9 @@ export default function AdminDashboard() {
               />
               <StatCard
                 title="Total P/L"
-                value={`${metrics.totalProfitLoss >= 0 ? "+" : ""}${formatCurrency(
-                  metrics.totalProfitLoss
-                )} SUI`}
+                value={`${
+                  metrics.totalProfitLoss >= 0 ? "+" : ""
+                }${formatCurrency(metrics.totalProfitLoss)} SUI`}
                 subtitle={`ROI: ${totalROI.toFixed(2)}%`}
                 icon={TrendingUp}
                 trend={
@@ -669,7 +667,9 @@ export default function AdminDashboard() {
                               )}
                             </td>
                             <td className="p-3 text-right text-gray-400 text-sm">
-                              {new Date(provision.providedAt).toLocaleDateString()}
+                              {new Date(
+                                provision.providedAt
+                              ).toLocaleDateString()}
                             </td>
                           </tr>
                         );
@@ -888,7 +888,8 @@ export default function AdminDashboard() {
                     <div className="text-5xl font-bold text-white mb-2">
                       {formatCurrency(
                         metrics.marketsCreated > 0
-                          ? metrics.totalVolumeGenerated / metrics.marketsCreated
+                          ? metrics.totalVolumeGenerated /
+                              metrics.marketsCreated
                           : 0
                       )}
                     </div>
@@ -1001,9 +1002,7 @@ export default function AdminDashboard() {
                         <div className="flex justify-between items-center p-3 bg-white/5 rounded-lg">
                           <span className="text-gray-300">Success Rate</span>
                           <span className="text-white font-bold">
-                            {formatPercentage(
-                              metrics.oracleStats.accuracyRate
-                            )}
+                            {formatPercentage(metrics.oracleStats.accuracyRate)}
                           </span>
                         </div>
                         <div className="flex justify-between items-center p-3 bg-white/5 rounded-lg">

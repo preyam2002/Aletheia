@@ -15,7 +15,6 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@mysten/seal": "^0.1.0",
     "@mysten/sui": "^1.15.0",
     "axios": "^1.13.2",
     "dotenv": "^16.4.0",

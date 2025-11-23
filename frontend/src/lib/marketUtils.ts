@@ -46,18 +46,7 @@ export function getOutcomeColor(index: number): string {
  * Get border/background color class for outcome index (for trading panels)
  */
 export function getOutcomeBorderColor(index: number): string {
-  const colors = [
-    "border-blue-500 bg-blue-500/10",
-    "border-green-500 bg-green-500/10",
-    "border-purple-500 bg-purple-500/10",
-    "border-orange-500 bg-orange-500/10",
-    "border-pink-500 bg-pink-500/10",
-    "border-yellow-500 bg-yellow-500/10",
-    "border-red-500 bg-red-500/10",
-    "border-cyan-500 bg-cyan-500/10",
-    "border-indigo-500 bg-indigo-500/10",
-    "border-teal-500 bg-teal-500/10",
-  ];
-  return colors[index % colors.length];
+  // Use white/black borders instead of colored borders
+  return "border-foreground bg-foreground/10";
 }
 

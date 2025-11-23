@@ -195,7 +195,7 @@ export function EarlyResolutionButton({
           {/* Evidence */}
           <div>
             <label htmlFor="evidence" className="text-sm font-medium mb-2 block">
-              Evidence <span className="text-red-500">*</span>
+              Evidence <span className="text-destructive">*</span>
             </label>
             <Textarea
               id="evidence"
@@ -213,7 +213,7 @@ export function EarlyResolutionButton({
           {/* Justification */}
           <div>
             <label htmlFor="justification" className="text-sm font-medium mb-2 block">
-              Justification <span className="text-red-500">*</span>
+              Justification <span className="text-destructive">*</span>
             </label>
             <Textarea
               id="justification"

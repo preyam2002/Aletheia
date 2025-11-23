@@ -229,4 +229,20 @@ router.post("/process-tx/:txDigest", async (req: Request, res: Response) => {
   }
 });
 
+// Get purchaser count for a comment
+router.get("/purchasers-count/:commentId", async (req: Request, res: Response) => {
+  try {
+    const commentId = parseInt(req.params.commentId);
+    const comment = await Comment.findOne({ commentId }).lean();
+    if (!comment) {
+      return res.status(404).json({ error: "Comment not found" });
+    }
+    const count = Array.isArray(comment.purchasers) ? comment.purchasers.length : 0;
+    res.json({ commentId, purchasersCount: count });
+  } catch (error) {
+    console.error("Error fetching purchasers count:", error);
+    res.status(500).json({ error: "Failed to fetch purchasers count" });
+  }
+});
+
 export default router;

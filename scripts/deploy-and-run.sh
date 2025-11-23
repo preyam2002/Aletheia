@@ -243,7 +243,7 @@ else
     set +e
     # Capture stderr separately for error messages, stdout for JSON
     # Note: sui client publish --json outputs JSON to stdout, but build messages go to stderr
-    DEPLOY_OUTPUT=$(sui client publish --json 2>/tmp/sui_deploy_stderr.txt)
+    DEPLOY_OUTPUT=$(sui client publish --gas 0xdf85074eae3d3084e46c0984377a21cc36048772423c298ec05213c4a9f5d342 --gas-budget 1000000000 --json 2>/tmp/sui_deploy_stderr.txt)
     DEPLOY_EXIT_CODE=$?
     DEPLOY_STDERR=$(cat /tmp/sui_deploy_stderr.txt 2>/dev/null || echo "")
     set -e

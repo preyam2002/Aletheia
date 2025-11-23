@@ -219,16 +219,32 @@ export async function handleMarketCreatedEvents(
         timestamp: parseInt(event.timestampMs || "0"),
       };
 
-      if (parsedEvent.outcome_count > 2) {
+      const outcomeCount =
+        typeof parsedEvent.outcome_count === "string"
+          ? parseInt(parsedEvent.outcome_count)
+          : parsedEvent.outcome_count;
+
+      if (outcomeCount > 2) {
         // Multi-outcome market: equal probability for all outcomes (1/N each)
-        initialSnapshotData.outcomeCount = parsedEvent.outcome_count;
-        const equalProb = Math.round(10000 / parsedEvent.outcome_count);
-        initialSnapshotData.outcomeProbabilities = Array(
-          parsedEvent.outcome_count
-        ).fill(equalProb);
-        initialSnapshotData.outcomeShares = Array(
-          parsedEvent.outcome_count
-        ).fill(0);
+        initialSnapshotData.outcomeCount = outcomeCount;
+        const equalProb = Math.round(10000 / outcomeCount);
+        const probArray = Array(outcomeCount).fill(equalProb);
+        const sharesArray = Array(outcomeCount).fill(0);
+
+        console.log(`🎯 Creating initial snapshot for multi-outcome market:`, {
+          marketId: parsedEvent.market_id,
+          outcomeCount,
+          outcomeCountType: typeof outcomeCount,
+          outcomeCountRaw: parsedEvent.outcome_count,
+          equalProb,
+          probArray,
+          probArrayLength: probArray.length,
+          sharesArray,
+          sharesArrayLength: sharesArray.length,
+        });
+
+        initialSnapshotData.outcomeProbabilities = probArray;
+        initialSnapshotData.outcomeShares = sharesArray;
       } else {
         // Binary market: 50/50
         initialSnapshotData.probabilityYes = 5000;
@@ -236,7 +252,21 @@ export async function handleMarketCreatedEvents(
         initialSnapshotData.qNo = 0;
       }
 
-      await new ProbabilitySnapshot(initialSnapshotData).save();
+      console.log(
+        `💾 Saving initial probability snapshot:`,
+        initialSnapshotData
+      );
+      const savedSnapshot = await new ProbabilitySnapshot(
+        initialSnapshotData
+      ).save();
+      console.log(`✅ Saved snapshot:`, {
+        id: savedSnapshot._id,
+        outcomeCount: savedSnapshot.outcomeCount,
+        outcomeProbabilities: savedSnapshot.outcomeProbabilities,
+        outcomeProbabilitiesLength: savedSnapshot.outcomeProbabilities?.length,
+        outcomeShares: savedSnapshot.outcomeShares,
+        outcomeSharesLength: savedSnapshot.outcomeShares?.length,
+      });
 
       // Broadcast market creation via WebSocket
       const wsService = getWebSocketService();
@@ -487,18 +517,35 @@ export async function handleSharesPurchasedEvents(
 
         if (market && market.outcomeCount && market.outcomeCount > 2) {
           // Multi-outcome market: store probabilities for all outcomes
-          snapshotData.outcomeCount = market.outcomeCount;
-          snapshotData.outcomeShares = Array(market.outcomeCount).fill(0);
+          const marketOutcomeCount =
+            typeof market.outcomeCount === "string"
+              ? parseInt(market.outcomeCount)
+              : market.outcomeCount;
+          snapshotData.outcomeCount = marketOutcomeCount;
+          snapshotData.outcomeShares = Array(marketOutcomeCount).fill(0);
 
           // Use outcome_probabilities from event if available (new contract version)
           // Sui events may serialize vectors/arrays, so we need to handle different formats
           let outcomeProbs: number[] | undefined = undefined;
+
+          console.log(
+            `📊 [BUY] Multi-outcome market ${parsedEvent.market_id}: parsing outcome_probabilities`,
+            {
+              raw: parsedEvent.outcome_probabilities,
+              type: typeof parsedEvent.outcome_probabilities,
+              isArray: Array.isArray(parsedEvent.outcome_probabilities),
+            }
+          );
 
           if (parsedEvent.outcome_probabilities) {
             if (Array.isArray(parsedEvent.outcome_probabilities)) {
               // Convert string numbers to actual numbers if needed
               outcomeProbs = parsedEvent.outcome_probabilities.map((p: any) =>
                 typeof p === "string" ? parseInt(p, 10) : p
+              );
+              console.log(
+                `✅ [BUY] Parsed outcome_probabilities from array:`,
+                outcomeProbs
               );
             } else if (typeof parsedEvent.outcome_probabilities === "string") {
               // Try to parse as JSON if it's a string
@@ -507,6 +554,10 @@ export async function handleSharesPurchasedEvents(
                 if (Array.isArray(parsed)) {
                   outcomeProbs = parsed.map((p: any) =>
                     typeof p === "string" ? parseInt(p, 10) : p
+                  );
+                  console.log(
+                    `✅ [BUY] Parsed outcome_probabilities from JSON string:`,
+                    outcomeProbs
                   );
                 }
               } catch (e) {
@@ -520,7 +571,7 @@ export async function handleSharesPurchasedEvents(
           if (
             outcomeProbs &&
             Array.isArray(outcomeProbs) &&
-            outcomeProbs.length === market.outcomeCount
+            outcomeProbs.length === marketOutcomeCount
           ) {
             // Validate probabilities sum to approximately 10000 (relaxed tolerance for LMSR rounding)
             const sum = outcomeProbs.reduce((a: number, b: number) => a + b, 0);
@@ -531,10 +582,9 @@ export async function handleSharesPurchasedEvents(
                 `⚠️  Invalid outcome_probabilities sum (${sum}), falling back to equal distribution`
               );
               // Fallback to equal distribution
-              const equalProb = Math.round(10000 / market.outcomeCount);
-              snapshotData.outcomeProbabilities = Array(
-                market.outcomeCount
-              ).fill(equalProb);
+              const equalProb = Math.round(10000 / marketOutcomeCount);
+              snapshotData.outcomeProbabilities =
+                Array(marketOutcomeCount).fill(equalProb);
               snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
             }
           } else {
@@ -544,11 +594,38 @@ export async function handleSharesPurchasedEvents(
                 parsedEvent.outcome_probabilities
               )}), using fallback (equal distribution + traded outcome)`
             );
-            const equalProb = Math.round(10000 / market.outcomeCount);
-            snapshotData.outcomeProbabilities = Array(market.outcomeCount).fill(
-              equalProb
-            );
-            snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
+
+            // Calculate remaining probability to distribute among other outcomes
+            // Ensure probValue is within valid range [0, 10000]
+            const validProbValue = Math.max(0, Math.min(10000, probValue));
+            const remainingProb = 10000 - validProbValue;
+            const otherOutcomesCount = marketOutcomeCount - 1;
+
+            if (otherOutcomesCount > 0) {
+              const equalShare = Math.floor(remainingProb / otherOutcomesCount);
+              const remainder = remainingProb % otherOutcomesCount;
+
+              snapshotData.outcomeProbabilities =
+                Array(marketOutcomeCount).fill(0);
+
+              // Distribute probability
+              let distributedCount = 0;
+              for (let j = 0; j < marketOutcomeCount; j++) {
+                if (j === outcomeIndex) {
+                  snapshotData.outcomeProbabilities[j] = validProbValue;
+                } else {
+                  // Add extra 1 basis point to first few outcomes to handle remainder
+                  const extra = distributedCount < remainder ? 1 : 0;
+                  snapshotData.outcomeProbabilities[j] = equalShare + extra;
+                  distributedCount++;
+                }
+              }
+            } else {
+              // Should not happen for multi-outcome (count > 2), but handle safely
+              snapshotData.outcomeProbabilities =
+                Array(marketOutcomeCount).fill(0);
+              snapshotData.outcomeProbabilities[outcomeIndex] = 10000;
+            }
           }
           // For multi-outcome, use the traded outcome's probability for broadcasts
           probabilityYes = probValue;
@@ -832,10 +909,12 @@ export async function handleSharesSoldEvents(
           marketForSnapshot.outcomeCount > 2
         ) {
           // Multi-outcome market: store probabilities for all outcomes
-          snapshotData.outcomeCount = marketForSnapshot.outcomeCount;
-          snapshotData.outcomeShares = Array(
-            marketForSnapshot.outcomeCount
-          ).fill(0);
+          const marketOutcomeCount =
+            typeof marketForSnapshot.outcomeCount === "string"
+              ? parseInt(marketForSnapshot.outcomeCount)
+              : marketForSnapshot.outcomeCount;
+          snapshotData.outcomeCount = marketOutcomeCount;
+          snapshotData.outcomeShares = Array(marketOutcomeCount).fill(0);
 
           // Use outcome_probabilities from event if available (new contract version)
           // Sui events may serialize vectors/arrays, so we need to handle different formats
@@ -867,7 +946,7 @@ export async function handleSharesSoldEvents(
           if (
             outcomeProbs &&
             Array.isArray(outcomeProbs) &&
-            outcomeProbs.length === marketForSnapshot.outcomeCount
+            outcomeProbs.length === marketOutcomeCount
           ) {
             // Validate probabilities sum to approximately 10000 (relaxed tolerance for LMSR rounding)
             const sum = outcomeProbs.reduce((a: number, b: number) => a + b, 0);
@@ -878,12 +957,9 @@ export async function handleSharesSoldEvents(
                 `⚠️  Invalid outcome_probabilities sum (${sum}), falling back to equal distribution`
               );
               // Fallback to equal distribution
-              const equalProb = Math.round(
-                10000 / marketForSnapshot.outcomeCount
-              );
-              snapshotData.outcomeProbabilities = Array(
-                marketForSnapshot.outcomeCount
-              ).fill(equalProb);
+              const equalProb = Math.round(10000 / marketOutcomeCount);
+              snapshotData.outcomeProbabilities =
+                Array(marketOutcomeCount).fill(equalProb);
               snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
             }
           } else {
@@ -893,12 +969,9 @@ export async function handleSharesSoldEvents(
                 parsedEvent.outcome_probabilities
               )}), using fallback (equal distribution + traded outcome)`
             );
-            const equalProb = Math.round(
-              10000 / marketForSnapshot.outcomeCount
-            );
-            snapshotData.outcomeProbabilities = Array(
-              marketForSnapshot.outcomeCount
-            ).fill(equalProb);
+            const equalProb = Math.round(10000 / marketOutcomeCount);
+            snapshotData.outcomeProbabilities =
+              Array(marketOutcomeCount).fill(equalProb);
             snapshotData.outcomeProbabilities[outcomeIndex] = probValue;
           }
           // For multi-outcome, use the traded outcome's probability for broadcasts
@@ -1168,6 +1241,8 @@ interface CommentPostedEvent {
   comment_id: string;
   market_id: string;
   author: string;
+  unencrypted_walrus_cid?: string;
+  preview_walrus_cid?: string;
   walrus_cid: string;
   created_at: number; // Move contract uses created_at, not timestamp
   unlock_price: number;
@@ -1254,6 +1329,8 @@ export async function handleCommentPostedEvents(
         commentId: commentId,
         marketId: marketId,
         author: parsedEvent.author,
+        unencrypted_walrus_cid: parsedEvent.unencrypted_walrus_cid,
+        preview_walrus_cid: parsedEvent.preview_walrus_cid,
         walrusCid: parsedEvent.walrus_cid,
         timestamp: parsedEvent.created_at, // Map created_at to timestamp
         parentId: undefined, // Comments don't support replies in the contract yet

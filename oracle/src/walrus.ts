@@ -1,11 +1,15 @@
 // Walrus client for decentralized storage operations
+import { getConfig } from "./utils/config";
+import { logger } from "./utils/logger";
+
 export class WalrusClient {
   private publisher: string;
   private aggregator: string;
 
   constructor() {
-    this.publisher = process.env.WALRUS_PUBLISHER || 'https://publisher.walrus-testnet.walrus.space';
-    this.aggregator = process.env.WALRUS_AGGREGATOR || 'https://aggregator.walrus-testnet.walrus.space';
+    const config = getConfig();
+    this.publisher = config.walrusPublisher;
+    this.aggregator = config.walrusAggregator;
   }
 
   /**
@@ -51,7 +55,7 @@ export class WalrusClient {
   }
 
   async store(data: string | Buffer, epochs: number = 5): Promise<string> {
-    console.log('📦 Storing data on Walrus...');
+    logger.verbose('📦 Storing data on Walrus...');
 
     // Upload to Walrus Publisher using HTTP PUT to /v1/blobs
     const response = await fetch(`${this.publisher}/v1/blobs?epochs=${epochs}`, {
@@ -78,11 +82,11 @@ export class WalrusClient {
   }
 
   async retrieve(blobId: string): Promise<string> {
-    console.log('📥 Retrieving data from Walrus:', blobId);
+    logger.verbose('📥 Retrieving data from Walrus:', blobId);
 
     // Check if this is a test identifier - return mock data instead of fetching from Walrus
     if (!this.isValidWalrusBlobId(blobId)) {
-      console.log(`⚠️  Test blob ID detected: ${blobId}. Returning mock evidence data.`);
+      logger.verbose(`⚠️  Test blob ID detected: ${blobId}. Returning mock evidence data.`);
       return this.getMockEvidence(blobId);
     }
 

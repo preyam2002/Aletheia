@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Wallet, ChevronDown, LogOut, Check, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useBalance } from '@/hooks/useBalance';
+import { useSuiNS } from '@/hooks/useSuiNS';
 
 export function WalletButton() {
   const accounts = useAccounts();
@@ -23,11 +24,12 @@ export function WalletButton() {
   const { mutate: disconnect } = useDisconnectWallet();
   const { mutate: switchAccount } = useSwitchAccount();
   const { balance, balanceLoading, refreshBalance } = useBalance();
+  const { formatAddress: formatAddressWithSuiNS } = useSuiNS(currentAccount?.address);
 
   const [showWalletModal, setShowWalletModal] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
 
-  // Format address: first 4 and last 4 characters
+  // Format address: first 4 and last 4 characters (fallback)
   const formatAddress = (address: string) => {
     if (address.length <= 8) return address;
     return `${address.slice(0, 4)}...${address.slice(-4)}`;
@@ -106,11 +108,11 @@ export function WalletButton() {
         onClick={() => setShowAccountMenu(!showAccountMenu)}
         variant="outline"
         size="sm"
-        className="gap-1 sm:gap-2 min-w-0"
+        className="gap-1 sm:gap-2 min-w-0 border-2 border-chart-1/50 hover:border-chart-1 hover:bg-chart-1/10"
       >
         <Wallet className="h-4 w-4 flex-shrink-0" />
         <span className="brutalist-mono text-xs truncate">
-          {formatAddress(currentAccount.address)}
+          {currentAccount.address ? formatAddressWithSuiNS((addr) => formatAddress(addr)) : ''}
         </span>
         <ChevronDown className="h-3 w-3 flex-shrink-0" />
       </Button>
@@ -128,7 +130,7 @@ export function WalletButton() {
           <Card className="absolute right-0 top-full mt-2 w-64 sm:w-72 max-w-[calc(100vw-2rem)] z-50">
             <CardContent className="p-0">
               {/* Current Account */}
-              <div className="border-b-4 border-foreground p-4">
+              <div className="border-b-4 border-chart-1 p-4">
                 <p className="brutalist-mono text-xs uppercase opacity-60 mb-2">
                   CONNECTED ACCOUNT
                 </p>
@@ -180,7 +182,7 @@ export function WalletButton() {
                       )}
                     >
                       <span className="truncate">
-                        {account.address.slice(0, 8)}...{account.address.slice(-6)}
+                        {formatAddress(account.address)}
                       </span>
                       {currentAccount &&
                         account.address === currentAccount.address && (

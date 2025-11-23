@@ -47,9 +47,9 @@ export function OracleReputationBadge({
   const displayCalibrationScore = onChainRep?.calibration_score ?? calibrationScore;
   const displayAverageResponseTime = onChainRep?.average_response_time_ms ?? averageResponseTime;
   const getReputationColor = (score: number) => {
-    if (score >= 80) return "text-green-500";
-    if (score >= 60) return "text-yellow-500";
-    return "text-red-500";
+    if (score >= 80) return "text-chart-2";
+    if (score >= 60) return "text-highlight";
+    return "text-destructive";
   };
 
   const getReputationLabel = (score: number) => {
@@ -92,7 +92,7 @@ export function OracleReputationBadge({
           ({displayTotalResolutions} resolved)
         </span>
         {showOnChain && onChainRep && (
-          <span className="text-xs text-green-500">⛓️ On-Chain</span>
+          <span className="text-xs text-chart-2">⛓️ On-Chain</span>
         )}
       </div>
     );
@@ -107,7 +107,7 @@ export function OracleReputationBadge({
             <h3 className="text-sm font-semibold">
               Oracle Reputation
               {showOnChain && onChainRep && (
-                <span className="ml-2 text-xs text-green-500">⛓️ On-Chain</span>
+                <span className="ml-2 text-xs text-chart-2">⛓️ On-Chain</span>
               )}
             </h3>
           </div>
@@ -203,7 +203,7 @@ export function MultiOracleConsensus({
           </h3>
           <div className={cn(
             "px-2 py-1 rounded text-xs font-semibold",
-            consensusOutcome ? "bg-green-500/20 text-green-500" : "bg-red-500/20 text-red-500"
+            consensusOutcome ? "bg-chart-2/20 text-chart-2" : "bg-destructive/20 text-destructive"
           )}>
             {consensusOutcome ? "TRUE" : "FALSE"}
           </div>
@@ -223,7 +223,7 @@ export function MultiOracleConsensus({
               <div className="flex items-center gap-2">
                 <div className={cn(
                   "w-2 h-2 rounded-full",
-                  result.outcome === consensusOutcome ? "bg-green-500" : "bg-yellow-500"
+                  result.outcome === consensusOutcome ? "bg-chart-2" : "bg-highlight"
                 )}/>
                 <span className="font-medium">{result.provider}</span>
                 <span className="text-xs text-muted-foreground">
@@ -233,7 +233,7 @@ export function MultiOracleConsensus({
               <div className="flex items-center gap-2">
                 <span className={cn(
                   "text-xs font-data",
-                  result.outcome ? "text-green-500" : "text-red-500"
+                  result.outcome ? "text-chart-2" : "text-destructive"
                 )}>
                   {result.outcome ? "TRUE" : "FALSE"}
                 </span>

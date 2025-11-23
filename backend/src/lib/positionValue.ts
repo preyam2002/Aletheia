@@ -21,6 +21,51 @@ interface PositionValueResult {
   differencePercent: number; // Percentage difference
 }
 
+// In-memory cache for position values
+interface CacheEntry {
+  value: PositionValueResult;
+  timestamp: number;
+}
+
+const positionValueCache = new Map<string, CacheEntry>();
+const CACHE_TTL_MS = 5000; // 5 seconds cache TTL
+
+/**
+ * Get cache key for a position
+ */
+function getCacheKey(marketId: string, userAddress: string, outcomeIndex: number): string {
+  return `${marketId}:${userAddress}:${outcomeIndex}`;
+}
+
+/**
+ * Get cached position value if available and not expired
+ */
+function getCachedValue(marketId: string, userAddress: string, outcomeIndex: number): PositionValueResult | null {
+  const key = getCacheKey(marketId, userAddress, outcomeIndex);
+  const entry = positionValueCache.get(key);
+
+  if (!entry) return null;
+
+  const age = Date.now() - entry.timestamp;
+  if (age > CACHE_TTL_MS) {
+    positionValueCache.delete(key);
+    return null;
+  }
+
+  return entry.value;
+}
+
+/**
+ * Cache a position value
+ */
+function setCachedValue(marketId: string, userAddress: string, outcomeIndex: number, value: PositionValueResult): void {
+  const key = getCacheKey(marketId, userAddress, outcomeIndex);
+  positionValueCache.set(key, {
+    value,
+    timestamp: Date.now(),
+  });
+}
+
 /**
  * Get actual position value for a user's shares using on-chain calculation
  * @param rpcUrl - Sui RPC endpoint
@@ -37,6 +82,12 @@ export async function getActualPositionValue(
   outcomeIndex: number,
   packageId: string
 ): Promise<PositionValueResult | null> {
+  // Check cache first
+  const cached = getCachedValue(marketId, userAddress, outcomeIndex);
+  if (cached) {
+    return cached;
+  }
+
   try {
     const client = new SuiClient({ url: rpcUrl });
 
@@ -64,18 +115,18 @@ export async function getActualPositionValue(
       return null;
     }
 
-    const result = response.results[0];
-    if (!("returnValues" in result) || !result.returnValues) {
+    const executionResult = response.results[0];
+    if (!("returnValues" in executionResult) || !executionResult.returnValues) {
       console.warn(
         `⚠️  No return values from calculate_position_refund for ${userAddress} in ${marketId}`
       );
-      if ("error" in result && result.error) {
-        console.warn(`   Error: ${result.error}`);
+      if ("error" in executionResult && executionResult.error) {
+        console.warn(`   Error: ${executionResult.error}`);
       }
       return null;
     }
 
-    const values = result.returnValues;
+    const values = executionResult.returnValues;
     if (values.length < 3) {
       console.warn(
         `⚠️  Expected 3 return values, got ${values.length} for ${userAddress} in ${marketId}`
@@ -105,7 +156,7 @@ export async function getActualPositionValue(
       console.warn(`   This could mean: (1) No shares, (2) Refund < fee, or (3) Contract error`);
     }
 
-    return {
+    const result: PositionValueResult = {
       beforeFee,
       fee,
       afterFee,
@@ -113,6 +164,11 @@ export async function getActualPositionValue(
       difference: 0,
       differencePercent: 0,
     };
+
+    // Cache the result
+    setCachedValue(marketId, userAddress, outcomeIndex, result);
+
+    return result;
   } catch (error) {
     console.error(
       `Error calculating actual position value for user ${userAddress} in ${marketId}:`,

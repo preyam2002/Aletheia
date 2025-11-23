@@ -30,6 +30,7 @@ import {
   getSealedMarketsFromAPI,
   getIndexerStatus,
 } from "./utils/api-helpers";
+import { retryWithBackoff } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -123,14 +124,16 @@ async function testMarketsAPI(): Promise<string> {
     ],
   });
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: keypair,
-    transaction: tx,
-    options: {
-      showEffects: true,
-      showEvents: true,
-      showObjectChanges: true,
-    },
+  const result = await retryWithBackoff(async () => {
+    return await suiClient.signAndExecuteTransaction({
+      signer: keypair,
+      transaction: tx,
+      options: {
+        showEffects: true,
+        showEvents: true,
+        showObjectChanges: true,
+      },
+    });
   });
 
   await waitForTransaction(suiClient, result.digest);
@@ -464,6 +467,130 @@ async function testResolutionsAPI(marketId: string): Promise<void> {
 }
 
 /**
+ * Test 9: Resolve market to ensure it's resolved at the end
+ */
+async function testResolveMarket(marketId: string): Promise<void> {
+  console.log("⚖️  Step 9: Resolving market to ensure all markets resolve...");
+
+  if (!ORACLE_CAP_ID) {
+    console.log("   ⚠️  ORACLE_CAP_ID not set - skipping resolution");
+    console.log("   💡 Set ORACLE_CAP_ID environment variable to test resolution\n");
+    return;
+  }
+
+  // First request resolution
+  try {
+    const requestTx = new Transaction();
+    const CLOCK_OBJECT_ID = "0x6";
+    requestTx.moveCall({
+      target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
+      arguments: [
+        requestTx.object(marketId),
+        requestTx.object(CLOCK_OBJECT_ID),
+      ],
+    });
+
+    const requestResult = await retryWithBackoff(async () => {
+      return await suiClient.signAndExecuteTransaction({
+        signer: keypair,
+        transaction: requestTx,
+        options: {
+          showEffects: true,
+          showEvents: true,
+        },
+      });
+    });
+
+    await waitForTransaction(suiClient, requestResult.digest);
+
+    // Assert: ResolutionRequested event should be present
+    const resolutionEvent = requestResult.events?.find((e) =>
+      e.type?.includes("ResolutionRequested")
+    );
+    if (!resolutionEvent) {
+      throw new Error(
+        "ResolutionRequested event not found in transaction events. " +
+          `Transaction digest: ${requestResult.digest}`
+      );
+    }
+
+    console.log("   ✅ Resolution requested");
+
+    // Small delay before resolving
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+
+    // Now resolve the market
+    const resolveTx = new Transaction();
+    const outcome = true; // Resolve as YES
+    resolveTx.moveCall({
+      target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
+      arguments: [
+        resolveTx.object(marketId),
+        resolveTx.object(CLOCK_OBJECT_ID),
+        resolveTx.pure.u64(outcome ? 0 : 1),
+        resolveTx.object(ORACLE_CAP_ID),
+      ],
+    });
+
+    const resolveResult = await retryWithBackoff(async () => {
+      return await suiClient.signAndExecuteTransaction({
+        signer: keypair,
+        transaction: resolveTx,
+        options: {
+          showEffects: true,
+          showEvents: true,
+        },
+      });
+    });
+
+    await waitForTransaction(suiClient, resolveResult.digest);
+
+    // Assert: MarketResolved event should be present
+    const resolvedEvent = resolveResult.events?.find((e) =>
+      e.type?.includes("MarketResolved")
+    );
+    if (!resolvedEvent) {
+      throw new Error(
+        "MarketResolved event not found in transaction events. " +
+          `Transaction digest: ${resolveResult.digest}`
+      );
+    }
+
+    // Assert: Event should contain correct market ID
+    const eventData = resolvedEvent.parsedJson as Record<string, unknown>;
+    if (eventData.market_id !== marketId) {
+      throw new Error(
+        `Event market_id mismatch: expected ${marketId}, got ${eventData.market_id}`
+      );
+    }
+
+    // Verify market is resolved on-chain
+    const market = await suiClient.getObject({
+      id: marketId,
+      options: { showContent: true },
+    });
+    if (market.data?.content?.dataType === "moveObject") {
+      const marketFields = market.data.content.fields as Record<string, unknown>;
+      if (marketFields.is_resolved !== true) {
+        throw new Error("Market is_resolved should be true after resolution");
+      }
+    }
+
+    console.log("   ✅ Market resolved successfully");
+    console.log(`   Transaction: https://suiscan.xyz/${NETWORK}/txblock/${resolveResult.digest}\n`);
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    // Check if it's the "not resolved yet" error (code 2)
+    if (errorMessage.includes("MoveAbort") && errorMessage.includes("2")) {
+      console.log("   ⚠️  Market not ready for resolution yet (resolve_time not reached)");
+      console.log("   💡 This is expected if resolve_time is in the future\n");
+      return;
+    }
+    throw error;
+  }
+}
+
+/**
  * Main test runner
  */
 async function runComprehensiveAPITests() {
@@ -497,6 +624,9 @@ async function runComprehensiveAPITests() {
 
     // Step 8: Test Resolutions API
     await testResolutionsAPI(marketId);
+
+    // Step 9: Resolve market to ensure all markets resolve at the end
+    await testResolveMarket(marketId);
 
     console.log("✅ All comprehensive API tests completed!");
     console.log(`\n📊 Test Market ID: ${marketId}`);

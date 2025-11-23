@@ -22,9 +22,9 @@ export function StatCard({
 }: StatCardProps) {
   const trendColor =
     trend === "up"
-      ? "text-green-500"
+      ? "text-chart-2"
       : trend === "down"
-      ? "text-red-500"
+      ? "text-destructive"
       : "text-foreground";
 
   return (

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { UserPlus, UserMinus, TrendingUp, Users, Activity } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useSuiNS } from '@/hooks/useSuiNS';
 import Link from 'next/link';
 
 interface Trader {
@@ -29,6 +30,7 @@ export function TraderCard({ trader, currentUserAddress, onFollowChange, showMut
   const [isFollowing, setIsFollowing] = useState(false);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const { formatAddress: formatTraderAddress } = useSuiNS(trader.address);
 
   useEffect(() => {
     checkFollowStatus();
@@ -92,8 +94,8 @@ export function TraderCard({ trader, currentUserAddress, onFollowChange, showMut
       toast({
         title: isFollowing ? 'Unfollowed' : 'Following',
         description: isFollowing
-          ? `You unfollowed ${trader.username || trader.address.slice(0, 8)}`
-          : `You are now following ${trader.username || trader.address.slice(0, 8)}`,
+          ? `You unfollowed ${trader.username || formatTraderAddress(() => trader.address.slice(0, 8))}`
+          : `You are now following ${trader.username || formatTraderAddress(() => trader.address.slice(0, 8))}`,
       });
 
       // Notify parent component
@@ -110,7 +112,8 @@ export function TraderCard({ trader, currentUserAddress, onFollowChange, showMut
     }
   };
 
-  const displayName = trader.username || `${trader.address.slice(0, 6)}...${trader.address.slice(-4)}`;
+  const fallbackName = `${trader.address.slice(0, 6)}...${trader.address.slice(-4)}`;
+  const displayName = trader.username || formatTraderAddress(() => fallbackName);
   const isCurrentUser = currentUserAddress === trader.address;
 
   return (
@@ -124,7 +127,7 @@ export function TraderCard({ trader, currentUserAddress, onFollowChange, showMut
               </h3>
             </Link>
             <p className="text-xs text-muted-foreground font-mono mt-1">
-              {trader.address.slice(0, 12)}...{trader.address.slice(-12)}
+              {formatTraderAddress(() => `${trader.address.slice(0, 12)}...${trader.address.slice(-12)}`)}
             </p>
             {showMutualConnections !== undefined && showMutualConnections > 0 && (
               <Badge variant="secondary" className="mt-2 text-xs">
@@ -170,13 +173,13 @@ export function TraderCard({ trader, currentUserAddress, onFollowChange, showMut
           </div>
 
           <div className="flex flex-col items-center p-3 rounded-lg bg-accent/20">
-            <Users className="h-5 w-5 text-blue-500 mb-1" />
+            <Users className="h-5 w-5 text-chart-1 mb-1" />
             <span className="text-sm font-semibold">{trader.followersCount}</span>
             <span className="text-xs text-muted-foreground">Followers</span>
           </div>
 
           <div className="flex flex-col items-center p-3 rounded-lg bg-accent/20">
-            <TrendingUp className="h-5 w-5 text-green-500 mb-1" />
+            <TrendingUp className="h-5 w-5 text-chart-2 mb-1" />
             <span className="text-sm font-semibold">{trader.followingCount}</span>
             <span className="text-xs text-muted-foreground">Following</span>
           </div>

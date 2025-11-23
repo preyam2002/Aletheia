@@ -107,6 +107,8 @@ async function testCreateMarket(): Promise<string> {
 
   const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
 
+  tx.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
+
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
     arguments: [
@@ -172,6 +174,7 @@ async function testBuyShares(
   const [payment1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(paymentAmount + 1_000_000)]);
   // Clock object ID is 0x6 (well-known shared object in Sui)
   const CLOCK_OBJECT_ID = "0x6";
+  tx1.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
   tx1.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [tx1.object(marketId), tx1.object(TREASURY_ID), tx1.object(CLOCK_OBJECT_ID), tx1.pure.u64(paymentAmount), payment1],
@@ -205,6 +208,7 @@ async function testBuyShares(
       const [payment2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(paymentAmount2 + 1_000_000)]);
       // Clock object ID is 0x6 (well-known shared object in Sui)
       const CLOCK_OBJECT_ID = "0x6";
+      tx2.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
       tx2.moveCall({
         target: `${PACKAGE_ID}::lmsr_market::buy_no`,
         arguments: [tx2.object(marketId), tx2.object(TREASURY_ID), tx2.object(CLOCK_OBJECT_ID), tx2.pure.u64(paymentAmount2), payment2],
@@ -270,6 +274,7 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
 
   // Request resolution
   const tx1 = new Transaction();
+  tx1.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
   tx1.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
     arguments: [
@@ -292,6 +297,7 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
   // Resolve market as YES (outcome = 0 for YES, 1 for NO)
   const outcome = true; // YES wins
   const tx2 = new Transaction();
+  tx2.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
   tx2.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
     arguments: [
@@ -302,10 +308,49 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
     ],
   });
 
-  const result = await suiClient.signAndExecuteTransaction({
-    signer: creatorKeypair,
-    transaction: tx2,
-  });
+  // Retry logic for 504 Gateway Timeout errors
+  let retries = 3;
+  let lastError: Error | null = null;
+  let result: Awaited<ReturnType<typeof suiClient.signAndExecuteTransaction>> | null = null;
+
+  while (retries > 0) {
+    try {
+      result = await suiClient.signAndExecuteTransaction({
+        signer: creatorKeypair,
+        transaction: tx2,
+      });
+      break; // Success, exit retry loop
+    } catch (error: any) {
+      lastError = error;
+      const errorMessage = error?.message || String(error);
+      const statusCode = error?.status || error?.statusCode;
+
+      // Check if it's a 504 Gateway Timeout error
+      if (statusCode === 504 || errorMessage.includes("504") || errorMessage.includes("Gateway Timeout")) {
+        retries--;
+        if (retries > 0) {
+          console.log(
+            `   ⚠️  Gateway timeout (504), retrying... (${retries} attempts left)`
+          );
+          // Wait before retrying (exponential backoff)
+          await new Promise((resolve) => setTimeout(resolve, 2000 * (4 - retries)));
+        } else {
+          throw error; // No more retries, throw the error
+        }
+      } else {
+        // Not a timeout error, throw immediately
+        throw error;
+      }
+    }
+  }
+
+  if (!result) {
+    throw (
+      lastError ||
+      new Error("Failed to execute resolve_market transaction after retries")
+    );
+  }
+
   await waitForTx(result.digest);
 
   console.log(`   ✅ Market resolved to: ${outcome ? "YES" : "NO"}\n`);
@@ -326,6 +371,7 @@ async function testAutoDistribution(
   const balanceBefore = await getBalance(participant);
 
   const tx = new Transaction();
+  tx.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::redeem_for_user`,
     arguments: [tx.object(marketId), tx.pure.address(participant)],
@@ -359,6 +405,7 @@ async function testLPReclaim(
   const balanceBefore = await getBalance(creator);
 
   const tx = new Transaction();
+  tx.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::reclaim_liquidity`,
     arguments: [tx.object(marketId)],
