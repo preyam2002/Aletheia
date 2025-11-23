@@ -4,7 +4,13 @@
 
 # Build the Docker image
 build:
-	docker build -t nautilus-oracle:latest .
+	docker build \
+		--build-arg OPENAI_API_KEY="$${OPENAI_API_KEY}" \
+		--build-arg WALRUS_AGGREGATOR_URL="$${WALRUS_AGGREGATOR_URL}" \
+		--build-arg SUI_RPC_URL="$${SUI_RPC_URL}" \
+		--build-arg PACKAGE_ID="$${PACKAGE_ID}" \
+		--build-arg ORACLE_CAP_ID="$${ORACLE_CAP_ID}" \
+		-t nautilus-oracle:latest .
 
 # Build the Nitro Enclave image (.eif)
 # Requires: AWS Nitro CLI installed
