@@ -18,32 +18,102 @@ use types::{AppState, HealthCheckResponse, ProcessDataRequest, ProcessDataRespon
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    // Initialize tracing
-    tracing_subscriber::fmt::init();
+    // IMMEDIATE FEEDBACK: Print to stdout/stderr directly to bypass any tracing config issues
+    println!("🚀 Nautilus Oracle process starting...");
+    eprintln!("⚠️  Nautilus Oracle process starting (stderr)...");
 
-    info!("🚀 Starting Nautilus Oracle for Aletheia...");
+    // 1. Set up panic hook to ensure we see panics
+    std::panic::set_hook(Box::new(|info| {
+        let msg = match info.payload().downcast_ref::<&'static str>() {
+            Some(s) => *s,
+            None => match info.payload().downcast_ref::<String>() {
+                Some(s) => &s[..],
+                None => "Box<Any>",
+            },
+        };
+        let location = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_else(|| "unknown".to_string());
+        eprintln!("🔥 PANIC occurred at {}: {}", location, msg);
+        println!("🔥 PANIC occurred at {}: {}", location, msg);
+    }));
 
-    // Load configuration from environment
-    let config = load_config()?;
+    // 2. Wrap main logic to catch early returns/errors
+    let result = async {
+        // Initialize tracing
+        tracing_subscriber::fmt::init();
+        info!("📝 Tracing initialized");
 
-    // Initialize application state
-    let state = Arc::new(AppState::new(config)?);
+        info!("🚀 Starting Nautilus Oracle for Aletheia...");
 
-    // Build router
-    let app = Router::new()
-        .route("/health_check", get(health_check))
-        .route("/get_attestation", get(get_attestation))
-        .route("/process_data", post(process_data))
-        .with_state(state);
+        // Load configuration from environment
+        info!("⚙️ Loading configuration...");
+        let config = match load_config() {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("❌ Failed to load config: {}", e);
+                return Err(e);
+            }
+        };
+        info!("✅ Configuration loaded successfully");
 
-    // Start server
-    let addr = "0.0.0.0:3000";
-    info!("🌐 Oracle server listening on {}", addr);
+        // Initialize application state
+        info!("🧠 Initializing application state...");
+        let state = match AppState::new(config) {
+            Ok(s) => Arc::new(s),
+            Err(e) => {
+                eprintln!("❌ Failed to initialize state: {}", e);
+                return Err(e);
+            }
+        };
+        info!("✅ Application state initialized");
 
-    let listener = tokio::net::TcpListener::bind(addr).await?;
-    axum::serve(listener, app).await?;
+        // Build router
+        let app = Router::new()
+            .route("/health_check", get(health_check))
+            .route("/get_attestation", get(get_attestation))
+            .route("/process_data", post(process_data))
+            .with_state(state);
 
-    Ok(())
+        // Start server
+        let addr = "0.0.0.0:3000";
+        info!("🌐 Oracle server attempting to bind to {}", addr);
+        println!("🌐 Oracle server attempting to bind to {}", addr);
+
+        let listener = match tokio::net::TcpListener::bind(addr).await {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("❌ Failed to bind to address {}: {}", addr, e);
+                return Err(e.into());
+            }
+        };
+        
+        info!("✅ Listener bound successfully. Starting axum::serve...");
+        println!("✅ Listener bound successfully. Starting axum::serve...");
+
+        if let Err(e) = axum::serve(listener, app).await {
+            eprintln!("❌ Server error: {}", e);
+            return Err(e.into());
+        }
+
+        Ok(())
+    }.await;
+
+    // 3. Handle result
+    match result {
+        Ok(_) => {
+            println!("⚠️  Main function completed successfully (unexpected for a server)");
+            info!("⚠️  Main function completed successfully (unexpected for a server)");
+        }
+        Err(e) => {
+            eprintln!("❌ Main function failed with error: {:?}", e);
+            println!("❌ Main function failed with error: {:?}", e);
+        }
+    }
+
+    // 4. Prevent immediate exit to allow log extraction/inspection
+    println!("🛑 Process finished. Sleeping for 1 hour to allow log inspection...");
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(60));
+    }
 }
 
 /// Health check endpoint - verifies enclave can reach external APIs
