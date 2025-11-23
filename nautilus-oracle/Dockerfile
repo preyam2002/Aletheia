@@ -11,14 +11,14 @@ RUN apt-get update && apt-get install -y \
     musl-tools \
     && rm -rf /var/lib/apt/lists/*
 
-# Add musl target
-RUN rustup target add x86_64-unknown-linux-musl
-
 # Set working directory
 WORKDIR /app
 
-# Copy dependency manifests
+# Copy dependency manifests FIRST so rustup sees the toolchain file
 COPY Cargo.toml rust-toolchain.toml ./
+
+# Add musl target (this will now respect rust-toolchain.toml)
+RUN rustup target add x86_64-unknown-linux-musl
 
 # Create dummy source to cache dependencies
 # Use static linking flags to ensure no dynamic dependencies
@@ -41,6 +41,7 @@ FROM amazonlinux:2023
 RUN yum update -y && \
     yum install -y \
     ca-certificates \
+    socat \
     && yum clean all && \
     rm -rf /var/cache/yum
 

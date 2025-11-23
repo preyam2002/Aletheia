@@ -46,3 +46,4 @@ echo ""
 # Run the oracle
 cargo run
 
+

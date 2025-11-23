@@ -71,3 +71,4 @@ echo "  systemctl status <name>   - Check specific service status"
 echo "  pgrep -a <name>           - Find process by name"
 echo "=========================================="
 
+

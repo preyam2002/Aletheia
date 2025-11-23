@@ -35,3 +35,4 @@ TradeSchema.index({ marketId: 1, timestamp: 1 });
 export default mongoose.models.Trade || mongoose.model<ITrade>("Trade", TradeSchema);
 
 
+

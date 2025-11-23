@@ -20,6 +20,14 @@ fi
 # Setup /etc/hosts
 echo "127.0.0.1 localhost" > /etc/hosts 2>/dev/null || true
 
+# Load environment variables if they exist in start-oracle.sh (baked in by Dockerfile)
+if [ -f /usr/local/bin/start-oracle.sh ]; then
+    echo "Loading baked-in environment variables..."
+    # Extract export lines and source them
+    grep "export" /usr/local/bin/start-oracle.sh > /tmp/env_vars.sh
+    . /tmp/env_vars.sh
+fi
+
 # Display environment (for debugging, remove in production)
 echo "Environment variables:"
 env | grep -E "OPENAI|WALRUS|SUI|PACKAGE|ORACLE" || echo "No oracle env vars found"
