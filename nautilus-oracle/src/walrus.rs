@@ -50,6 +50,37 @@ impl WalrusClient {
         Ok(blob)
     }
 
+    /// Retrieve raw bytes blob from Walrus by blob ID
+    pub async fn retrieve_bytes(&self, blob_id: &str) -> Result<Vec<u8>> {
+        info!("📦 Retrieving bytes blob from Walrus: {}", blob_id);
+
+        let url = format!("{}/v1/{}", self.aggregator_url, blob_id);
+        debug!("Fetching from URL: {}", url);
+
+        let response = self
+            .client
+            .get(&url)
+            .send()
+            .await
+            .context("Failed to send request to Walrus")?;
+
+        if !response.status().is_success() {
+            anyhow::bail!(
+                "Walrus returned error status: {}",
+                response.status()
+            );
+        }
+
+        let bytes = response
+            .bytes()
+            .await
+            .context("Failed to read response body")?;
+
+        info!("✅ Retrieved {} bytes from Walrus", bytes.len());
+
+        Ok(bytes.to_vec())
+    }
+
     /// Health check for Walrus connectivity
     pub async fn check_health(&self) -> Result<()> {
         // Try to fetch a known system blob or just check endpoint availability

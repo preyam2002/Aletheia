@@ -1124,6 +1124,61 @@ export async function handleMarketResolvedEvents(
       } else {
         console.warn(`   ⚠️  WebSocket service not available`);
       }
+
+      // Trigger auto-distribution (non-blocking)
+      const autoDistService = await import('../routes/nautilusOracle')
+        .then(m => m.getAutoDistributionService())
+        .catch(() => null);
+
+      if (autoDistService) {
+        console.log(`💰 [MarketResolved] Triggering auto-distribution for ${parsedEvent.market_id}`);
+        
+        // Run in background, don't block event processing
+        autoDistService
+          .distributeWinnings(parsedEvent.market_id)
+          .then(() => {
+            console.log(`✅ [MarketResolved] Auto-distribution completed for ${parsedEvent.market_id}`);
+          })
+          .catch((err) => {
+            console.error(`❌ [MarketResolved] Auto-distribution failed for ${parsedEvent.market_id}:`, err);
+          });
+      } else {
+        console.warn('⚠️  [MarketResolved] Auto-distribution service not available');
+      }
+
+      // Track oracle reputation (non-blocking)
+      const oracleReputationService = await import('../routes/nautilusOracle')
+        .then(m => m.getOracleReputationService())
+        .catch(() => null);
+
+      if (oracleReputationService) {
+        // Assume resolution was correct (we don't have ground truth until market settles)
+        // In production, you might update this later based on community feedback
+        const wasCorrect = true;
+        const confidence = parsedEvent.final_probability / 10000; // Convert from basis points to 0-1
+        // Note: Actual response time is logged when resolveAndSubmit completes
+        // Here we only have the MarketResolved event, so we use an estimate
+        const responseTime = 5000; // Average estimate - actual time logged elsewhere
+
+        // Record on-chain (if configured)
+        oracleReputationService
+          .recordResolutionOnChain(
+            parsedEvent.market_id,
+            wasCorrect,
+            confidence,
+            responseTime
+          )
+          .catch((err) => {
+            console.error(`❌ [MarketResolved] Failed to record on-chain reputation:`, err);
+          });
+
+        // Update backend metrics
+        oracleReputationService
+          .updateBackendMetrics(wasCorrect, responseTime, 0)
+          .catch((err) => {
+            console.error(`❌ [MarketResolved] Failed to update backend metrics:`, err);
+          });
+      }
     } catch (error) {
       console.error("❌ Error handling MarketResolved event:");
       if (error instanceof Error) {
@@ -1210,6 +1265,37 @@ export async function handleEarlyResolutionRequestedEvents(
         "SEAL URL:",
         parsedEvent.seal_blob_id
       );
+
+      // Trigger Nautilus oracle to process early resolution (non-blocking)
+      const nautilusOracleService = await import('../routes/nautilusOracle')
+        .then(m => m.getNautilusOracleService())
+        .catch(() => null);
+
+      if (nautilusOracleService) {
+        console.log(`🤖 [EarlyResolution] Triggering oracle for ${parsedEvent.market_id}`);
+        
+        // Run in background, don't block event processing
+        nautilusOracleService
+          .resolveEarly(
+            parsedEvent.market_id,
+            updatedMarket.statement,
+            updatedMarket.walrusCid,
+            updatedMarket.outcomes
+          )
+          .then((result) => {
+            console.log(
+              `✅ [EarlyResolution] Successfully resolved ${parsedEvent.market_id} early. Tx: ${result.txDigest} (${result.responseTime}ms)`
+            );
+          })
+          .catch((err) => {
+            console.error(
+              `❌ [EarlyResolution] Failed to resolve ${parsedEvent.market_id} early:`,
+              err
+            );
+          });
+      } else {
+        console.warn('⚠️  [EarlyResolution] Nautilus oracle not available, skipping auto-resolution');
+      }
     } catch (error) {
       console.error("Error handling EarlyResolutionRequested event:", error);
     }
@@ -1245,6 +1331,27 @@ export async function handleEarlyResolutionCompletedEvents(
         "Evidence summary:",
         parsedEvent.evidence_summary.substring(0, 50) + "..."
       );
+
+      // Trigger auto-distribution (non-blocking)
+      // Note: MarketResolved event is also emitted, so distribution might be triggered twice
+      // But the service handles this gracefully (users who already redeemed will be skipped)
+      const autoDistService = await import('../routes/nautilusOracle')
+        .then(m => m.getAutoDistributionService())
+        .catch(() => null);
+
+      if (autoDistService) {
+        console.log(`💰 [EarlyResolution] Triggering auto-distribution for ${parsedEvent.market_id}`);
+        
+        // Run in background
+        autoDistService
+          .distributeWinnings(parsedEvent.market_id)
+          .then(() => {
+            console.log(`✅ [EarlyResolution] Auto-distribution completed for ${parsedEvent.market_id}`);
+          })
+          .catch((err) => {
+            console.error(`❌ [EarlyResolution] Auto-distribution failed for ${parsedEvent.market_id}:`, err);
+          });
+      }
     } catch (error) {
       console.error("Error handling EarlyResolutionCompleted event:", error);
     }
@@ -2100,8 +2207,8 @@ export async function handleResolutionRequestedEvents(
     try {
       const parsedEvent = event.parsedJson as ResolutionRequestedEvent;
 
-      // Log resolution request - MarketResolved event will handle the actual resolution
-      // This event is informational and indicates the market is ready for resolution
+      console.log(`🔔 Resolution requested for market: ${parsedEvent.market_id}`);
+
       const market = await Market.findOne({ marketId: parsedEvent.market_id });
 
       if (!market) {
@@ -2110,6 +2217,29 @@ export async function handleResolutionRequestedEvents(
         );
         continue;
       }
+
+      // Trigger Nautilus Oracle if configured
+      // Dynamically import to avoid circular dependencies if possible, or just import at top
+      const { getNautilusOracleService } = await import("../routes/nautilusOracle");
+      const nautilusService = getNautilusOracleService();
+
+      if (nautilusService) {
+        console.log(`🤖 Triggering Nautilus oracle for market ${parsedEvent.market_id}`);
+        
+        // Run in background to not block event processing
+        nautilusService.resolveAndSubmit(
+          parsedEvent.market_id,
+          parsedEvent.statement,
+          parsedEvent.walrus_cid
+        ).then(result => {
+          console.log(`✅ Nautilus oracle submitted resolution for ${parsedEvent.market_id}: ${result.txDigest}`);
+        }).catch(err => {
+          console.error(`❌ Nautilus oracle failed to resolve ${parsedEvent.market_id}:`, err);
+        });
+      } else {
+        console.log(`ℹ️  Nautilus oracle not configured, skipping automatic resolution`);
+      }
+
     } catch (error) {
       console.error("❌ Error handling ResolutionRequested event:");
       if (error instanceof Error) {

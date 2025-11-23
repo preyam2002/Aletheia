@@ -135,9 +135,9 @@ async function requestResolution(marketId: string): Promise<void> {
   // Set explicit gas payment to avoid lock conflicts
   await setGasPayment(suiClient, tx);
   
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
     arguments: [
       tx.object(marketId),

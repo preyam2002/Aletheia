@@ -20,6 +20,7 @@
     "@mysten/seal": "^0.9.4",
     "@mysten/sui": "^1.24.0",
     "@scure/base": "^2.0.0",
+    "axios": "^1.13.2",
     "dotenv": "^16.4.0"
   },
   "devDependencies": {

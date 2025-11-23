@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use aws_nitro_enclaves_nsm_api::{api::Request, driver};
-use ring::signature::{Ed25519KeyPair, KeyPair};
+use ring::signature::KeyPair;
 use serde_cbor;
 use tracing::{debug, info};
 
@@ -13,17 +13,15 @@ pub async fn generate_attestation(state: &AppState) -> Result<AttestationDocumen
     // Get NSM (Nitro Secure Module) file descriptor
     let nsm_fd = driver::nsm_init();
 
-    // Generate ephemeral key pair for signing (if not already generated)
-    // In production, this key is generated once and reused
-    let key_pair = generate_or_load_keypair()?;
-    let public_key = key_pair.public_key().as_ref().to_vec();
+    // Use the persisted key pair from AppState
+    let public_key = state.key_pair.public_key().as_ref().to_vec();
 
     debug!("Public key: {}", hex::encode(&public_key));
 
     // Prepare attestation request with public key
     let request = Request::Attestation {
-        user_data: Some(public_key.clone()), // Embed public key in attestation
-        nonce: Some(generate_nonce()),       // Random nonce for freshness
+        user_data: Some(public_key.clone().into()), // Embed public key in attestation
+        nonce: Some(generate_nonce().into()),       // Random nonce for freshness
         public_key: None,                     // Let NSM generate ephemeral cert
     };
 
@@ -52,18 +50,19 @@ pub async fn generate_attestation(state: &AppState) -> Result<AttestationDocumen
 
 /// Sign a resolution result with the enclave's private key
 pub async fn sign_resolution(
-    _state: &AppState,
+    state: &AppState,
     market_id: &str,
     outcome: bool,
+    winning_outcome_index: Option<usize>,
     confidence: f64,
 ) -> Result<Vec<u8>> {
     info!("✍️  Signing resolution for market {}", market_id);
 
-    // Load the same keypair used in attestation
-    let key_pair = generate_or_load_keypair()?;
+    // Use the persisted key pair from AppState
+    let key_pair = &state.key_pair;
 
     // Create message to sign
-    let message = create_resolution_message(market_id, outcome, confidence);
+    let message = create_resolution_message(market_id, outcome, winning_outcome_index, confidence);
 
     // Sign the message
     let signature = key_pair.sign(&message);
@@ -71,19 +70,6 @@ pub async fn sign_resolution(
     debug!("Signature: {}", hex::encode(signature.as_ref()));
 
     Ok(signature.as_ref().to_vec())
-}
-
-/// Generate or load the enclave's Ed25519 keypair
-/// TODO: In production, persist this key across enclave restarts
-fn generate_or_load_keypair() -> Result<Ed25519KeyPair> {
-    // For now, generate ephemeral key
-    // In production: load from secure storage or KMS
-    let rng = ring::rand::SystemRandom::new();
-    let pkcs8_bytes = Ed25519KeyPair::generate_pkcs8(&rng)
-        .context("Failed to generate Ed25519 keypair")?;
-
-    Ed25519KeyPair::from_pkcs8(pkcs8_bytes.as_ref())
-        .context("Failed to create keypair from PKCS8")
 }
 
 /// Generate a random nonce for attestation freshness
@@ -97,14 +83,26 @@ fn generate_nonce() -> Vec<u8> {
 }
 
 /// Create a canonical message for resolution signing
-fn create_resolution_message(market_id: &str, outcome: bool, confidence: f64) -> Vec<u8> {
+fn create_resolution_message(
+    market_id: &str,
+    outcome: bool,
+    winning_outcome_index: Option<usize>,
+    confidence: f64,
+) -> Vec<u8> {
     // Create deterministic message format
-    let message = serde_json::json!({
+    let mut message = serde_json::json!({
         "market_id": market_id,
         "outcome": outcome,
         "confidence": confidence,
         "timestamp": chrono::Utc::now().timestamp(),
     });
+
+    // Add winning_outcome_index if present
+    if let Some(index) = winning_outcome_index {
+        if let Some(obj) = message.as_object_mut() {
+            obj.insert("winning_outcome_index".to_string(), serde_json::json!(index));
+        }
+    }
 
     message.to_string().into_bytes()
 }
@@ -139,7 +137,7 @@ mod tests {
 
     #[test]
     fn test_resolution_message_creation() {
-        let msg = create_resolution_message("market_123", true, 0.95);
+        let msg = create_resolution_message("market_123", true, None, 0.95);
         assert!(!msg.is_empty());
 
         let json: serde_json::Value = serde_json::from_slice(&msg).unwrap();

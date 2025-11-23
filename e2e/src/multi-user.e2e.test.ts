@@ -327,9 +327,9 @@ async function user1BuysYes(marketId: string): Promise<number> {
   const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx.object(marketId),
@@ -391,9 +391,9 @@ async function user2BuysNo(marketId: string): Promise<number> {
   const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx.object(marketId),

@@ -371,9 +371,9 @@ async function executeSealedTrade(
 
     const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(estimatedPayment)]);
 
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     tx.moveCall({
-      // Clock object ID is 0x6 (well-known shared object in Sui)
-      const CLOCK_OBJECT_ID = "0x6";
       target: `${PACKAGE_ID}::sealed_lmsr::execute_sealed_trade`,
       arguments: [
         tx.object(marketId),
@@ -448,9 +448,9 @@ async function resolveSealedMarket(
   // Set explicit gas payment to avoid lock conflicts
   await setGasPayment(suiClient, tx);
   
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::sealed_lmsr::resolve_sealed_market`,
     arguments: [
       tx.object(ORACLE_CAP_ID),

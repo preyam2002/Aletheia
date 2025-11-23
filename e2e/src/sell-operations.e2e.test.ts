@@ -129,9 +129,9 @@ async function buyYesShares(marketId: string, quantity: number): Promise<void> {
   
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(20_000_000)]); // 0.02 SUI
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx.object(marketId),
@@ -177,9 +177,9 @@ async function sellYesShares(marketId: string, quantity: number): Promise<void> 
   // Set explicit gas payment to avoid lock conflicts
   await setGasPayment(suiClient, tx);
   
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::sell_yes`,
     arguments: [
       tx.object(marketId),
@@ -227,9 +227,9 @@ async function buyNoShares(marketId: string, quantity: number): Promise<void> {
   
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(20_000_000)]); // 0.02 SUI
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx.object(marketId),
@@ -264,9 +264,9 @@ async function sellNoShares(marketId: string, quantity: number): Promise<void> {
   // Set explicit gas payment to avoid lock conflicts
   await setGasPayment(suiClient, tx);
   
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::sell_no`,
     arguments: [
       tx.object(marketId),
@@ -322,9 +322,9 @@ async function testSellInsufficientShares(marketId: string): Promise<void> {
     // Set explicit gas payment to avoid lock conflicts
     await setGasPayment(suiClient, tx);
     
+    // Clock object ID is 0x6 (well-known shared object in Sui)
+    const CLOCK_OBJECT_ID = "0x6";
     tx.moveCall({
-      // Clock object ID is 0x6 (well-known shared object in Sui)
-      const CLOCK_OBJECT_ID = "0x6";
       target: `${PACKAGE_ID}::lmsr_market::sell_yes`,
       arguments: [
         tx.object(marketId),

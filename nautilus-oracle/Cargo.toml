@@ -20,9 +20,9 @@ base64 = "0.22"
 sha2 = "0.10"
 
 # Sui SDK for blockchain interaction
-sui-sdk = "0.55"
-sui-types = "0.55"
-sui-keys = "0.55"
+# Note: Sui SDK Rust crates are not available on crates.io
+# If needed, these should be added as git dependencies from MystenLabs/sui
+# sui-sdk = { git = "https://github.com/MystenLabs/sui.git", ... }
 
 # Error handling
 anyhow = "1.0"

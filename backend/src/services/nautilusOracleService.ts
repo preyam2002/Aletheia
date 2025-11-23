@@ -17,6 +17,7 @@ interface AttestationDocument {
 interface ResolutionResult {
   market_id: string;
   outcome: boolean;
+  winning_outcome_index?: number; // For multi-outcome markets
   confidence: number;
   reasoning: string;
   attestation_document: string; // Base64 encoded
@@ -82,7 +83,8 @@ export class NautilusOracleService {
   async resolveMarket(
     marketId: string,
     claim: string,
-    evidenceBlobId: string
+    evidenceBlobId: string,
+    outcomes?: string[]
   ): Promise<ResolutionResult> {
     console.log(`🔐 [Nautilus] Processing attestation-verified resolution for ${marketId}`);
 
@@ -90,9 +92,13 @@ export class NautilusOracleService {
       market_id: marketId,
       claim,
       evidence_blob_id: evidenceBlobId,
+      outcomes, // Pass outcomes for multi-outcome markets
     });
 
     console.log(`✅ [Nautilus] Resolution complete: ${response.data.outcome}`);
+    if (response.data.winning_outcome_index !== undefined) {
+      console.log(`   Winning Outcome Index: ${response.data.winning_outcome_index}`);
+    }
     console.log(`   Confidence: ${(response.data.confidence * 100).toFixed(1)}%`);
     console.log(`   Attestation size: ${response.data.attestation_document.length} bytes (base64)`);
 
@@ -114,19 +120,37 @@ export class NautilusOracleService {
     const attestationBytes = Array.from(Buffer.from(result.attestation_document, 'base64'));
     const signatureBytes = Array.from(Buffer.from(result.signature, 'base64'));
 
-    // Call resolve_market_with_attestation or resolve_binary_market_with_attestation
-    tx.moveCall({
-      target: `${this.packageId}::lmsr_market::resolve_binary_market_with_attestation`,
-      arguments: [
-        tx.object(result.market_id),
-        tx.object(clockId),
-        tx.pure.bool(result.outcome),
-        tx.pure.vector('u8', attestationBytes),
-        tx.pure.vector('u8', signatureBytes),
-        tx.object(this.oracleCapId),
-        tx.object(this.registryId),
-      ],
-    });
+    if (result.winning_outcome_index !== undefined && result.winning_outcome_index !== null) {
+      // Multi-outcome resolution
+      console.log(`   Type: Multi-Outcome (Index: ${result.winning_outcome_index})`);
+      tx.moveCall({
+        target: `${this.packageId}::lmsr_market::resolve_market_with_attestation`,
+        arguments: [
+          tx.object(result.market_id),
+          tx.object(clockId),
+          tx.pure.u64(result.winning_outcome_index),
+          tx.pure.vector('u8', attestationBytes),
+          tx.pure.vector('u8', signatureBytes),
+          tx.object(this.oracleCapId),
+          tx.object(this.registryId),
+        ],
+      });
+    } else {
+      // Binary resolution
+      console.log(`   Type: Binary (Outcome: ${result.outcome})`);
+      tx.moveCall({
+        target: `${this.packageId}::lmsr_market::resolve_binary_market_with_attestation`,
+        arguments: [
+          tx.object(result.market_id),
+          tx.object(clockId),
+          tx.pure.bool(result.outcome),
+          tx.pure.vector('u8', attestationBytes),
+          tx.pure.vector('u8', signatureBytes),
+          tx.object(this.oracleCapId),
+          tx.object(this.registryId),
+        ],
+      });
+    }
 
     const txResult = await this.suiClient.signAndExecuteTransaction({
       transaction: tx,
@@ -152,15 +176,20 @@ export class NautilusOracleService {
   async resolveAndSubmit(
     marketId: string,
     claim: string,
-    evidenceBlobId: string
-  ): Promise<{ resolution: ResolutionResult; txDigest: string }> {
+    evidenceBlobId: string,
+    outcomes?: string[]
+  ): Promise<{ resolution: ResolutionResult; txDigest: string; responseTime: number }> {
+    const startTime = Date.now();
+
     // Step 1: Get attestation-verified resolution from enclave
-    const resolution = await this.resolveMarket(marketId, claim, evidenceBlobId);
+    const resolution = await this.resolveMarket(marketId, claim, evidenceBlobId, outcomes);
 
     // Step 2: Submit to blockchain with attestation
     const txDigest = await this.submitAttestationResolution(resolution);
 
-    return { resolution, txDigest };
+    const responseTime = Date.now() - startTime;
+
+    return { resolution, txDigest, responseTime };
   }
 
   /**
@@ -195,6 +224,86 @@ export class NautilusOracleService {
   }
 
   /**
+   * Resolve market early with attestation verification
+   * Bypasses resolve_time check on-chain
+   */
+  async resolveEarly(
+    marketId: string,
+    claim: string,
+    evidenceBlobId: string,
+    outcomes?: string[]
+  ): Promise<{ resolution: ResolutionResult; txDigest: string; responseTime: number }> {
+    console.log(`🔐 [Nautilus] Processing EARLY resolution for ${marketId}`);
+
+    const startTime = Date.now();
+
+    // Step 1: Get attestation-verified resolution from enclave
+    const resolution = await this.resolveMarket(marketId, claim, evidenceBlobId, outcomes);
+
+    // Step 2: Submit to blockchain as early resolution
+    const evidenceSummary = `AI Verification: ${resolution.reasoning.substring(0, 100)}...`;
+    const txDigest = await this.submitEarlyResolution(resolution, evidenceSummary);
+
+    const responseTime = Date.now() - startTime;
+
+    return { resolution, txDigest, responseTime };
+  }
+
+  /**
+   * Submit early resolution to blockchain
+   * Calls early_resolution::resolve_early which bypasses time checks
+   */
+  async submitEarlyResolution(
+    result: ResolutionResult,
+    evidenceSummary: string,
+    clockId: string = '0x6'
+  ): Promise<string> {
+    console.log(`📤 [Nautilus] Submitting EARLY resolution to blockchain`);
+
+    const tx = new Transaction();
+
+    // Determine winning outcome index
+    let winningOutcome: number;
+    if (result.winning_outcome_index !== undefined && result.winning_outcome_index !== null) {
+      winningOutcome = result.winning_outcome_index;
+      console.log(`   Type: Multi-Outcome (Index: ${winningOutcome})`);
+    } else {
+      // Binary: true (YES) = 0, false (NO) = 1
+      winningOutcome = result.outcome ? 0 : 1;
+      console.log(`   Type: Binary (Outcome: ${result.outcome ? 'YES' : 'NO'} = Index ${winningOutcome})`);
+    }
+
+    // Call early_resolution::resolve_early
+    tx.moveCall({
+      target: `${this.packageId}::early_resolution::resolve_early`,
+      arguments: [
+        tx.object(result.market_id),
+        tx.object(clockId),
+        tx.pure.u64(winningOutcome),
+        tx.pure.string(evidenceSummary),
+        tx.object(this.oracleCapId),
+      ],
+    });
+
+    const txResult = await this.suiClient.signAndExecuteTransaction({
+      transaction: tx,
+      signer: this.keypair,
+      options: {
+        showEffects: true,
+        showObjectChanges: true,
+      },
+    });
+
+    if (txResult.effects?.status?.status !== 'success') {
+      throw new Error(`Transaction failed: ${txResult.effects?.status?.error}`);
+    }
+
+    console.log(`✅ [Nautilus] Early resolution submitted: ${txResult.digest}`);
+
+    return txResult.digest;
+  }
+
+  /**
    * Get enclave status and measurements
    */
   async getEnclaveStatus(): Promise<any> {
@@ -208,6 +317,144 @@ export class NautilusOracleService {
   async getEnclaveLogs(): Promise<{ enclave_id: string; logs: string }> {
     const response = await this.client.get('/enclave/logs');
     return response.data;
+  }
+
+  // ==================== Admin Functions ====================
+
+  /**
+   * Register the enclave's public key on-chain
+   * Requires AdminCapability
+   */
+  async registerEnclaveKey(adminCapId: string): Promise<string> {
+    console.log('🔐 [Nautilus] Registering enclave key on-chain');
+
+    // 1. Get attestation from enclave to extract public key
+    const attestation = await this.getAttestation();
+    const publicKeyBytes = Array.from(Buffer.from(attestation.public_key, 'base64'));
+    const attestationBytes = Array.from(Buffer.from(attestation.attestation_document, 'base64'));
+
+    const tx = new Transaction();
+
+    tx.moveCall({
+      target: `${this.packageId}::nautilus_oracle::register_enclave_key`,
+      arguments: [
+        tx.object(this.registryId),
+        tx.pure.vector('u8', publicKeyBytes),
+        tx.pure.vector('u8', attestationBytes),
+        tx.object(adminCapId),
+      ],
+    });
+
+    const result = await this.suiClient.signAndExecuteTransaction({
+      transaction: tx,
+      signer: this.keypair,
+      options: {
+        showEffects: true,
+      },
+    });
+
+    if (result.effects?.status?.status !== 'success') {
+      throw new Error(`Transaction failed: ${result.effects?.status?.error}`);
+    }
+
+    console.log(`✅ [Nautilus] Enclave key registered: ${result.digest}`);
+    return result.digest;
+  }
+
+  /**
+   * Update expected PCR values for the enclave
+   * Requires AdminCapability
+   */
+  async updatePcrValues(
+    adminCapId: string,
+    pcr0: string, // Hex string
+    pcr1: string, // Hex string
+    pcr2: string  // Hex string
+  ): Promise<string> {
+    console.log('🔐 [Nautilus] Updating PCR values on-chain');
+
+    const tx = new Transaction();
+
+    // Helper to convert hex string to byte array
+    const hexToBytes = (hex: string) => {
+      const bytes = [];
+      for (let c = 0; c < hex.length; c += 2)
+        bytes.push(parseInt(hex.substr(c, 2), 16));
+      return bytes;
+    };
+
+    tx.moveCall({
+      target: `${this.packageId}::nautilus_oracle::update_pcr_values`,
+      arguments: [
+        tx.object(this.registryId),
+        tx.pure.vector('u8', hexToBytes(pcr0)),
+        tx.pure.vector('u8', hexToBytes(pcr1)),
+        tx.pure.vector('u8', hexToBytes(pcr2)),
+        tx.object(adminCapId),
+      ],
+    });
+
+    const result = await this.suiClient.signAndExecuteTransaction({
+      transaction: tx,
+      signer: this.keypair,
+      options: {
+        showEffects: true,
+      },
+    });
+
+    if (result.effects?.status?.status !== 'success') {
+      throw new Error(`Transaction failed: ${result.effects?.status?.error}`);
+    }
+
+    console.log(`✅ [Nautilus] PCR values updated: ${result.digest}`);
+    return result.digest;
+  }
+
+  /**
+   * Create a new enclave registry
+   * Requires AdminCapability
+   */
+  async createEnclaveRegistry(
+    adminCapId: string,
+    pcr0: string,
+    pcr1: string,
+    pcr2: string
+  ): Promise<string> {
+    console.log('🔐 [Nautilus] Creating new enclave registry');
+
+    const tx = new Transaction();
+    const hexToBytes = (hex: string) => {
+      const bytes = [];
+      for (let c = 0; c < hex.length; c += 2)
+        bytes.push(parseInt(hex.substr(c, 2), 16));
+      return bytes;
+    };
+
+    tx.moveCall({
+      target: `${this.packageId}::nautilus_oracle::create_enclave_registry`,
+      arguments: [
+        tx.pure.vector('u8', hexToBytes(pcr0)),
+        tx.pure.vector('u8', hexToBytes(pcr1)),
+        tx.pure.vector('u8', hexToBytes(pcr2)),
+        tx.object(adminCapId),
+      ],
+    });
+
+    const result = await this.suiClient.signAndExecuteTransaction({
+      transaction: tx,
+      signer: this.keypair,
+      options: {
+        showEffects: true,
+        showObjectChanges: true,
+      },
+    });
+
+    if (result.effects?.status?.status !== 'success') {
+      throw new Error(`Transaction failed: ${result.effects?.status?.error}`);
+    }
+
+    console.log(`✅ [Nautilus] Registry created: ${result.digest}`);
+    return result.digest;
   }
 }
 

@@ -7,6 +7,7 @@ import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import { fromHex } from "@mysten/sui/utils";
 import dotenv from "dotenv";
+import { setGasPayment } from "./utils/test-helpers";
 
 dotenv.config();
 

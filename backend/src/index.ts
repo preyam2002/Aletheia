@@ -25,6 +25,7 @@ import earlyResolutionsRouter from "./routes/earlyResolutions";
 import { EventIndexer } from "./services/EventIndexer";
 import { initializeWebSocketService } from "./services/WebSocketService";
 import { CursorClient } from "./services/cursorClient";
+import { autoResolutionService } from "./services/autoResolutionService";
 
 dotenv.config();
 
@@ -126,11 +127,42 @@ mongoose
     // Initialize WebSocket service
     initializeWebSocketService(httpServer);
 
-    // Start event indexer
+    // Start event indexer and Nautilus oracle services
     if (PACKAGE_ID) {
       const suiClient = new SuiClient({ url: SUI_RPC_URL });
+      
+      // Initialize Nautilus oracle services (if private key is set)
+      const oraclePrivateKey = process.env.ORACLE_PRIVATE_KEY;
+      if (oraclePrivateKey) {
+        try {
+          const { Ed25519Keypair } = require('@mysten/sui/keypairs/ed25519');
+          const { initializeNautilusOracle } = require('./routes/nautilusOracle');
+          
+          // Load keypair from private key (hex format without 0x prefix)
+          const privateKeyBytes = Buffer.from(
+            oraclePrivateKey.replace(/^0x/, ''),
+            'hex'
+          );
+          const keypair = Ed25519Keypair.fromSecretKey(privateKeyBytes);
+          
+          // Initialize Nautilus oracle, distribution, and reputation services
+          const initialized = initializeNautilusOracle(suiClient, keypair);
+          if (initialized) {
+            console.log('✅ [BACKEND] Nautilus oracle services initialized');
+          } else {
+            console.warn('⚠️  [BACKEND] Nautilus oracle initialization failed (check config)');
+          }
+        } catch (error) {
+          console.error('❌ [BACKEND] Failed to initialize Nautilus oracle services:', error);
+        }
+      } else {
+        console.warn('⚠️  [BACKEND] ORACLE_PRIVATE_KEY not set, Nautilus oracle services will not start');
+      }
+      
+      // Start event indexer
       indexer = new EventIndexer(suiClient, PACKAGE_ID, POLLING_INTERVAL_MS);
       indexer.start();
+      autoResolutionService.start();
     } else {
       console.warn(
         "⚠️  [BACKEND] PACKAGE_ID not set, event indexer will not start"
@@ -154,6 +186,7 @@ process.on("SIGINT", async () => {
   if (indexer) {
     indexer.stop();
   }
+  autoResolutionService.stop();
   await mongoose.connection.close();
   console.log("✅ [BACKEND] Shutdown complete");
   process.exit(0);

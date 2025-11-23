@@ -7,6 +7,8 @@ import express, { Request, Response } from 'express';
 import { SuiClient } from '@mysten/sui/client';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { createNautilusOracleService, NautilusOracleService } from '../services/nautilusOracleService';
+import { initializeAutoDistributionService, getAutoDistributionService } from '../services/autoDistributionService';
+import { initializeOracleReputationService, getOracleReputationService } from '../services/oracleReputationService';
 
 const router = express.Router();
 
@@ -14,9 +16,30 @@ const router = express.Router();
 let nautilusService: NautilusOracleService | null = null;
 
 export function initializeNautilusOracle(suiClient: SuiClient, keypair: Ed25519Keypair) {
+  const packageId = process.env.PACKAGE_ID;
+  
+  if (!packageId) {
+    console.warn('⚠️  PACKAGE_ID not set, skipping Nautilus oracle and distribution service initialization');
+    return false;
+  }
+
   nautilusService = createNautilusOracleService(suiClient, keypair);
+  
+  // Also initialize auto-distribution service with same credentials
+  initializeAutoDistributionService(suiClient, keypair, packageId);
+  
+  // Initialize oracle reputation service
+  initializeOracleReputationService(suiClient, keypair, packageId);
+  
   return nautilusService !== null;
 }
+
+export function getNautilusOracleService() {
+  return nautilusService;
+}
+
+// Re-export for convenience
+export { getAutoDistributionService, getOracleReputationService };
 
 // Middleware to check if Nautilus oracle is enabled
 function requireNautilus(req: Request, res: Response, next: Function) {
@@ -177,6 +200,79 @@ router.post('/compare', requireNautilus, async (req: Request, res: Response) => 
   } catch (error) {
     res.status(500).json({
       error: 'Comparison failed',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * POST /api/nautilus/admin/register-key
+ * Register enclave public key on-chain
+ */
+router.post('/admin/register-key', requireNautilus, async (req: Request, res: Response) => {
+  try {
+    const adminCapId = process.env.NAUTILUS_ADMIN_CAP_ID;
+    if (!adminCapId) {
+      return res.status(500).json({ error: 'NAUTILUS_ADMIN_CAP_ID not configured' });
+    }
+
+    const digest = await nautilusService!.registerEnclaveKey(adminCapId);
+    res.json({ digest });
+  } catch (error) {
+    res.status(500).json({
+      error: 'Failed to register enclave key',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * POST /api/nautilus/admin/update-pcrs
+ * Update expected PCR values on-chain
+ */
+router.post('/admin/update-pcrs', requireNautilus, async (req: Request, res: Response) => {
+  try {
+    const { pcr0, pcr1, pcr2 } = req.body;
+    const adminCapId = process.env.NAUTILUS_ADMIN_CAP_ID;
+
+    if (!adminCapId) {
+      return res.status(500).json({ error: 'NAUTILUS_ADMIN_CAP_ID not configured' });
+    }
+    if (!pcr0 || !pcr1 || !pcr2) {
+      return res.status(400).json({ error: 'Missing PCR values (pcr0, pcr1, pcr2)' });
+    }
+
+    const digest = await nautilusService!.updatePcrValues(adminCapId, pcr0, pcr1, pcr2);
+    res.json({ digest });
+  } catch (error) {
+    res.status(500).json({
+      error: 'Failed to update PCR values',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * POST /api/nautilus/admin/create-registry
+ * Create new enclave registry
+ */
+router.post('/admin/create-registry', requireNautilus, async (req: Request, res: Response) => {
+  try {
+    const { pcr0, pcr1, pcr2 } = req.body;
+    const adminCapId = process.env.NAUTILUS_ADMIN_CAP_ID;
+
+    if (!adminCapId) {
+      return res.status(500).json({ error: 'NAUTILUS_ADMIN_CAP_ID not configured' });
+    }
+    if (!pcr0 || !pcr1 || !pcr2) {
+      return res.status(400).json({ error: 'Missing PCR values (pcr0, pcr1, pcr2)' });
+    }
+
+    const digest = await nautilusService!.createEnclaveRegistry(adminCapId, pcr0, pcr1, pcr2);
+    res.json({ digest });
+  } catch (error) {
+    res.status(500).json({
+      error: 'Failed to create registry',
       message: error instanceof Error ? error.message : 'Unknown error'
     });
   }

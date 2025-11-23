@@ -418,6 +418,9 @@ async function executeTrades(
     throw error;
   }
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
+
   // Trade 1: Buy YES shares (2M)
   const balanceBefore1 = await getBalance(suiClient, testAddress);
   const tx1 = new Transaction();
@@ -429,8 +432,6 @@ async function executeTrades(
   const [paymentCoin1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(payment1)]);
 
   tx1.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx1.object(marketId),
@@ -475,8 +476,6 @@ async function executeTrades(
   const [paymentCoin2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(payment2)]);
 
   tx2.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx2.object(marketId),
@@ -521,8 +520,6 @@ async function executeTrades(
   const [paymentCoin3] = tx3.splitCoins(tx3.gas, [tx3.pure.u64(payment3)]);
 
   tx3.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx3.object(marketId),
@@ -567,8 +564,6 @@ async function executeTrades(
   const [paymentCoin4] = tx4.splitCoins(tx4.gas, [tx4.pure.u64(payment4)]);
 
   tx4.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx4.object(marketId),
@@ -613,8 +608,6 @@ async function executeTrades(
   const [paymentCoin5] = tx5.splitCoins(tx5.gas, [tx5.pure.u64(payment5)]);
 
   tx5.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
     arguments: [
       tx5.object(marketId),
@@ -659,8 +652,6 @@ async function executeTrades(
   const [paymentCoin6] = tx6.splitCoins(tx6.gas, [tx6.pure.u64(payment6)]);
 
   tx6.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::buy_no`,
     arguments: [
       tx6.object(marketId),
@@ -1318,6 +1309,9 @@ async function testBuySellScenario() {
     throw new Error(`Invalid TREASURY_ID: "${treasuryId}"`);
   }
 
+  // Clock object ID is 0x6 (well-known shared object in Sui)
+  const CLOCK_OBJECT_ID = "0x6";
+
   // Step 2: Buy YES shares (0.1, 0.3, 0.5)
   console.log("💰 Step 2: Buying YES shares...");
   let totalYesShares = 0;
@@ -1340,8 +1334,6 @@ async function testBuySellScenario() {
     ]);
 
     buyTx.moveCall({
-      // Clock object ID is 0x6 (well-known shared object in Sui)
-      const CLOCK_OBJECT_ID = "0x6";
       target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
       arguments: [
         buyTx.object(marketId),
@@ -1428,8 +1420,6 @@ async function testBuySellScenario() {
   await setGasPayment(suiClient, sellTx);
 
   sellTx.moveCall({
-    // Clock object ID is 0x6 (well-known shared object in Sui)
-    const CLOCK_OBJECT_ID = "0x6";
     target: `${PACKAGE_ID}::lmsr_market::sell_yes`,
     arguments: [
       sellTx.object(marketId),

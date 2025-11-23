@@ -182,15 +182,11 @@ export default function OracleResolutionPage() {
     }
   };
 
-  const formatTimeRemaining = (deadline: string) => {
-    const now = new Date();
-    const end = new Date(deadline);
-    const diff = end.getTime() - now.getTime();
+  const formatTimeRemaining = (ms: number) => {
+    if (ms <= 0) return "Expired";
 
-    if (diff <= 0) return "Expired";
-
-    const hours = Math.floor(diff / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    const hours = Math.floor(ms / (1000 * 60 * 60));
+    const minutes = Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60));
 
     return `${hours}h ${minutes}m remaining`;
   };

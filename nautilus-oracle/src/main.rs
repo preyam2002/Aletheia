@@ -4,12 +4,13 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
+use base64::{Engine as _, engine::general_purpose};
 use std::sync::Arc;
 use tracing::info;
 
 mod attestation;
 mod openai;
-mod resolution;
+mod sui;
 mod types;
 mod walrus;
 
@@ -83,8 +84,8 @@ async fn get_attestation(State(state): State<Arc<AppState>>) -> Result<Json<serd
 
     match attestation::generate_attestation(&state).await {
         Ok(attestation_doc) => Ok(Json(serde_json::json!({
-            "attestation_document": base64::encode(&attestation_doc.document),
-            "public_key": base64::encode(&attestation_doc.public_key),
+            "attestation_document": general_purpose::STANDARD.encode(&attestation_doc.document),
+            "public_key": general_purpose::STANDARD.encode(&attestation_doc.public_key),
             "timestamp": attestation_doc.timestamp,
         }))),
         Err(e) => {
@@ -108,16 +109,54 @@ async fn process_data(
         .await
         .map_err(|e| format!("Failed to retrieve evidence: {}", e))?;
 
-    // 2. Verify claim with OpenAI
-    let verification = state
-        .openai_client
-        .verify_claim(&payload.claim, &evidence)
-        .await
-        .map_err(|e| format!("Failed to verify claim: {}", e))?;
+    // 2. Determine verification type based on evidence content
+    let verification = if let Ok(evidence_data) = serde_json::from_str::<types::EvidenceData>(&evidence) {
+        if evidence_data.market_type.as_deref() == Some("MEDIA_VERIFICATION") {
+            info!("📷 Detected MEDIA_VERIFICATION market");
+            
+            let media_blob_id = evidence_data.media_blob_id
+                .ok_or_else(|| "Missing media_blob_id".to_string())?;
+            let metadata_blob_id = evidence_data.metadata_blob_id
+                .ok_or_else(|| "Missing metadata_blob_id".to_string())?;
+
+            // Fetch image bytes
+            // Note: We need a way to fetch raw bytes. Assuming retrieve returns bytes-as-string or we need a new method.
+            // For now, let's assume we need to add retrieve_bytes to WalrusClient.
+            // But since I can't see walrus.rs right now, I'll assume I need to fix that next.
+            // Let's use retrieve_bytes if it existed, or retrieve and assume it handles it.
+            // Actually, I should check walrus.rs first.
+            // For this step, I will assume I will add `retrieve_bytes` to WalrusClient.
+            
+            let image_bytes = state.walrus_client.retrieve_bytes(&media_blob_id).await
+                .map_err(|e| format!("Failed to retrieve media blob: {}", e))?;
+            
+            let metadata = state.walrus_client.retrieve(&metadata_blob_id).await
+                .map_err(|e| format!("Failed to retrieve metadata blob: {}", e))?;
+
+            let image_base64 = general_purpose::STANDARD.encode(&image_bytes);
+
+            state.openai_client
+                .verify_media_claim(&payload.claim, &image_base64, &metadata)
+                .await
+                .map_err(|e| format!("Failed to verify media claim: {}", e))?
+        } else {
+            // Standard text verification (parsed as JSON but not media)
+             state.openai_client
+                .verify_claim(&payload.claim, &evidence, payload.outcomes.as_ref())
+                .await
+                .map_err(|e| format!("Failed to verify claim: {}", e))?
+        }
+    } else {
+        // Standard text verification (raw string)
+        state.openai_client
+            .verify_claim(&payload.claim, &evidence, payload.outcomes.as_ref())
+            .await
+            .map_err(|e| format!("Failed to verify claim: {}", e))?
+    };
 
     info!(
-        "✅ Verification complete: outcome={}, confidence={}",
-        verification.outcome, verification.confidence
+        "✅ Verification complete: outcome={}, winning_index={:?}, confidence={}",
+        verification.outcome, verification.winning_outcome_index, verification.confidence
     );
 
     // 3. Generate attestation document for this resolution
@@ -130,6 +169,7 @@ async fn process_data(
         &state,
         &payload.market_id,
         verification.outcome,
+        verification.winning_outcome_index,
         verification.confidence,
     )
     .await
@@ -139,10 +179,11 @@ async fn process_data(
     Ok(Json(ProcessDataResponse {
         market_id: payload.market_id.clone(),
         outcome: verification.outcome,
+        winning_outcome_index: verification.winning_outcome_index,
         confidence: verification.confidence,
         reasoning: verification.reasoning,
-        attestation_document: base64::encode(&attestation.document),
-        signature: base64::encode(&signature),
+        attestation_document: general_purpose::STANDARD.encode(&attestation.document),
+        signature: general_purpose::STANDARD.encode(&signature),
         timestamp: chrono::Utc::now().timestamp(),
     }))
 }

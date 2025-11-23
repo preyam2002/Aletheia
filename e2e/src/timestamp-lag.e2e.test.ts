@@ -135,8 +135,7 @@ async function createMarketWithNearResolveTime(
     marketType: "LMSR",
   });
 
-  const walrusResult = await uploadToWalrus(evidenceData);
-  const walrusCid = walrusResult.cid;
+  const walrusCid = await uploadToWalrus(evidenceData);
 
   console.log(`   📦 Evidence uploaded to Walrus: ${walrusCid}`);
 
@@ -261,9 +260,9 @@ async function requestResolutionWithRetries(
       // Set explicit gas payment to avoid lock conflicts
       await setGasPayment(suiClient, tx);
       
+      // Clock object ID is 0x6 (well-known shared object in Sui)
+      const CLOCK_OBJECT_ID = "0x6";
       tx.moveCall({
-        // Clock object ID is 0x6 (well-known shared object in Sui)
-        const CLOCK_OBJECT_ID = "0x6";
         target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
         arguments: [
           tx.object(marketId),
