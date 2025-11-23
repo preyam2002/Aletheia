@@ -119,6 +119,44 @@ export async function queryEventsFromChain(
 }
 
 /**
+ * Set explicit gas payment on a transaction to avoid lock conflicts
+ * Fetches the current version of the gas coin and sets it on the transaction
+ */
+export async function setGasPayment(
+  client: SuiClient,
+  tx: Transaction,
+  gasCoinId: string = "0xdf85074eae3d3084e46c0984377a21cc36048772423c298ec05213c4a9f5d342"
+): Promise<void> {
+  try {
+    const gasCoin = await client.getObject({
+      id: gasCoinId,
+    });
+
+    if (gasCoin.data) {
+      tx.setGasPayment([
+        {
+          objectId: gasCoinId,
+          version: gasCoin.data.version,
+          digest: gasCoin.data.digest,
+        },
+      ]);
+      console.log(
+        `💰 Using gas coin ${gasCoinId.slice(0, 8)}... (version: ${gasCoin.data.version})`
+      );
+    } else {
+      console.warn(
+        `⚠️ Gas coin ${gasCoinId.slice(0, 8)}... not found, using default gas selection`
+      );
+    }
+  } catch (error) {
+    console.warn(
+      `⚠️ Failed to set gas payment: ${error instanceof Error ? error.message : String(error)}`
+    );
+    // Continue without explicit gas payment - will use default
+  }
+}
+
+/**
  * Retry a function with exponential backoff for network errors
  */
 export async function retryWithBackoff<T>(

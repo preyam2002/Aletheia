@@ -14,7 +14,11 @@ import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
-import { waitForTransaction, extractMarketId } from "./utils/test-helpers";
+import {
+  waitForTransaction,
+  extractMarketId,
+  setGasPayment,
+} from "./utils/test-helpers";
 import { registerOracleTx, recordResolutionTx } from "./utils/oracle-helpers";
 
 dotenv.config();
@@ -49,11 +53,11 @@ async function findOracleRegistry(): Promise<string> {
   // In production, you'd query for the shared OracleRegistry object
   // For testing, we'll assume it exists and needs to be passed as env var
   const REGISTRY_ID = process.env.ORACLE_REGISTRY_ID || "";
-  
+
   if (!REGISTRY_ID) {
     throw new Error(
       "ORACLE_REGISTRY_ID environment variable is required. " +
-      "The OracleRegistry should be created during contract deployment."
+        "The OracleRegistry should be created during contract deployment."
     );
   }
 
@@ -118,6 +122,10 @@ async function registerOracle(registryId: string): Promise<string> {
   }
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   registerOracleTx(tx, PACKAGE_ID, registryId);
 
   const result = await suiClient.signAndExecuteTransaction({
@@ -171,6 +179,10 @@ async function createTestMarket(): Promise<string> {
   console.log("📝 Creating test market for reputation tracking...");
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   const statement = `Reputation Test Market ${Date.now()}`;
   const now = Date.now();
   const closeTime = now + 60 * 60 * 1000;
@@ -223,6 +235,10 @@ async function recordCorrectResolution(
   console.log("✅ Step 2: Recording correct resolution...");
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   recordResolutionTx(
     tx,
     PACKAGE_ID,
@@ -270,6 +286,10 @@ async function recordIncorrectResolution(
   console.log("❌ Step 3: Recording incorrect resolution...");
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   recordResolutionTx(
     tx,
     PACKAGE_ID,
@@ -318,10 +338,7 @@ async function verifyReputationMetrics(reputationId: string): Promise<void> {
     options: { showContent: true },
   });
 
-  if (
-    !reputation.data ||
-    reputation.data.content?.dataType !== "moveObject"
-  ) {
+  if (!reputation.data || reputation.data.content?.dataType !== "moveObject") {
     throw new Error("Invalid reputation object");
   }
 
@@ -348,15 +365,17 @@ async function verifyReputationMetrics(reputationId: string): Promise<void> {
 /**
  * Test 5: Record multiple resolutions
  */
-async function recordMultipleResolutions(
-  reputationId: string
-): Promise<void> {
+async function recordMultipleResolutions(reputationId: string): Promise<void> {
   console.log("📝 Step 5: Recording multiple resolutions...");
 
   // Record several correct resolutions with real markets
   for (let i = 0; i < 3; i++) {
     const marketId = await createTestMarket();
     const tx = new Transaction();
+
+    // Set explicit gas payment to avoid lock conflicts
+    await setGasPayment(suiClient, tx);
+
     recordResolutionTx(
       tx,
       PACKAGE_ID,
@@ -426,4 +445,3 @@ runOracleReputationTests().catch((error) => {
 });
 
 export { runOracleReputationTests };
-

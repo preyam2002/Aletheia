@@ -12,7 +12,7 @@ import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
-import { waitForTransaction, extractMarketId, retryWithBackoff } from "./utils/test-helpers";
+import { waitForTransaction, extractMarketId, retryWithBackoff, setGasPayment } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -101,6 +101,10 @@ async function createAndRegisterMarket(registryId: string): Promise<string> {
 
   // First create the market
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const statement = `Registry Test Market ${Date.now()}`;
   const now = Date.now();
   const closeTime = now + 60 * 60 * 1000;
@@ -144,6 +148,10 @@ async function createAndRegisterMarket(registryId: string): Promise<string> {
 
   // Now register it in the registry
   const registerTx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, registerTx);
+  
   registerTx.moveCall({
     target: `${PACKAGE_ID}::registry::register_market`,
     arguments: [
@@ -233,6 +241,10 @@ async function markMarketResolved(
   await new Promise((resolve) => setTimeout(resolve, 2000));
 
   let tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     target: `${PACKAGE_ID}::registry::mark_resolved`,
     arguments: [tx.object(registryId), tx.pure.id(marketId)],
@@ -288,6 +300,10 @@ async function markMarketResolved(
           await new Promise((resolve) => setTimeout(resolve, 2000));
           // Rebuild the transaction with fresh object reference
           tx = new Transaction();
+          
+          // Set explicit gas payment to avoid lock conflicts
+          await setGasPayment(suiClient, tx);
+          
           tx.moveCall({
             target: `${PACKAGE_ID}::registry::mark_resolved`,
             arguments: [tx.object(registryId), tx.pure.id(marketId)],
@@ -326,6 +342,10 @@ async function resolveMarketAndUpdateRegistry(
 
   // Resolve the market
   const resolveTx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, resolveTx);
+  
   // Clock object ID is 0x6 (well-known shared object in Sui)
   const CLOCK_OBJECT_ID = "0x6";
   resolveTx.moveCall({

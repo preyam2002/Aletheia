@@ -530,11 +530,11 @@ export function CommentSection({ marketId }: CommentSectionProps) {
 
   const topLevelComments = comments
     .filter((c) => !c.parentId)
-    .sort((a, b) => a.timestamp - b.timestamp); // Sort earliest to latest
+    .sort((a, b) => b.timestamp - a.timestamp); // Sort newest to oldest (newest first)
   const getReplies = (parentId: string) =>
     comments
       .filter((c) => c.parentId === parentId)
-      .sort((a, b) => a.timestamp - b.timestamp); // Sort replies earliest to latest
+      .sort((a, b) => b.timestamp - a.timestamp); // Sort replies newest to oldest (newest first)
 
   if (loading) {
     return (

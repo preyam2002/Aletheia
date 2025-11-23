@@ -20,6 +20,7 @@ import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
+import { setGasPayment } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -98,6 +99,9 @@ async function testCreateMarket(): Promise<string> {
 
   const tx = new Transaction();
 
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   const statement = "Auto-distribution test market";
   const closeTime = Date.now() + 60 * 1000; // 60 seconds (safer for test execution)
   const resolveTime = 0; // Immediately resolvable
@@ -166,18 +170,32 @@ async function testBuyShares(
 
   // Buy YES shares
   if (!TREASURY_ID) {
-    throw new Error("TREASURY_ID environment variable is required for buy operations");
+    throw new Error(
+      "TREASURY_ID environment variable is required for buy operations"
+    );
   }
   const tx1 = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx1);
+
   const paymentAmount = 10_000_000; // 0.01 SUI payment amount
   // Split slightly more to ensure we have enough after fees
-  const [payment1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(paymentAmount + 1_000_000)]);
+  const [payment1] = tx1.splitCoins(tx1.gas, [
+    tx1.pure.u64(paymentAmount + 1_000_000),
+  ]);
   // Clock object ID is 0x6 (well-known shared object in Sui)
   const CLOCK_OBJECT_ID = "0x6";
   tx1.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
   tx1.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::buy_yes`,
-    arguments: [tx1.object(marketId), tx1.object(TREASURY_ID), tx1.object(CLOCK_OBJECT_ID), tx1.pure.u64(paymentAmount), payment1],
+    arguments: [
+      tx1.object(marketId),
+      tx1.object(TREASURY_ID),
+      tx1.object(CLOCK_OBJECT_ID),
+      tx1.pure.u64(paymentAmount),
+      payment1,
+    ],
   });
 
   const result1 = await suiClient.signAndExecuteTransaction({
@@ -198,20 +216,34 @@ async function testBuyShares(
   // Buy NO shares with retry logic for version mismatches
   let retries = 3;
   let lastError: Error | null = null;
-  let result2: Awaited<ReturnType<typeof suiClient.signAndExecuteTransaction>> | null = null;
+  let result2: Awaited<
+    ReturnType<typeof suiClient.signAndExecuteTransaction>
+  > | null = null;
 
   while (retries > 0) {
     try {
       const tx2 = new Transaction();
+
+      // Set explicit gas payment to avoid lock conflicts
+      await setGasPayment(suiClient, tx2);
+
       const paymentAmount2 = 10_000_000; // 0.01 SUI payment amount
       // Split slightly more to ensure we have enough after fees
-      const [payment2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(paymentAmount2 + 1_000_000)]);
+      const [payment2] = tx2.splitCoins(tx2.gas, [
+        tx2.pure.u64(paymentAmount2 + 1_000_000),
+      ]);
       // Clock object ID is 0x6 (well-known shared object in Sui)
       const CLOCK_OBJECT_ID = "0x6";
       tx2.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
       tx2.moveCall({
         target: `${PACKAGE_ID}::lmsr_market::buy_no`,
-        arguments: [tx2.object(marketId), tx2.object(TREASURY_ID), tx2.object(CLOCK_OBJECT_ID), tx2.pure.u64(paymentAmount2), payment2],
+        arguments: [
+          tx2.object(marketId),
+          tx2.object(TREASURY_ID),
+          tx2.object(CLOCK_OBJECT_ID),
+          tx2.pure.u64(paymentAmount2),
+          payment2,
+        ],
       });
 
       result2 = await suiClient.signAndExecuteTransaction({
@@ -274,6 +306,10 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
 
   // Request resolution
   const tx1 = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx1);
+
   tx1.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
   tx1.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
@@ -297,6 +333,10 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
   // Resolve market as YES (outcome = 0 for YES, 1 for NO)
   const outcome = true; // YES wins
   const tx2 = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx2);
+
   tx2.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
   tx2.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::resolve_market`,
@@ -311,7 +351,9 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
   // Retry logic for 504 Gateway Timeout errors
   let retries = 3;
   let lastError: Error | null = null;
-  let result: Awaited<ReturnType<typeof suiClient.signAndExecuteTransaction>> | null = null;
+  let result: Awaited<
+    ReturnType<typeof suiClient.signAndExecuteTransaction>
+  > | null = null;
 
   while (retries > 0) {
     try {
@@ -326,14 +368,20 @@ async function testResolveMarket(marketId: string): Promise<boolean> {
       const statusCode = error?.status || error?.statusCode;
 
       // Check if it's a 504 Gateway Timeout error
-      if (statusCode === 504 || errorMessage.includes("504") || errorMessage.includes("Gateway Timeout")) {
+      if (
+        statusCode === 504 ||
+        errorMessage.includes("504") ||
+        errorMessage.includes("Gateway Timeout")
+      ) {
         retries--;
         if (retries > 0) {
           console.log(
             `   ⚠️  Gateway timeout (504), retrying... (${retries} attempts left)`
           );
           // Wait before retrying (exponential backoff)
-          await new Promise((resolve) => setTimeout(resolve, 2000 * (4 - retries)));
+          await new Promise((resolve) =>
+            setTimeout(resolve, 2000 * (4 - retries))
+          );
         } else {
           throw error; // No more retries, throw the error
         }
@@ -371,6 +419,10 @@ async function testAutoDistribution(
   const balanceBefore = await getBalance(participant);
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   tx.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::redeem_for_user`,
@@ -389,22 +441,25 @@ async function testAutoDistribution(
   const balanceAfter = await getBalance(participant);
   const winnings = balanceAfter - balanceBefore;
 
-  console.log(`   ✅ Distributed ${Number(winnings) / 1e9} SUI to participant\n`);
+  console.log(
+    `   ✅ Distributed ${Number(winnings) / 1e9} SUI to participant\n`
+  );
 }
 
 /**
  * Test: LP reclaim (reclaim_liquidity)
  */
-async function testLPReclaim(
-  marketId: string,
-  creator: string
-): Promise<void> {
+async function testLPReclaim(marketId: string, creator: string): Promise<void> {
   console.log(`🔄 Step 5: Reclaiming remaining liquidity for LP...`);
   console.log(`   Creator: ${creator.slice(0, 10)}...`);
 
   const balanceBefore = await getBalance(creator);
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   tx.setGasBudget(50_000_000); // Set gas budget to prevent timeout issues
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::reclaim_liquidity`,
@@ -445,15 +500,9 @@ async function verifyMarketState(marketId: string): Promise<void> {
   const fields = market.data.content.fields as Record<string, any>;
 
   console.log(`   Resolved: ${fields.is_resolved}`);
-  console.log(
-    `   Outcome: ${fields.outcome?.vec?.[0] ? "YES" : "NO"}`
-  );
-  console.log(
-    `   Remaining balance: ${Number(fields.balance) / 1e9} SUI`
-  );
-  console.log(
-    `   (Should be ~0 after distribution + reclaim)\n`
-  );
+  console.log(`   Outcome: ${fields.outcome?.vec?.[0] ? "YES" : "NO"}`);
+  console.log(`   Remaining balance: ${Number(fields.balance) / 1e9} SUI`);
+  console.log(`   (Should be ~0 after distribution + reclaim)\n`);
 }
 
 /**

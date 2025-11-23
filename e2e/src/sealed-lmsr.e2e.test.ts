@@ -15,7 +15,7 @@ import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
-import { waitForTransaction, extractMarketId } from "./utils/test-helpers";
+import { waitForTransaction, extractMarketId, setGasPayment } from "./utils/test-helpers";
 import {
   waitForIndexing,
   checkBackendHealth,
@@ -249,6 +249,10 @@ async function createSealedMultiOutcomeMarket(): Promise<string> {
   console.log("📝 Step 2: Creating sealed 3-outcome market...");
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const statement = `Sealed Multi-Outcome Test ${Date.now()}`;
   const outcomes = ["Option A", "Option B", "Option C"];
   const now = Date.now();
@@ -357,6 +361,9 @@ async function executeSealedTrade(
 
     // Step 3: Build transaction
     const tx = new Transaction();
+    
+    // Set explicit gas payment to avoid lock conflicts
+    await setGasPayment(suiClient, tx);
 
     // Calculate payment (approximate, actual calculated on-chain)
     // Add 0.3% fee buffer like frontend
@@ -437,6 +444,10 @@ async function resolveSealedMarket(
   }
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     // Clock object ID is 0x6 (well-known shared object in Sui)
     const CLOCK_OBJECT_ID = "0x6";
@@ -490,6 +501,10 @@ async function claimWinnings(marketId: string): Promise<void> {
   );
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     target: `${PACKAGE_ID}::sealed_lmsr::claim_winnings`,
     arguments: [tx.object(marketId)],

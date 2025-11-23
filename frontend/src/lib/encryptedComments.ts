@@ -99,16 +99,32 @@ async function uploadToWalrus(data: Uint8Array): Promise<string> {
 }
 
 async function fetchFromWalrus(blobId: string): Promise<Uint8Array> {
+  console.log("📥 Fetching from Walrus, blob ID:", blobId);
+
   // Use the correct Walrus aggregator endpoint: /v1/blobs/<blob-id>
-  const response = await fetch(`${WALRUS_AGGREGATOR}/v1/blobs/${blobId}`);
+  const url = `${WALRUS_AGGREGATOR}/v1/blobs/${blobId}`;
+  console.log("   URL:", url);
+
+  const response = await fetch(url);
   if (!response.ok) {
     const errorText = await response.text().catch(() => response.statusText);
+    console.error("❌ Failed to fetch from Walrus:");
+    console.error("   Status:", response.status);
+    console.error("   Error:", errorText);
     throw new Error(
       `Failed to fetch from Walrus: ${response.status} ${errorText}`
     );
   }
+
   const arrayBuffer = await response.arrayBuffer();
-  return new Uint8Array(arrayBuffer);
+  const data = new Uint8Array(arrayBuffer);
+
+  console.log("✅ Successfully fetched from Walrus");
+  console.log("   Data length:", data.length, "bytes");
+  console.log("   Data (first 20 bytes):", Array.from(data.slice(0, 20)));
+  console.log("   Data (last 20 bytes):", Array.from(data.slice(-20)));
+
+  return data;
 }
 
 // ===== Encryption =====
@@ -116,40 +132,77 @@ async function fetchFromWalrus(blobId: string): Promise<Uint8Array> {
 /**
  * Extract comment ID from transaction result
  * Looks for CommentPosted event or created EncryptedComment object
+ * If events aren't in the result, fetches the transaction block separately
  */
-function extractCommentId(result: any): string | null {
+async function extractCommentId(
+  result: any,
+  suiClient?: SuiClient,
+  digest?: string
+): Promise<string | null> {
+  console.log("🔍 Extracting comment ID from transaction result...");
+  console.log("   Result keys:", Object.keys(result || {}));
+  console.log("   Has events:", !!result?.events);
+  console.log("   Has objectChanges:", !!result?.objectChanges);
+  console.log("   Has effects:", !!result?.effects);
+  console.log("   Digest:", result?.digest || digest);
+
   // Try to find CommentPosted event
-  if (result.events) {
+  if (result.events && Array.isArray(result.events)) {
+    console.log(`   Found ${result.events.length} event(s) in result`);
     for (const event of result.events) {
+      console.log("   Event type:", event.type);
       if (
         event.type?.includes("CommentPosted") ||
         event.type?.includes("encrypted_comments::CommentPosted")
       ) {
+        console.log("   ✅ Found CommentPosted event!");
         const parsedJson = event.parsedJson as any;
+        console.log("   Event parsedJson:", parsedJson);
         if (parsedJson?.comment_id) {
-          return typeof parsedJson.comment_id === "string"
-            ? parsedJson.comment_id
-            : (parsedJson.comment_id as any)?.id ||
+          const commentId =
+            typeof parsedJson.comment_id === "string"
+              ? parsedJson.comment_id
+              : (parsedJson.comment_id as any)?.id ||
                 String(parsedJson.comment_id);
+          console.log("   ✅ Extracted comment ID from event:", commentId);
+          return commentId;
         }
       }
     }
+  } else {
+    console.log("   ⚠️ No events found in result");
   }
 
-  // Try to find created EncryptedComment object
-  if (result.objectChanges) {
+  // Try to find created EncryptedComment object in result (check BEFORE fetching)
+  if (result.objectChanges && Array.isArray(result.objectChanges)) {
+    console.log(
+      `   Found ${result.objectChanges.length} object change(s) in result`
+    );
     for (const change of result.objectChanges) {
+      console.log(
+        "   Object change type:",
+        change.type,
+        "objectType:",
+        change.objectType
+      );
       if (
         change.type === "created" &&
         change.objectType?.includes("EncryptedComment")
       ) {
+        console.log(
+          "   ✅ Found created EncryptedComment in objectChanges:",
+          change.objectId
+        );
         return change.objectId;
       }
     }
   }
 
-  // Try effects.created
-  if (result.effects?.created) {
+  // Try effects.created in result (check BEFORE fetching)
+  if (result.effects?.created && Array.isArray(result.effects.created)) {
+    console.log(
+      `   Found ${result.effects.created.length} created object(s) in effects`
+    );
     for (const created of result.effects.created) {
       if (
         created.reference?.objectId &&
@@ -157,42 +210,174 @@ function extractCommentId(result: any): string | null {
         created.owner !== null &&
         "Shared" in created.owner
       ) {
-        // Check if it's an EncryptedComment by looking at the transaction
+        console.log(
+          "   ✅ Found shared object in effects.created:",
+          created.reference.objectId
+        );
         // For now, return the first shared object (likely the comment)
+        // This is a reasonable fallback since we just created the comment
         return created.reference.objectId;
       }
     }
   }
 
+  // Only fetch transaction block if we couldn't find it in the result
+  // and we have a digest and client
+  if (digest && suiClient) {
+    console.log(
+      "   🔄 Could not find comment ID in result, fetching transaction block..."
+    );
+    console.log("   ⏳ Waiting a bit for transaction to be indexed...");
+
+    // Wait a bit for the transaction to be indexed
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    // Retry fetching with exponential backoff
+    const maxRetries = 3;
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        if (attempt > 0) {
+          const delay = Math.min(1000 * Math.pow(2, attempt - 1), 3000);
+          console.log(
+            `   ⏳ Retry ${attempt + 1}/${maxRetries} after ${delay}ms...`
+          );
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+
+        const txBlock = await suiClient.getTransactionBlock({
+          digest,
+          options: {
+            showEvents: true,
+            showEffects: true,
+            showObjectChanges: true,
+          },
+        });
+
+        console.log("   ✅ Fetched transaction block");
+        console.log(
+          "   Transaction block events:",
+          txBlock.events?.length || 0
+        );
+        console.log(
+          "   Transaction block objectChanges:",
+          txBlock.objectChanges?.length || 0
+        );
+
+        // Try events from fetched transaction block
+        if (txBlock.events && Array.isArray(txBlock.events)) {
+          for (const event of txBlock.events) {
+            if (
+              event.type?.includes("CommentPosted") ||
+              event.type?.includes("encrypted_comments::CommentPosted")
+            ) {
+              console.log(
+                "   ✅ Found CommentPosted event in fetched transaction!"
+              );
+              const parsedJson = event.parsedJson as any;
+              if (parsedJson?.comment_id) {
+                const commentId =
+                  typeof parsedJson.comment_id === "string"
+                    ? parsedJson.comment_id
+                    : (parsedJson.comment_id as any)?.id ||
+                      String(parsedJson.comment_id);
+                console.log(
+                  "   ✅ Extracted comment ID from fetched event:",
+                  commentId
+                );
+                return commentId;
+              }
+            }
+          }
+        }
+
+        // Try objectChanges from fetched transaction block
+        if (txBlock.objectChanges && Array.isArray(txBlock.objectChanges)) {
+          console.log("   Checking objectChanges from fetched transaction...");
+          for (const change of txBlock.objectChanges) {
+            if (
+              change.type === "created" &&
+              change.objectType?.includes("EncryptedComment")
+            ) {
+              console.log(
+                "   ✅ Found created EncryptedComment in objectChanges:",
+                change.objectId
+              );
+              return change.objectId;
+            }
+          }
+        }
+
+        // If we got here, the transaction was fetched but no comment ID found
+        console.log("   ⚠️ Transaction block fetched but no comment ID found");
+        break;
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error(String(error));
+        console.error(
+          `   ❌ Error fetching transaction block (attempt ${attempt + 1}):`,
+          lastError.message
+        );
+
+        // If it's a "not found" error, retry
+        if (
+          lastError.message.includes("Could not find") ||
+          lastError.message.includes("not found")
+        ) {
+          continue;
+        }
+        // For other errors, don't retry
+        break;
+      }
+    }
+
+    if (lastError) {
+      console.error(
+        "   ❌ Failed to fetch transaction block after retries:",
+        lastError.message
+      );
+    }
+  }
+
+  console.log("   ❌ Could not extract comment ID from transaction result");
   return null;
 }
 
 /**
- * Encrypt a comment with SEAL using the registry ID
- * This uses COMMENT_REGISTRY_ID as the encryption ID (exists before encryption)
+ * Encrypt a comment with SEAL using the comment's unique ID
+ * This uses the comment's own ID as the encryption ID (like Lumora uses conversation ID)
  *
  * @param plaintext - The comment text
- * @param registryId - The comment registry ID (COMMENT_REGISTRY_ID)
+ * @param commentId - The unique comment object ID (exists after comment creation)
  * @param marketId - The market this comment belongs to
  * @param suiClient - Sui client instance
  * @returns Encrypted data to upload to Walrus
  */
 export async function encryptComment(
   plaintext: string,
-  registryId: string,
+  commentId: string,
   marketId: string,
   suiClient: SuiClient
 ): Promise<{ encryptedObject: Uint8Array; metadata: any }> {
+  console.log("🔐🔐🔐 ===== ENCRYPT COMMENT START ===== 🔐🔐🔐");
+  console.log("📝 Plaintext to encrypt:", plaintext);
+  console.log("📝 Plaintext length:", plaintext.length, "chars");
+  console.log("🆔 Comment ID:", commentId);
+  console.log("🏪 Market ID:", marketId);
+  console.log("📦 Package ID:", PACKAGE_ID);
+
   // Import SEAL SDK
   try {
     const seal = await import("@mysten/seal");
     const { SealClient } = seal;
+    console.log("✅ SEAL SDK imported");
 
     // Initialize SealClient with key server object IDs
     const serverObjectIds = [
       "0x73d05d62c18d9374e3ea529e8e0ed6161da1a141a94d3f76ae3fe4e99356db75",
       "0xf5d14a81a982144ae441cd7d64b09027f116a468bd36e7eca494f750591623c8",
     ];
+    console.log("🖥️ Key server IDs:", serverObjectIds);
 
     const sealClient = new SealClient({
       suiClient,
@@ -202,49 +387,94 @@ export async function encryptComment(
       })),
       verifyKeyServers: false,
     });
+    console.log("✅ SealClient created");
 
-    // Use the registry ID for encryption (registry exists before encryption)
-    // Convert registryId to bytes for encryption
-    const registryIdBytes = hexToBytes(registryId);
-    if (registryIdBytes.length !== 32) {
+    // Use JUST the comment ID for encryption (like Lumora uses conversation ID)
+    // Each comment gets its own unique encryption ID
+    const commentIdBytes = hexToBytes(commentId);
+    console.log("🔢 Comment ID bytes length:", commentIdBytes.length);
+    console.log(
+      "🔢 Comment ID bytes (first 8):",
+      Array.from(commentIdBytes.slice(0, 8))
+    );
+
+    if (commentIdBytes.length !== 32) {
       throw new Error(
-        `Invalid registry ID length: ${registryIdBytes.length}, expected 32`
+        `Invalid comment ID length: ${commentIdBytes.length}, expected 32`
       );
     }
 
     // Prepare plaintext for encryption
     const plaintextBytes = new TextEncoder().encode(plaintext);
-    const aad = new TextEncoder().encode(`aletheia:comment:${marketId}`);
+    console.log("📄 Plaintext bytes length:", plaintextBytes.length);
+    console.log(
+      "📄 Plaintext bytes (first 20):",
+      Array.from(plaintextBytes.slice(0, 20))
+    );
 
-    // Encrypt with SEAL using registryId
+    // Encrypt with SEAL using the comment's unique ID (32 bytes)
     // Use threshold 1 for testnet, 2+ for mainnet
     const threshold = NETWORK === "mainnet" ? 2 : 1;
+    console.log("🎯 Encryption threshold:", threshold);
+    console.log("🌐 Network:", NETWORK);
 
+    console.log("🔐 ENCRYPTION PARAMETERS:");
+    console.log("   - threshold:", threshold);
+    console.log("   - packageId:", PACKAGE_ID);
+    console.log("   - id (type):", typeof commentId);
+    console.log("   - id (value):", commentId);
+    console.log("   - data length:", plaintextBytes.length);
+
+    console.log("⏳ Calling sealClient.encrypt()...");
     const result = await sealClient.encrypt({
       threshold,
       packageId: PACKAGE_ID,
-      id: registryId, // Use registry ID (hex string) - exists before encryption
+      id: commentId, // Use the comment's unique ID - matches Lumora pattern
       data: plaintextBytes,
     });
-    // const result = await sealClient.encrypt({
-    //   threshold,
-    //   packageId: PACKAGE_ID,
-    //   id: registryId, // Use registry ID (hex string) - exists before encryption
-    //   data: plaintextBytes,
-    //   aad,
-    // });
+    console.log("✅ Encryption completed successfully!");
+
+    console.log("📦 ENCRYPTION RESULT:");
+    console.log(
+      "   - encryptedObject type:",
+      result.encryptedObject.constructor.name
+    );
+    console.log(
+      "   - encryptedObject length:",
+      result.encryptedObject.length,
+      "bytes"
+    );
+    console.log(
+      "   - encryptedObject (first 20 bytes):",
+      Array.from(result.encryptedObject.slice(0, 20))
+    );
+    console.log(
+      "   - encryptedObject (last 20 bytes):",
+      Array.from(result.encryptedObject.slice(-20))
+    );
+
+    const metadata = {
+      marketId,
+      commentId,
+      timestamp: Date.now(),
+      packageId: PACKAGE_ID,
+    };
+
+    console.log("📋 Metadata:", metadata);
+    console.log("🔐🔐🔐 ===== ENCRYPT COMMENT END ===== 🔐🔐🔐\n");
 
     return {
       encryptedObject: result.encryptedObject,
-      metadata: {
-        marketId,
-        registryId,
-        timestamp: Date.now(),
-        packageId: PACKAGE_ID,
-      },
+      metadata,
     };
   } catch (error) {
-    console.error("Error encrypting comment:", error);
+    console.error("❌❌❌ ENCRYPTION ERROR:", error);
+    console.error("Error type:", typeof error);
+    console.error("Error constructor:", error?.constructor?.name);
+    if (error instanceof Error) {
+      console.error("Error message:", error.message);
+      console.error("Error stack:", error.stack);
+    }
     throw new Error(
       `Failed to encrypt comment: ${
         error instanceof Error ? error.message : "Unknown error"
@@ -274,6 +504,23 @@ export async function postEncryptedComment(
   userAddress?: string,
   premiumContent?: string
 ): Promise<{ digest: string; commentId?: string }> {
+  console.log("📝📝📝 ===== POST ENCRYPTED COMMENT START ===== 📝📝📝");
+  console.log("📄 Unencrypted content:", unencryptedContent);
+  console.log(
+    "📄 Unencrypted content length:",
+    unencryptedContent.length,
+    "chars"
+  );
+  console.log("💎 Premium content:", premiumContent || "(none)");
+  console.log(
+    "💎 Premium content length:",
+    premiumContent?.length || 0,
+    "chars"
+  );
+  console.log("💰 Unlock price:", unlockPrice, "MIST");
+  console.log("🏪 Market ID:", marketId);
+  console.log("👤 User address:", userAddress);
+
   if (!COMMENT_REGISTRY_ID) {
     throw new Error(
       "COMMENT_REGISTRY_ID not configured. Please set NEXT_PUBLIC_COMMENT_REGISTRY_ID in environment variables."
@@ -281,26 +528,44 @@ export async function postEncryptedComment(
   }
 
   // Upload unencrypted content as plaintext (always visible)
+  console.log("\n📤 STEP 1: Uploading unencrypted content to Walrus...");
   const unencryptedBytes = new TextEncoder().encode(unencryptedContent);
+  console.log("   Unencrypted bytes length:", unencryptedBytes.length);
   const unencryptedCid = await uploadToWalrus(unencryptedBytes);
+  console.log("✅ Unencrypted content uploaded to Walrus");
+  console.log("   📍 Unencrypted CID:", unencryptedCid);
 
   // For backward compatibility, use unencrypted content as preview too
   const previewCid = unencryptedCid;
+  console.log("   📍 Preview CID (same as unencrypted):", previewCid);
 
   // For premium content: upload placeholder if price is 0, or encrypted if price > 0
   let premiumCid: string;
   if (!premiumContent || unlockPrice === 0) {
     // No premium content or free comment - use empty string
     premiumCid = "";
+    console.log("\n📤 STEP 2: No premium content (free comment)");
+    console.log("   📍 Premium CID: (empty string)");
   } else {
     // Paid premium content - upload plaintext first (will be replaced with encrypted version)
+    console.log(
+      "\n📤 STEP 2: Uploading TEMPORARY premium content to Walrus (will be replaced)..."
+    );
     const premiumBytes = new TextEncoder().encode(premiumContent);
+    console.log("   Premium bytes length:", premiumBytes.length);
     premiumCid = await uploadToWalrus(premiumBytes);
+    console.log("✅ TEMPORARY premium content uploaded");
+    console.log("   📍 TEMPORARY Premium CID:", premiumCid);
+    console.log(
+      "   ⚠️ This will be REPLACED with encrypted version after comment creation"
+    );
   }
 
   // Create comment on blockchain with unencrypted, preview and premium CIDs
+  console.log("\n⛓️ STEP 3: Creating comment on blockchain...");
   const tx = new Transaction();
   const now = Date.now();
+  console.log("   Transaction timestamp:", now);
 
   tx.moveCall({
     target: `${PACKAGE_ID}::encrypted_comments::post_encrypted_comment`,
@@ -315,30 +580,50 @@ export async function postEncryptedComment(
     ],
   });
 
+  console.log("⏳ Executing comment creation transaction...");
   const result = await signAndExecute(tx);
+  console.log("✅ Comment created on blockchain");
+  console.log("   Transaction digest:", result.digest);
 
   if (!result.digest) {
     throw new Error("Transaction failed: no digest returned");
   }
 
   // Extract commentId from transaction result
-  const commentId = extractCommentId(result);
+  console.log("\n🔍 STEP 4: Extracting comment ID from transaction result...");
+  console.log("   Full result:", JSON.stringify(result, null, 2));
+  const commentId = await extractCommentId(result, suiClient, result.digest);
+  console.log("✅ Comment ID extracted:", commentId);
 
-  // For paid premium content: Encrypt with registry ID (exists before encryption) and update walrus_cid
+  // For paid premium content: Encrypt with comment ID (matches Lumora pattern - unique ID per comment)
   if (premiumContent && unlockPrice > 0 && commentId) {
+    console.log("\n🔐 STEP 5: Encrypting premium content with comment ID...");
+    console.log("   Comment ID for encryption:", commentId);
+
     try {
-      // Encrypt premium content with COMMENT_REGISTRY_ID (exists before encryption, like Lumora pattern)
+      // Encrypt premium content with the comment's unique ID (just like Lumora uses unique conversation ID)
       const { encryptedObject } = await encryptComment(
         premiumContent,
-        COMMENT_REGISTRY_ID, // Use registry ID instead of comment ID
+        commentId, // Use the comment's own unique ID (like Lumora uses conversation ID)
         marketId,
         suiClient
       );
 
+      console.log(
+        "\n📤 STEP 6: Uploading ENCRYPTED premium content to Walrus..."
+      );
+      console.log("   Encrypted data length:", encryptedObject.length, "bytes");
+
       // Upload encrypted premium data (creates new CID)
       const encryptedCid = await uploadToWalrus(encryptedObject);
+      console.log("✅ Encrypted premium content uploaded to Walrus");
+      console.log("   📍 ENCRYPTED Premium CID:", encryptedCid);
+      console.log("   ⚠️ This will REPLACE the temporary CID:", premiumCid);
 
       // Update comment's walrus_cid with encrypted version
+      console.log(
+        "\n⛓️ STEP 7: Updating comment's walrus_cid to encrypted version..."
+      );
       const updateTx = new Transaction();
       updateTx.moveCall({
         target: `${PACKAGE_ID}::encrypted_comments::update_walrus_cid`,
@@ -348,14 +633,25 @@ export async function postEncryptedComment(
         ],
       });
 
+      console.log("⏳ Executing walrus_cid update transaction...");
       await signAndExecute(updateTx);
-      console.log(
-        "✅ Premium content encrypted with registry ID:",
-        COMMENT_REGISTRY_ID
-      );
+      console.log("✅ Comment walrus_cid updated successfully");
+
+      console.log("\n📊 FINAL WALRUS BLOB IDS:");
+      console.log("   Unencrypted CID:", unencryptedCid);
+      console.log("   Preview CID:", previewCid);
+      console.log("   TEMPORARY Premium CID (discarded):", premiumCid);
+      console.log("   FINAL Premium CID (encrypted):", encryptedCid);
+
+      console.log("\n✅ Premium content encrypted with comment ID:", commentId);
       console.log("✅ Updated walrus_cid to encrypted version");
     } catch (error) {
-      console.error("Error encrypting/updating premium content:", error);
+      console.error("\n❌❌❌ ENCRYPTION/UPDATE ERROR:", error);
+      console.error("Error type:", typeof error);
+      if (error instanceof Error) {
+        console.error("Error message:", error.message);
+        console.error("Error stack:", error.stack);
+      }
       // Continue anyway - comment is created with preview, just premium not encrypted
       throw new Error(
         `Comment created but premium encryption failed: ${
@@ -365,6 +661,7 @@ export async function postEncryptedComment(
     }
   }
 
+  console.log("\n📝📝📝 ===== POST ENCRYPTED COMMENT END ===== 📝📝📝\n");
   return {
     digest: result.digest,
     commentId: commentId || undefined,
@@ -432,28 +729,44 @@ export async function decryptComment(
   unlockPrice: number = 0,
   signPersonalMessage?: (message: Uint8Array) => Promise<string>
 ): Promise<string> {
+  console.log("🔓 ===== DECRYPT COMMENT START =====");
+  console.log("📋 Parameters:", {
+    commentId,
+    walrusCid,
+    userAddress,
+    unlockPrice,
+    hasSignFunction: !!signPersonalMessage,
+  });
+
   // For free comments (unlockPrice = 0), just fetch plaintext from Walrus
   if (unlockPrice === 0) {
+    console.log("🆓 Free comment - fetching plaintext from Walrus");
     const plaintextBytes = await fetchFromWalrus(walrusCid);
     return new TextDecoder().decode(plaintextBytes);
   }
+
+  console.log("🔐 Paid comment - starting SEAL decryption process");
 
   // For paid comments, decrypt using SEAL
   // Import SEAL SDK
   const seal = await import("@mysten/seal");
   const { SealClient, SessionKey } = seal;
+  console.log("✅ SEAL SDK imported");
 
   // 1. Fetch encrypted data from Walrus
   let encryptedBytes: Uint8Array;
   try {
+    console.log("📥 Fetching encrypted data from Walrus CID:", walrusCid);
     encryptedBytes = await fetchFromWalrus(walrusCid);
     if (!encryptedBytes || encryptedBytes.length === 0) {
       throw new Error(
         "Failed to fetch encrypted data from Walrus: data is empty"
       );
     }
+    console.log("✅ Encrypted data fetched, length:", encryptedBytes.length);
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : String(error);
+    console.error("❌ Failed to fetch from Walrus:", errorMsg);
     throw new Error(`Failed to fetch encrypted data from Walrus: ${errorMsg}`);
   }
 
@@ -461,6 +774,7 @@ export async function decryptComment(
   // This avoids issues with devInspectTransactionBlock and lets SEAL handle verification
   // The seal_approve() function will check if user is author or in purchasers list
   // If access is denied, SEAL will reject the request with a clear error message
+  console.log("⚙️ COMMENT_REGISTRY_ID:", COMMENT_REGISTRY_ID);
 
   if (!COMMENT_REGISTRY_ID) {
     throw new Error(
@@ -468,18 +782,14 @@ export async function decryptComment(
     );
   }
 
-  // 3. Prepare IDs for seal_approve transaction
-  const packageIdBytes = hexToBytes(PACKAGE_ID);
-  if (!packageIdBytes || packageIdBytes.length !== 32) {
-    throw new Error("Invalid package ID");
-  }
-
-  // Use COMMENT_REGISTRY_ID for encryption/decryption (exists before encryption, like Lumora pattern)
-  // The comment was encrypted with COMMENT_REGISTRY_ID, so we use it for seal_approve
-  const registryIdBytes = hexToBytes(COMMENT_REGISTRY_ID);
-  if (registryIdBytes.length !== 32) {
+  // 3. Prepare comment ID for seal_approve transaction
+  // Use the comment's unique ID (like Lumora uses conversation ID)
+  console.log("🔑 Converting comment ID to bytes...");
+  const commentIdBytes = hexToBytes(commentId);
+  console.log("✅ Comment ID bytes length:", commentIdBytes.length);
+  if (commentIdBytes.length !== 32) {
     throw new Error(
-      `Invalid registry ID length: ${registryIdBytes.length}, expected 32`
+      `Invalid comment ID length: ${commentIdBytes.length}, expected 32`
     );
   }
 
@@ -494,7 +804,7 @@ export async function decryptComment(
     // Use cached session key if available, otherwise create new one (will prompt for signature)
     let sessionKey: any;
     try {
-      console.log("Creating/getting session key...");
+      console.log("🔐 Creating/getting session key...");
       sessionKey = await getOrCreateSessionKey(
         userAddress,
         PACKAGE_ID,
@@ -507,39 +817,41 @@ export async function decryptComment(
           "Failed to create session key: returned null/undefined"
         );
       }
-      console.log("Session key created/retrieved successfully");
+      console.log("✅ Session key created/retrieved successfully");
     } catch (error) {
       const errorMsg =
         error instanceof Error ? error.message : String(error || "undefined");
-      console.error("Error in getOrCreateSessionKey:", error);
+      console.error("❌ Error in getOrCreateSessionKey:", error);
       throw new Error(`Failed to create/get session key: ${errorMsg}`);
     }
 
     // 6. Create a transaction that calls seal_approve() for key server verification
-    // Use COMMENT_REGISTRY_ID (which was used for encryption) and registry for access verification
+    // Use the comment ID (like Lumora uses conversation ID - allows prefix matching)
+    console.log("📝 Building seal_approve transaction...");
     const { Transaction } = await import("@mysten/sui/transactions");
     const tx = new Transaction();
 
-    // Call seal_approve() - use COMMENT_REGISTRY_ID (which matches what was used during encryption)
-    // The id parameter format: [32 bytes package ID][32 bytes registry ID] = 64 bytes total
-    const fullSealId = new Uint8Array(64);
-    fullSealId.set(packageIdBytes, 0);
-    fullSealId.set(registryIdBytes, 32);
-    const fullSealIdArray = Array.from(fullSealId);
+    // Call seal_approve() with comment ID bytes, comment object, and registry
+    // This EXACTLY matches Lumora's pattern: seal_approve(id_bytes, object, ...)
+    const commentIdArray = Array.from(commentIdBytes);
+    console.log(
+      "🔢 Comment ID array (first 4 bytes):",
+      commentIdArray.slice(0, 4)
+    );
 
     tx.moveCall({
       target: `${PACKAGE_ID}::encrypted_comments::seal_approve`,
       arguments: [
-        tx.pure.vector("u8", fullSealIdArray),
-        tx.object(COMMENT_REGISTRY_ID), // Registry object
-        tx.pure.id(commentId), // Comment ID for registry lookup
+        tx.pure.vector("u8", commentIdArray), // Comment ID bytes (what we encrypted with)
+        tx.object(commentId), // Comment object (like Lumora passes conversation object)
+        tx.object(COMMENT_REGISTRY_ID), // Registry object for access control check
       ],
     });
 
     // Build transaction bytes (only transaction kind, not full transaction)
     let txBytes: Uint8Array;
     try {
-      console.log("Building transaction bytes...");
+      console.log("🏗️ Building transaction bytes...");
       txBytes = await tx.build({
         client: suiClient,
         onlyTransactionKind: true,
@@ -548,13 +860,13 @@ export async function decryptComment(
         throw new Error("Transaction bytes are empty");
       }
       console.log(
-        "Transaction bytes built successfully, length:",
+        "✅ Transaction bytes built successfully, length:",
         txBytes.length
       );
     } catch (error) {
       const errorMsg =
         error instanceof Error ? error.message : String(error || "undefined");
-      console.error("Error building transaction:", error);
+      console.error("❌ Error building transaction:", error);
       throw new Error(`Failed to build transaction: ${errorMsg}`);
     }
 
@@ -563,10 +875,14 @@ export async function decryptComment(
       "0x73d05d62c18d9374e3ea529e8e0ed6161da1a141a94d3f76ae3fe4e99356db75",
       "0xf5d14a81a982144ae441cd7d64b09027f116a468bd36e7eca494f750591623c8",
     ];
+    console.log(
+      "🖥️ Creating SealClient with",
+      serverObjectIds.length,
+      "servers"
+    );
 
     let sealClient: any;
     try {
-      console.log("Creating SealClient...");
       sealClient = new SealClient({
         suiClient,
         serverConfigs: serverObjectIds.map((id) => ({
@@ -575,11 +891,11 @@ export async function decryptComment(
         })),
         verifyKeyServers: false,
       });
-      console.log("SealClient created successfully");
+      console.log("✅ SealClient created successfully");
     } catch (error) {
       const errorMsg =
         error instanceof Error ? error.message : String(error || "undefined");
-      console.error("Error creating SealClient:", error);
+      console.error("❌ Error creating SealClient:", error);
       throw new Error(`Failed to create SealClient: ${errorMsg}`);
     }
 
@@ -606,42 +922,77 @@ export async function decryptComment(
         plaintextBytes.length
       );
     } catch (error) {
-      // Enhanced error logging
-      console.error("SealClient.decrypt error details:", {
-        error,
-        errorType: typeof error,
-        errorString: String(error),
-        errorConstructor: error?.constructor?.name,
-        errorKeys: error && typeof error === "object" ? Object.keys(error) : [],
-        errorMessage: error instanceof Error ? error.message : undefined,
-        errorStack: error instanceof Error ? error.stack : undefined,
-        errorToString: error?.toString?.(),
-        errorValueOf: error?.valueOf?.(),
-      });
+      // ========== CRITICAL: RAW ERROR LOGGING ==========
+      console.error("❌❌❌ ===== SEAL DECRYPT ERROR ===== ❌❌❌");
+      console.error("🔍 RAW ERROR OBJECT:", error);
+      console.error("🔍 ERROR TYPE:", typeof error);
+      console.error("🔍 ERROR CONSTRUCTOR:", error?.constructor?.name);
 
-      // Try to extract error message from various sources
+      // Log the error as JSON to see all properties
+      if (error && typeof error === "object") {
+        try {
+          console.error(
+            "🔍 ERROR JSON:",
+            JSON.stringify(error, Object.getOwnPropertyNames(error), 2)
+          );
+        } catch (e) {
+          console.error("🔍 ERROR (could not stringify):", error);
+        }
+        console.error("🔍 ERROR KEYS:", Object.keys(error));
+        console.error(
+          "🔍 ERROR OWN PROPERTY NAMES:",
+          Object.getOwnPropertyNames(error)
+        );
+      }
+
+      // Extract error message - try EVERY possible source
       let errorMsg = "undefined";
+
       if (error instanceof Error) {
+        console.error("🔍 ERROR instanceof Error - YES");
+        console.error("🔍 error.message:", error.message);
+        console.error("🔍 error.name:", error.name);
+        console.error("🔍 error.stack:", error.stack);
+        console.error("🔍 error.cause:", (error as any).cause);
         errorMsg = error.message || error.toString() || "Unknown error";
       } else if (typeof error === "string") {
+        console.error("🔍 ERROR is string:", error);
         errorMsg = error;
       } else if (error && typeof error === "object") {
-        // Try to get message from nested properties
+        console.error("🔍 ERROR is object - checking nested properties");
+        console.error("🔍 (error as any).message:", (error as any).message);
+        console.error("🔍 (error as any).error:", (error as any).error);
+        console.error(
+          "🔍 (error as any).error?.message:",
+          (error as any).error?.message
+        );
+        console.error("🔍 (error as any).reason:", (error as any).reason);
+        console.error("🔍 (error as any).code:", (error as any).code);
+        console.error("🔍 (error as any).details:", (error as any).details);
+
         errorMsg =
           (error as any).message ||
           (error as any).error?.message ||
           (error as any).reason ||
+          (error as any).details ||
           (error as any).toString?.() ||
           JSON.stringify(error) ||
           "Unknown error";
       } else if (error !== null && error !== undefined) {
+        console.error("🔍 ERROR converted to string:", String(error));
         errorMsg = String(error);
+      } else {
+        console.error("🔍 ERROR is null or undefined");
       }
+
+      console.error("🔍 FINAL EXTRACTED ERROR MESSAGE:", errorMsg);
+      console.error("❌❌❌ ===== END ERROR LOG ===== ❌❌❌");
 
       // Check for specific error patterns
       if (errorMsg.includes("ID mismatch") || errorMsg.includes("id")) {
+        console.error("⚠️ Detected 'ID mismatch' or 'id' in error message");
         throw new Error(
-          `ID mismatch error: The comment was encrypted with registry ID "${COMMENT_REGISTRY_ID}" but there may be a mismatch. Please ensure the comment was encrypted with the correct registry ID.`
+          `ID mismatch error: The comment was encrypted with comment ID "${commentId}" but there may be a mismatch. This should not happen - please contact support. RAW ERROR: ${errorMsg}`
         );
       }
 

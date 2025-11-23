@@ -21,6 +21,7 @@ import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import { fromHex } from "@mysten/sui/utils";
 import dotenv from "dotenv";
+import { setGasPayment } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -130,6 +131,10 @@ async function requestResolution(marketId: string): Promise<void> {
   console.log("📢 Requesting market resolution...");
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     // Clock object ID is 0x6 (well-known shared object in Sui)
     const CLOCK_OBJECT_ID = "0x6";
@@ -169,6 +174,10 @@ async function resolveMarket(marketId: string, outcome: boolean): Promise<void> 
   console.log(`⚖️  Resolving market as: ${outcome ? "YES" : "NO"}...`);
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   // Clock object ID is 0x6 (well-known shared object in Sui)
   const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({

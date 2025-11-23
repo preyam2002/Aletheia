@@ -2,7 +2,7 @@ import { SuiClient } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import Market from "./models/Market";
-import { CLOCK_OBJECT_ID } from "./utils/constants";
+import { CLOCK_OBJECT_ID, GAS_COIN_ID } from "./utils/constants";
 import { fetchMarketFromMongo } from "./utils/marketData";
 import {
   isMongoConnected,
@@ -191,11 +191,46 @@ export class AutoResolutionHandler {
           }
         }
 
+        // Get the gas coin object to get its current version
+        const gasCoinId = GAS_COIN_ID;
+        const gasCoin = await this.client.getObject({
+          id: gasCoinId,
+        });
+
+        if (gasCoin.data) {
+          logger.verbose(
+            `💰 Using gas coin ${gasCoinId.slice(0, 8)}... (version: ${
+              gasCoin.data.version
+            }, digest: ${gasCoin.data.digest.slice(0, 8)}...)`
+          );
+        } else {
+          logger.warn(
+            `⚠️ Gas coin ${gasCoinId.slice(0, 8)}... not found or not available`
+          );
+        }
+
         const tx = new Transaction();
 
         // Set gas budget to prevent "could not automatically determine a budget" errors
         // This is especially important when the transaction might fail during dry-run
         tx.setGasBudget(50_000_000); // 0.05 SUI - sufficient for a simple function call
+
+        // Explicitly set gas payment to avoid lock conflicts
+        if (gasCoin.data) {
+          tx.setGasPayment([
+            {
+              objectId: gasCoinId,
+              version: gasCoin.data.version,
+              digest: gasCoin.data.digest,
+            },
+          ]);
+          logger.verbose(
+            `✅ Gas payment set to coin ${gasCoinId.slice(
+              0,
+              8
+            )}... for market ${marketId.slice(0, 8)}...`
+          );
+        }
 
         tx.moveCall({
           target: `${this.packageId}::lmsr_market::request_resolution`,
@@ -239,6 +274,32 @@ export class AutoResolutionHandler {
           const errorMsg =
             txError instanceof Error ? txError.message : String(txError);
           logger.verbose(`      ❌ Tx failed: ${errorMsg.split("\n")[0]}`);
+
+          // Check if it's a gas coin version mismatch - fetch fresh coin and retry
+          if (
+            errorMsg.includes("is not available for consumption") &&
+            errorMsg.includes("current version")
+          ) {
+            logger.verbose(
+              `      ⚠️ Gas coin version outdated, will fetch fresh coin on retry`
+            );
+            retries++;
+            if (retries < maxRetries) {
+              logger.verbose(
+                `      ⏳ Waiting ${retryDelay}ms before retry ${retries}/${maxRetries} with fresh gas coin`
+              );
+              await new Promise((resolve) => setTimeout(resolve, retryDelay));
+              continue; // Will fetch fresh gas coin in next iteration
+            } else {
+              logger.warn(
+                `      ⚠️  Market ${marketId.slice(
+                  0,
+                  8
+                )}... failed after ${maxRetries} retries - gas coin version conflicts`
+              );
+              return;
+            }
+          }
 
           // Check if it's the "not resolved yet" error (code 2) - timestamp sync issue
           if (errorMsg.includes("MoveAbort") && errorMsg.includes("2")) {

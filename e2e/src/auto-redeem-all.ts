@@ -17,6 +17,7 @@ import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import { fromHex } from "@mysten/sui/utils";
 import dotenv from "dotenv";
+import { setGasPayment } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -348,6 +349,10 @@ async function requestResolution(
   keypair: Ed25519Keypair
 ): Promise<void> {
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   // Don't set gas budget - let SDK auto-determine
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
@@ -430,6 +435,10 @@ async function redeemShares(
 ): Promise<RedemptionResult> {
   try {
     const tx = new Transaction();
+    
+    // Set explicit gas payment to avoid lock conflicts
+    await setGasPayment(suiClient, tx);
+    
     tx.moveCall({
       target: `${PACKAGE_ID}::lmsr_market::redeem`,
       arguments: [tx.object(marketId)],

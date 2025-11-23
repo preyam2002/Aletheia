@@ -33,7 +33,7 @@ import {
   getAllMarketsFromAPI,
 } from "./utils/api-helpers";
 import { uploadToWalrus } from "./utils/walrus-helper";
-import { retryWithBackoff } from "./utils/test-helpers";
+import { retryWithBackoff, setGasPayment } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -219,68 +219,76 @@ async function testCreateMarket(): Promise<string> {
   const initialFunding = 10_000_000n; // 0.01 SUI for initial funding
 
   // Execute transaction with retry - build fresh transaction on each retry to avoid lock conflicts
-  const result = await retryWithBackoff(async () => {
-    // Get fresh gas coins for each retry attempt to avoid lock conflicts
-    const gasCoins = await suiClient.getCoins({
-      owner: keypair.toSuiAddress(),
-      coinType: "0x2::sui::SUI",
-    });
+  const result = await retryWithBackoff(
+    async () => {
+      // Get fresh gas coins for each retry attempt to avoid lock conflicts
+      const gasCoins = await suiClient.getCoins({
+        owner: keypair.toSuiAddress(),
+        coinType: "0x2::sui::SUI",
+      });
 
-    if (gasCoins.data.length === 0) {
-      throw new Error("No gas coins available");
-    }
-
-    // Create a fresh transaction for each retry attempt
-    const tx = new Transaction();
-    
-    // Set gas budget to prevent timeout issues
-    tx.setGasBudget(50_000_000);
-
-    // Split gas coin for initial funding
-    const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(initialFunding)]);
-
-    // Create LMSR market
-    tx.moveCall({
-      target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
-      arguments: [
-        tx.pure.string(statement),
-        tx.pure.u64(closeTime),
-        tx.pure.u64(resolveTime),
-        tx.pure.string(walrusCid),
-        tx.pure.u64(liquidityParam),
-        fundingCoin,
-      ],
-    });
-
-    return await suiClient.signAndExecuteTransaction({
-      signer: keypair,
-      transaction: tx,
-      options: {
-        showEffects: true,
-        showEvents: true,
-        showObjectChanges: true,
-      },
-    });
-  }, {
-    retryableErrors: (error: unknown) => {
-      if (error instanceof Error) {
-        const message = error.message.toLowerCase();
-        // Retry on network errors and object lock conflicts (which can be transient)
-        return (
-          message.includes("504") ||
-          message.includes("timeout") ||
-          message.includes("gateway") ||
-          message.includes("503") ||
-          message.includes("502") ||
-          message.includes("network") ||
-          message.includes("already locked") ||
-          message.includes("object already locked") ||
-          message.includes("locked by a different transaction")
-        );
+      if (gasCoins.data.length === 0) {
+        throw new Error("No gas coins available");
       }
-      return false;
+
+      // Create a fresh transaction for each retry attempt
+      const tx = new Transaction();
+
+      // Set gas budget to prevent timeout issues
+      tx.setGasBudget(50_000_000);
+
+      // Set explicit gas payment to avoid lock conflicts
+      await setGasPayment(suiClient, tx);
+
+      // Split gas coin for initial funding
+      const [fundingCoin] = tx.splitCoins(tx.gas, [
+        tx.pure.u64(initialFunding),
+      ]);
+
+      // Create LMSR market
+      tx.moveCall({
+        target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
+        arguments: [
+          tx.pure.string(statement),
+          tx.pure.u64(closeTime),
+          tx.pure.u64(resolveTime),
+          tx.pure.string(walrusCid),
+          tx.pure.u64(liquidityParam),
+          fundingCoin,
+        ],
+      });
+
+      return await suiClient.signAndExecuteTransaction({
+        signer: keypair,
+        transaction: tx,
+        options: {
+          showEffects: true,
+          showEvents: true,
+          showObjectChanges: true,
+        },
+      });
     },
-  });
+    {
+      retryableErrors: (error: unknown) => {
+        if (error instanceof Error) {
+          const message = error.message.toLowerCase();
+          // Retry on network errors and object lock conflicts (which can be transient)
+          return (
+            message.includes("504") ||
+            message.includes("timeout") ||
+            message.includes("gateway") ||
+            message.includes("503") ||
+            message.includes("502") ||
+            message.includes("network") ||
+            message.includes("already locked") ||
+            message.includes("object already locked") ||
+            message.includes("locked by a different transaction")
+          );
+        }
+        return false;
+      },
+    }
+  );
 
   await waitForTransaction(result.digest);
 
@@ -338,10 +346,15 @@ async function testBuyYes(marketId: string): Promise<void> {
 
   const tx = new Transaction();
 
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   // Buy YES shares (spend SUI to get shares)
   const paymentAmount = 10_000_000; // 0.01 SUI payment amount
   // Split slightly more to ensure we have enough after fees
-  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(paymentAmount + 1_000_000)]);
+  const [payment] = tx.splitCoins(tx.gas, [
+    tx.pure.u64(paymentAmount + 1_000_000),
+  ]);
 
   // Buy YES shares using LMSR
   if (!TREASURY_ID) {
@@ -410,9 +423,9 @@ async function testBuyYes(marketId: string): Promise<void> {
   }
 
   console.log(
-    `   💰 Cost: ${
-      Number(cost) / 1_000_000_000
-    } SUI (payment amount: ${paymentAmount / 1e9} SUI)`
+    `   💰 Cost: ${Number(cost) / 1_000_000_000} SUI (payment amount: ${
+      paymentAmount / 1e9
+    } SUI)`
   );
   console.log(`   ✅ YES shares purchased`);
   console.log(
@@ -428,10 +441,15 @@ async function testBuyNo(marketId: string): Promise<void> {
 
   const tx = new Transaction();
 
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   // Buy NO shares (spend SUI to get shares)
   const paymentAmount = 10_000_000; // 0.01 SUI payment amount
   // Split slightly more to ensure we have enough after fees
-  const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(paymentAmount + 1_000_000)]);
+  const [payment] = tx.splitCoins(tx.gas, [
+    tx.pure.u64(paymentAmount + 1_000_000),
+  ]);
 
   // Buy NO shares using LMSR
   if (!TREASURY_ID) {
@@ -500,9 +518,9 @@ async function testBuyNo(marketId: string): Promise<void> {
   }
 
   console.log(
-    `   💰 Cost: ${
-      Number(cost) / 1_000_000_000
-    } SUI (payment amount: ${paymentAmount / 1e9} SUI)`
+    `   💰 Cost: ${Number(cost) / 1_000_000_000} SUI (payment amount: ${
+      paymentAmount / 1e9
+    } SUI)`
   );
   console.log(`   ✅ NO shares purchased`);
   console.log(
@@ -627,6 +645,9 @@ async function testRequestResolution(marketId: string): Promise<void> {
     try {
       const tx = new Transaction();
 
+      // Set explicit gas payment to avoid lock conflicts
+      await setGasPayment(suiClient, tx);
+
       // Clock object ID is 0x6 (well-known shared object in Sui)
       const CLOCK_OBJECT_ID = "0x6";
       // Request resolution (anyone can request after resolve time)
@@ -721,7 +742,9 @@ async function testResolveMarket(marketId: string): Promise<void> {
   console.log(`   🔑 Using Oracle capability: ${oracleCapId}`);
 
   // Add delay to ensure market object version is stable after request_resolution
-  console.log("   ⏳ Waiting 2 seconds for market object version to stabilize after resolution request...");
+  console.log(
+    "   ⏳ Waiting 2 seconds for market object version to stabilize after resolution request..."
+  );
   await new Promise((resolve) => setTimeout(resolve, 2000));
 
   // Resolve market as YES (outcome = 0 for YES, 1 for NO)
@@ -741,6 +764,9 @@ async function testResolveMarket(marketId: string): Promise<void> {
       });
 
       const tx = new Transaction();
+
+      // Set explicit gas payment to avoid lock conflicts
+      await setGasPayment(suiClient, tx);
 
       // Clock object ID is 0x6 (well-known shared object in Sui)
       const CLOCK_OBJECT_ID = "0x6";
@@ -913,6 +939,9 @@ async function testRedeemWinnings(marketId: string): Promise<void> {
 
   const tx = new Transaction();
 
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   // Redeem YES shares (since market resolved to YES)
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::redeem`,
@@ -988,6 +1017,9 @@ async function testEarlyResolution(): Promise<void> {
   // Step 1: Create a new market with future resolve_time (so early resolution is possible)
   console.log("   📝 Creating market for early resolution test...");
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
 
   const statement = "Early Resolution Test: Market will resolve early";
   const now = Date.now();
@@ -1101,6 +1133,9 @@ async function testEarlyResolution(): Promise<void> {
   // Step 3: Request early resolution
   console.log("   🎯 Requesting early resolution...");
   const requestTx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, requestTx);
 
   // Clock object ID is 0x6 (well-known shared object in Sui)
   const CLOCK_OBJECT_ID = "0x6";
@@ -1618,11 +1653,13 @@ async function runE2ETests() {
       }
 
       await testRequestResolution(marketId);
-      
+
       // Add delay after requesting resolution to allow object versions to stabilize
-      console.log("⏳ Waiting 2 seconds after resolution request for object versions to stabilize...");
+      console.log(
+        "⏳ Waiting 2 seconds after resolution request for object versions to stabilize..."
+      );
       await new Promise((resolve) => setTimeout(resolve, 2000));
-      
+
       // Test 6: Resolve market (oracle action)
       await testResolveMarket(marketId);
       // Test 7: Redeem winnings

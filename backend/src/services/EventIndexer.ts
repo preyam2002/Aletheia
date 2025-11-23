@@ -17,6 +17,7 @@ import {
   handleCommentUpvotedEvents,
   handleAccessPurchasedEvents,
   handleCommentDeletedEvents,
+  handleCommentEditedEvents,
   handleSealedMarketCreatedEvents,
   handleSealedTradeExecutedEvents,
   handleSealedMarketResolvedEvents,
@@ -150,6 +151,13 @@ export class EventIndexer {
           MoveEventType: `${packageId}::encrypted_comments::CommentDeleted`,
         },
         handler: handleCommentDeletedEvents,
+      },
+      {
+        type: `${packageId}::encrypted_comments::CommentEdited`,
+        filter: {
+          MoveEventType: `${packageId}::encrypted_comments::CommentEdited`,
+        },
+        handler: handleCommentEditedEvents,
       },
       // Sealed LMSR market events (privacy-preserving markets)
       {

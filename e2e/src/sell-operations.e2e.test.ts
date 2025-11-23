@@ -18,6 +18,7 @@ import {
   getBalance,
   extractMarketId,
   getMarket,
+  setGasPayment,
 } from "./utils/test-helpers";
 import { getMarketState, calculateLMSRProbability } from "./utils/market-helpers";
 import {
@@ -68,6 +69,10 @@ async function createMarket(): Promise<{ marketId: string; statement: string }> 
   console.log("📝 Step 1: Creating market...");
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const statement = `Sell Operations Test ${Date.now()}`;
   const now = Date.now();
   const closeTime = now + 60 * 60 * 1000; // 1 hour from now
@@ -118,6 +123,10 @@ async function buyYesShares(marketId: string, quantity: number): Promise<void> {
   console.log(`💰 Step 2: Buying ${quantity} YES shares...`);
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(20_000_000)]); // 0.02 SUI
 
   tx.moveCall({
@@ -164,6 +173,10 @@ async function sellYesShares(marketId: string, quantity: number): Promise<void> 
   const balanceBefore = await getBalance(suiClient, testAddress);
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     // Clock object ID is 0x6 (well-known shared object in Sui)
     const CLOCK_OBJECT_ID = "0x6";
@@ -208,6 +221,10 @@ async function buyNoShares(marketId: string, quantity: number): Promise<void> {
   console.log(`💰 Step 4: Buying ${quantity} NO shares...`);
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(20_000_000)]); // 0.02 SUI
 
   tx.moveCall({
@@ -243,6 +260,10 @@ async function sellNoShares(marketId: string, quantity: number): Promise<void> {
   console.log(`💸 Step 5: Selling ${quantity} NO shares back...`);
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     // Clock object ID is 0x6 (well-known shared object in Sui)
     const CLOCK_OBJECT_ID = "0x6";
@@ -297,6 +318,10 @@ async function testSellInsufficientShares(marketId: string): Promise<void> {
 
   try {
     const tx = new Transaction();
+    
+    // Set explicit gas payment to avoid lock conflicts
+    await setGasPayment(suiClient, tx);
+    
     tx.moveCall({
       // Clock object ID is 0x6 (well-known shared object in Sui)
       const CLOCK_OBJECT_ID = "0x6";

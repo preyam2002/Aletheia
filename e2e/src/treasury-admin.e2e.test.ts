@@ -13,7 +13,7 @@ import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
-import { waitForTransaction, getBalance, extractMarketId } from "./utils/test-helpers";
+import { waitForTransaction, getBalance, extractMarketId, setGasPayment } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -112,6 +112,10 @@ async function createMarketForFees(): Promise<string> {
   console.log("📝 Step 2: Creating market to generate fees...");
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const statement = `Treasury Test Market ${Date.now()}`;
   const now = Date.now();
   const closeTime = now + 60 * 60 * 1000;
@@ -162,6 +166,10 @@ async function generateFees(marketId: string): Promise<void> {
   console.log("💰 Step 3: Generating fees through trading...");
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(20_000_000)]);
 
   // Clock object ID is 0x6 (well-known shared object in Sui)
@@ -209,6 +217,10 @@ async function withdrawFees(adminCapId: string, amount: bigint): Promise<void> {
   const balanceBefore = await getBalance(suiClient, testAddress);
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     target: `${PACKAGE_ID}::protocol_treasury::withdraw_fees`,
     arguments: [
@@ -263,6 +275,10 @@ async function withdrawAllFees(adminCapId: string): Promise<void> {
   const balanceBefore = await getBalance(suiClient, testAddress);
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     target: `${PACKAGE_ID}::protocol_treasury::withdraw_all_fees`,
     arguments: [tx.object(TREASURY_ID), tx.object(adminCapId)],
@@ -299,6 +315,10 @@ async function updateTreasuryAdmin(adminCapId: string): Promise<void> {
   const newAdminAddress = newAdminKeypair.toSuiAddress();
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     target: `${PACKAGE_ID}::protocol_treasury::update_admin`,
     arguments: [

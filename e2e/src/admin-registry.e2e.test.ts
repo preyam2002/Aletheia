@@ -12,7 +12,7 @@ import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
-import { waitForTransaction } from "./utils/test-helpers";
+import { waitForTransaction, setGasPayment } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -97,6 +97,10 @@ async function addAdmin(registryId: string, newAdminAddress: string): Promise<vo
   console.log(`👤 Step 2: Adding new admin: ${newAdminAddress.slice(0, 10)}...`);
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     target: `${PACKAGE_ID}::admin::add_admin`,
     arguments: [
@@ -165,6 +169,10 @@ async function removeAdmin(
   );
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     target: `${PACKAGE_ID}::admin::remove_admin`,
     arguments: [
@@ -211,6 +219,10 @@ async function testUnauthorizedAddAdmin(
   const newAdminAddress = nonAdminKeypair.toSuiAddress(); // Real address from keypair
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     target: `${PACKAGE_ID}::admin::add_admin`,
     arguments: [

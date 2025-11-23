@@ -1269,6 +1269,16 @@ interface CommentDeletedEvent {
   author: string;
 }
 
+interface CommentEditedEvent {
+  comment_id: string;
+  market_id: string;
+  author: string;
+  unencrypted_walrus_cid: string;
+  preview_walrus_cid: string;
+  walrus_cid: string;
+  edited_at: number;
+}
+
 // Comment event handlers
 export async function handleCommentPostedEvents(
   events: SuiEvent[],
@@ -1428,6 +1438,98 @@ export async function handleCommentDeletedEvents(
       console.error("❌ Error handling CommentDeleted event:");
       if (error instanceof Error) {
         console.error(`   Error: ${error.message}`);
+      } else {
+        console.error(`   Error: ${JSON.stringify(error)}`);
+      }
+    }
+  }
+}
+
+export async function handleCommentEditedEvents(
+  events: SuiEvent[],
+  _client: SuiClient
+): Promise<void> {
+  if (events.length === 0) {
+    return;
+  }
+
+  console.log(`✏️ Processing ${events.length} CommentEdited event(s)`);
+
+  for (const event of events) {
+    try {
+      if (!event.parsedJson) {
+        console.error(`❌ CommentEdited event has no parsedJson field`);
+        console.error(`   Event type: ${event.type}`);
+        console.error(`   Event data:`, JSON.stringify(event, null, 2));
+        continue;
+      }
+
+      const parsedEvent = event.parsedJson as CommentEditedEvent;
+
+      // Handle ID types - they might be strings or objects with an 'id' field
+      const commentId =
+        typeof parsedEvent.comment_id === "string"
+          ? parsedEvent.comment_id
+          : (parsedEvent.comment_id as any)?.id ||
+            String(parsedEvent.comment_id);
+
+      const marketId =
+        typeof parsedEvent.market_id === "string"
+          ? parsedEvent.market_id
+          : (parsedEvent.market_id as any)?.id || String(parsedEvent.market_id);
+
+      console.log(`✏️ CommentEdited event:`, {
+        comment_id: commentId,
+        market_id: marketId,
+        author: parsedEvent.author,
+        unencrypted_walrus_cid: parsedEvent.unencrypted_walrus_cid,
+        walrus_cid: parsedEvent.walrus_cid,
+        edited_at: parsedEvent.edited_at,
+        raw_parsedJson: parsedEvent,
+      });
+
+      // Find the existing comment
+      const existingComment = await Comment.findOne({
+        commentId: commentId,
+      });
+
+      if (!existingComment) {
+        console.warn(
+          `⚠️ CommentEdited event for non-existent comment: ${commentId}`
+        );
+        console.warn(
+          `   This might happen if the comment was created before indexing started.`
+        );
+        console.warn(
+          `   Consider creating the comment or ignoring this event.`
+        );
+        continue;
+      }
+
+      // Update comment with new CIDs
+      await Comment.updateOne(
+        { commentId: commentId },
+        {
+          $set: {
+            unencrypted_walrus_cid: parsedEvent.unencrypted_walrus_cid,
+            preview_walrus_cid: parsedEvent.preview_walrus_cid,
+            walrusCid: parsedEvent.walrus_cid,
+            // Optionally update timestamp to edited_at if you want to track last edit time
+            // timestamp: parsedEvent.edited_at,
+          },
+        }
+      );
+
+      console.log(`✅ Comment updated: ${commentId}`);
+    } catch (error) {
+      console.error("❌ Error handling CommentEdited event:");
+      console.error(
+        `   Event data:`,
+        JSON.stringify(event.parsedJson, null, 2)
+      );
+      if (error instanceof Error) {
+        console.error(`   Error: ${error.message}`);
+        console.error(`   Stack: ${error.stack}`);
       } else {
         console.error(`   Error: ${JSON.stringify(error)}`);
       }

@@ -18,6 +18,7 @@ import dotenv from "dotenv";
 import {
   waitForTransaction,
   extractMarketId,
+  setGasPayment,
 } from "./utils/test-helpers";
 import {
   waitForIndexing,
@@ -102,6 +103,10 @@ async function testMarketsAPI(): Promise<string> {
 
   // Create a market
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const statement = `API Test Market ${Date.now()}`;
   const now = Date.now();
   const closeTime = now + 60 * 60 * 1000;
@@ -481,6 +486,10 @@ async function testResolveMarket(marketId: string): Promise<void> {
   // First request resolution
   try {
     const requestTx = new Transaction();
+    
+    // Set explicit gas payment to avoid lock conflicts
+    await setGasPayment(suiClient, requestTx);
+    
     const CLOCK_OBJECT_ID = "0x6";
     requestTx.moveCall({
       target: `${PACKAGE_ID}::lmsr_market::request_resolution`,
@@ -521,6 +530,10 @@ async function testResolveMarket(marketId: string): Promise<void> {
 
     // Now resolve the market
     const resolveTx = new Transaction();
+    
+    // Set explicit gas payment to avoid lock conflicts
+    await setGasPayment(suiClient, resolveTx);
+    
     const outcome = true; // Resolve as YES
     resolveTx.moveCall({
       target: `${PACKAGE_ID}::lmsr_market::resolve_market`,

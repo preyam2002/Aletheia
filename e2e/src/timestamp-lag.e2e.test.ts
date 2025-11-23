@@ -24,6 +24,7 @@ import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
 import { uploadToWalrus } from "./utils/walrus-helper";
+import { setGasPayment } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -141,6 +142,10 @@ async function createMarketWithNearResolveTime(
 
   // Create market
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const liquidityParam = 1_000_000; // 0.001 SUI
   const initialFunding = 10_000_000n; // 0.01 SUI
 
@@ -252,6 +257,10 @@ async function requestResolutionWithRetries(
 
     try {
       const tx = new Transaction();
+      
+      // Set explicit gas payment to avoid lock conflicts
+      await setGasPayment(suiClient, tx);
+      
       tx.moveCall({
         // Clock object ID is 0x6 (well-known shared object in Sui)
         const CLOCK_OBJECT_ID = "0x6";

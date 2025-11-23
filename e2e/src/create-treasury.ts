@@ -10,6 +10,7 @@ import { fromHex } from '@mysten/sui/utils';
 import dotenv from 'dotenv';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
+import { setGasPayment } from './utils/test-helpers';
 
 dotenv.config({ path: join(process.cwd(), '.env') });
 
@@ -65,6 +66,9 @@ async function createTreasury(): Promise<string> {
   console.log(`Caller: ${address}\n`);
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
   
   // Call create_treasury_with_coins function
   tx.moveCall({

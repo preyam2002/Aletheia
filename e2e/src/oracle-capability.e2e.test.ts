@@ -12,7 +12,11 @@ import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
-import { waitForTransaction, extractMarketId } from "./utils/test-helpers";
+import {
+  waitForTransaction,
+  extractMarketId,
+  setGasPayment,
+} from "./utils/test-helpers";
 import {
   createOracleCapabilityTx,
   transferOracleCapabilityTx,
@@ -80,10 +84,17 @@ async function createNewOracleCapability(
   newOracleAddress: string
 ): Promise<string> {
   console.log(
-    `👤 Step 2: Creating new oracle capability for ${newOracleAddress.slice(0, 10)}...`
+    `👤 Step 2: Creating new oracle capability for ${newOracleAddress.slice(
+      0,
+      10
+    )}...`
   );
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   createOracleCapabilityTx(tx, PACKAGE_ID, existingCapId, newOracleAddress);
 
   const result = await suiClient.signAndExecuteTransaction({
@@ -141,6 +152,10 @@ async function transferCapability(
   );
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   transferOracleCapabilityTx(tx, PACKAGE_ID, capId, newAddress);
 
   const result = await suiClient.signAndExecuteTransaction({
@@ -170,6 +185,10 @@ async function createMarket(): Promise<string> {
   console.log("📝 Step 4: Creating market for resolution test...");
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   const statement = `Oracle Capability Test ${Date.now()}`;
   const now = Date.now();
   const closeTime = now + 60 * 60 * 1000;
@@ -223,6 +242,10 @@ async function resolveMarketWithCapability(
   console.log("⚖️  Step 5: Resolving market with oracle capability...");
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   resolveMarketTx(tx, PACKAGE_ID, marketId, 0, capId); // Resolve to YES (0)
 
   const result = await suiClient.signAndExecuteTransaction({
@@ -263,6 +286,10 @@ async function testUnauthorizedResolution(
   const unauthorizedKeypair = new Ed25519Keypair();
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   resolveMarketTx(tx, PACKAGE_ID, marketId, 1, unauthorizedCapId); // Try to resolve to NO
 
   try {
@@ -341,4 +368,3 @@ runOracleCapabilityTests().catch((error) => {
 });
 
 export { runOracleCapabilityTests };
-

@@ -51,6 +51,10 @@ async function tryRedeem(marketId: string) {
   
   try {
     const tx = new Transaction();
+    
+    // Set explicit gas payment to avoid lock conflicts
+    await setGasPayment(suiClient, tx);
+    
     tx.setGasBudget(100_000_000);
     tx.moveCall({
       target: `${PACKAGE_ID}::lmsr_market::redeem`,

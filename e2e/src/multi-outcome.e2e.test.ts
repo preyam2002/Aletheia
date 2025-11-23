@@ -16,6 +16,7 @@ import dotenv from "dotenv";
 import {
   waitForTransaction,
   extractMarketId,
+  setGasPayment,
 } from "./utils/test-helpers";
 import { getMarketState } from "./utils/market-helpers";
 import {
@@ -64,6 +65,10 @@ async function create3OutcomeMarket(): Promise<string> {
   console.log("📝 Step 1: Creating 3-outcome market...");
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   const statement = `3-Outcome Test: Which team will win? ${Date.now()}`;
   const outcomes = ["Team A", "Team B", "Draw"];
   const now = Date.now();
@@ -119,10 +124,16 @@ async function buySharesForOutcomes(
   quantity: number
 ): Promise<void> {
   console.log(
-    `💰 Step 2.${outcomeIndex + 1}: Buying ${quantity} shares for outcome ${outcomeIndex}...`
+    `💰 Step 2.${
+      outcomeIndex + 1
+    }: Buying ${quantity} shares for outcome ${outcomeIndex}...`
   );
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(20_000_000)]);
 
   // Clock object ID is 0x6 (well-known shared object in Sui)
@@ -184,7 +195,9 @@ async function verifyAllProbabilities(marketId: string): Promise<void> {
     // Calculate probabilities manually (LMSR formula)
     // In production, you'd call get_probability for each outcome
     console.log(`   Outcomes: ${state.outcomes.join(", ")}`);
-    console.log(`   Note: Probabilities calculated by LMSR based on shares sold\n`);
+    console.log(
+      `   Note: Probabilities calculated by LMSR based on shares sold\n`
+    );
   }
 }
 
@@ -195,9 +208,7 @@ async function resolveMarket(
   marketId: string,
   winningOutcome: number
 ): Promise<void> {
-  console.log(
-    `⚖️  Step 4: Resolving market to outcome ${winningOutcome}...`
-  );
+  console.log(`⚖️  Step 4: Resolving market to outcome ${winningOutcome}...`);
 
   if (!ORACLE_CAP_ID) {
     console.log("   ⚠️  ORACLE_CAP_ID not set - skipping resolution");
@@ -205,6 +216,10 @@ async function resolveMarket(
   }
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   // Clock object ID is 0x6 (well-known shared object in Sui)
   const CLOCK_OBJECT_ID = "0x6";
   tx.moveCall({
@@ -250,6 +265,10 @@ async function redeemWinnings(marketId: string): Promise<void> {
   );
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::redeem`,
     arguments: [tx.object(marketId)],
@@ -276,9 +295,7 @@ async function redeemWinnings(marketId: string): Promise<void> {
   );
 
   const winnings = balanceAfterTotal - balanceBeforeTotal;
-  console.log(
-    `   💰 Winnings: ${Number(winnings) / 1_000_000_000} SUI\n`
-  );
+  console.log(`   💰 Winnings: ${Number(winnings) / 1_000_000_000} SUI\n`);
 }
 
 /**
@@ -288,6 +305,10 @@ async function create5OutcomeMarket(): Promise<string> {
   console.log("📝 Step 6: Creating 5-outcome market...");
 
   const tx = new Transaction();
+
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+
   const statement = `5-Outcome Test: Price prediction ${Date.now()}`;
   const outcomes = ["$0-10", "$10-20", "$20-30", "$30-40", "$40+"];
   const now = Date.now();
@@ -387,7 +408,10 @@ async function runMultiOutcomeTests() {
       console.log("🌐 Verifying 3-outcome market in API...");
       const market3Exists = await verifyMarketInAPI(market3Id);
       if (market3Exists) {
-        const market3 = await getMarketFromAPI(market3Id) as { statement?: string; outcomeCount?: number } | null;
+        const market3 = (await getMarketFromAPI(market3Id)) as {
+          statement?: string;
+          outcomeCount?: number;
+        } | null;
         console.log(`   ✅ Market found: ${market3?.statement || "N/A"}`);
         console.log(`   📊 Outcome count: ${market3?.outcomeCount || "N/A"}`);
         const trades3 = await getMarketTradesFromAPI(market3Id);
@@ -398,7 +422,10 @@ async function runMultiOutcomeTests() {
       console.log("🌐 Verifying 5-outcome market in API...");
       const market5Exists = await verifyMarketInAPI(market5Id);
       if (market5Exists) {
-        const market5 = await getMarketFromAPI(market5Id) as { statement?: string; outcomeCount?: number } | null;
+        const market5 = (await getMarketFromAPI(market5Id)) as {
+          statement?: string;
+          outcomeCount?: number;
+        } | null;
         console.log(`   ✅ Market found: ${market5?.statement || "N/A"}`);
         console.log(`   📊 Outcome count: ${market5?.outcomeCount || "N/A"}`);
         const trades5 = await getMarketTradesFromAPI(market5Id);
@@ -428,4 +455,3 @@ runMultiOutcomeTests().catch((error) => {
 });
 
 export { runMultiOutcomeTests };
-

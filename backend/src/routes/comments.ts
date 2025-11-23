@@ -1,7 +1,10 @@
 import express, { Request, Response } from "express";
 import { SuiClient } from "@mysten/sui/client";
 import Comment from "../models/Comment";
-import { handleCommentPostedEvents } from "../services/eventHandlers";
+import {
+  handleCommentPostedEvents,
+  handleCommentEditedEvents,
+} from "../services/eventHandlers";
 
 const router = express.Router();
 
@@ -166,8 +169,8 @@ router.post("/process-tx/:txDigest", async (req: Request, res: Response) => {
 
     console.log(`📋 Found ${tx.events.length} event(s) in transaction`);
 
-    // Filter for CommentPosted events
-    const commentEvents = tx.events.filter((event: any) => {
+    // Filter for comment-related events (CommentPosted, CommentEdited, etc.)
+    const commentPostedEvents = tx.events.filter((event: any) => {
       const eventType = event.type || "";
       return (
         eventType.includes("CommentPosted") ||
@@ -175,10 +178,21 @@ router.post("/process-tx/:txDigest", async (req: Request, res: Response) => {
       );
     });
 
-    if (commentEvents.length === 0) {
+    const commentEditedEvents = tx.events.filter((event: any) => {
+      const eventType = event.type || "";
+      return (
+        eventType.includes("CommentEdited") ||
+        eventType.includes("encrypted_comments::CommentEdited")
+      );
+    });
+
+    const totalCommentEvents =
+      commentPostedEvents.length + commentEditedEvents.length;
+
+    if (totalCommentEvents === 0) {
       return res.json({
         success: false,
-        message: "No CommentPosted events found in transaction",
+        message: "No comment events found in transaction",
         allEvents: tx.events.map((e: any) => ({
           type: e.type,
           parsedJson: e.parsedJson,
@@ -186,14 +200,24 @@ router.post("/process-tx/:txDigest", async (req: Request, res: Response) => {
       });
     }
 
-    console.log(`📝 Found ${commentEvents.length} CommentPosted event(s)`);
+    console.log(
+      `📝 Found ${commentPostedEvents.length} CommentPosted event(s)`
+    );
+    console.log(
+      `✏️ Found ${commentEditedEvents.length} CommentEdited event(s)`
+    );
 
-    // Process the events using the handler
-    await handleCommentPostedEvents(commentEvents, client);
+    // Process the events using the handlers
+    if (commentPostedEvents.length > 0) {
+      await handleCommentPostedEvents(commentPostedEvents, client);
+    }
+    if (commentEditedEvents.length > 0) {
+      await handleCommentEditedEvents(commentEditedEvents, client);
+    }
 
-    // Check if comments were created
+    // Check if comments were created/updated
     const processedComments = [];
-    for (const event of commentEvents) {
+    for (const event of [...commentPostedEvents, ...commentEditedEvents]) {
       const parsedEvent = event.parsedJson as any;
       if (parsedEvent?.comment_id) {
         const comment = await Comment.findOne({
@@ -211,14 +235,18 @@ router.post("/process-tx/:txDigest", async (req: Request, res: Response) => {
 
     res.json({
       success: true,
-      message: `Processed ${commentEvents.length} CommentPosted event(s)`,
-      eventsProcessed: commentEvents.length,
+      message: `Processed ${totalCommentEvents} comment event(s) (${commentPostedEvents.length} posted, ${commentEditedEvents.length} edited)`,
+      eventsProcessed: totalCommentEvents,
+      commentsPosted: commentPostedEvents.length,
+      commentsEdited: commentEditedEvents.length,
       commentsIndexed: processedComments.length,
       comments: processedComments,
-      eventDetails: commentEvents.map((e: any) => ({
-        type: e.type,
-        parsedJson: e.parsedJson,
-      })),
+      eventDetails: [...commentPostedEvents, ...commentEditedEvents].map(
+        (e: any) => ({
+          type: e.type,
+          parsedJson: e.parsedJson,
+        })
+      ),
     });
   } catch (error) {
     console.error("Error processing transaction:", error);
@@ -230,19 +258,24 @@ router.post("/process-tx/:txDigest", async (req: Request, res: Response) => {
 });
 
 // Get purchaser count for a comment
-router.get("/purchasers-count/:commentId", async (req: Request, res: Response) => {
-  try {
-    const commentId = parseInt(req.params.commentId);
-    const comment = await Comment.findOne({ commentId }).lean();
-    if (!comment) {
-      return res.status(404).json({ error: "Comment not found" });
+router.get(
+  "/purchasers-count/:commentId",
+  async (req: Request, res: Response) => {
+    try {
+      const commentId = parseInt(req.params.commentId);
+      const comment = await Comment.findOne({ commentId }).lean();
+      if (!comment) {
+        return res.status(404).json({ error: "Comment not found" });
+      }
+      const count = Array.isArray(comment.purchasers)
+        ? comment.purchasers.length
+        : 0;
+      res.json({ commentId, purchasersCount: count });
+    } catch (error) {
+      console.error("Error fetching purchasers count:", error);
+      res.status(500).json({ error: "Failed to fetch purchasers count" });
     }
-    const count = Array.isArray(comment.purchasers) ? comment.purchasers.length : 0;
-    res.json({ commentId, purchasersCount: count });
-  } catch (error) {
-    console.error("Error fetching purchasers count:", error);
-    res.status(500).json({ error: "Failed to fetch purchasers count" });
   }
-});
+);
 
 export default router;

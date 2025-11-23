@@ -17,6 +17,7 @@ import {
   waitForTransaction,
   extractMarketId,
   getBalance,
+  setGasPayment,
 } from "./utils/test-helpers";
 import {
   waitForIndexing,
@@ -191,6 +192,10 @@ async function createMarket(): Promise<string> {
   console.log("📝 Step 1: Creating prediction market...");
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const statement = `P&L Validation Test ${Date.now()}`;
   const now = Date.now();
   const closeTime = now + 60 * 60 * 1000;
@@ -416,6 +421,10 @@ async function executeTrades(
   // Trade 1: Buy YES shares (2M)
   const balanceBefore1 = await getBalance(suiClient, testAddress);
   const tx1 = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx1);
+  
   const payment1 = 10_000_000; // 10M MIST = 0.01 SUI
   const [paymentCoin1] = tx1.splitCoins(tx1.gas, [tx1.pure.u64(payment1)]);
 
@@ -458,6 +467,10 @@ async function executeTrades(
   // Trade 2: Buy NO shares (1.2M)
   const balanceBefore2 = await getBalance(suiClient, testAddress);
   const tx2 = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx2);
+  
   const payment2 = 10_000_000; // 10M MIST = 0.01 SUI
   const [paymentCoin2] = tx2.splitCoins(tx2.gas, [tx2.pure.u64(payment2)]);
 
@@ -500,6 +513,10 @@ async function executeTrades(
   // Trade 3: Buy YES shares (1M - minimum size)
   const balanceBefore3 = await getBalance(suiClient, testAddress);
   const tx3 = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx3);
+  
   const payment3 = 5_000_000; // 5M MIST = 0.005 SUI
   const [paymentCoin3] = tx3.splitCoins(tx3.gas, [tx3.pure.u64(payment3)]);
 
@@ -542,6 +559,10 @@ async function executeTrades(
   // Trade 4: Buy NO shares (1.2M - small but above minimum)
   const balanceBefore4 = await getBalance(suiClient, testAddress);
   const tx4 = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx4);
+  
   const payment4 = 5_000_000; // 5M MIST = 0.005 SUI
   const [paymentCoin4] = tx4.splitCoins(tx4.gas, [tx4.pure.u64(payment4)]);
 
@@ -584,6 +605,10 @@ async function executeTrades(
   // Trade 5: Buy YES shares (1M - small)
   const balanceBefore5 = await getBalance(suiClient, testAddress);
   const tx5 = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx5);
+  
   const payment5 = 5_000_000; // 5M MIST = 0.005 SUI
   const [paymentCoin5] = tx5.splitCoins(tx5.gas, [tx5.pure.u64(payment5)]);
 
@@ -626,6 +651,10 @@ async function executeTrades(
   // Trade 6: Buy NO shares (1.1M - small but above minimum)
   const balanceBefore6 = await getBalance(suiClient, testAddress);
   const tx6 = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx6);
+  
   const payment6 = 5_000_000; // 5M MIST = 0.005 SUI
   const [paymentCoin6] = tx6.splitCoins(tx6.gas, [tx6.pure.u64(payment6)]);
 
@@ -1238,6 +1267,10 @@ async function testBuySellScenario() {
   // Step 1: Create market
   console.log("📝 Step 1: Creating market...");
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const statement = `Buy/Sell Test ${Date.now()}`;
   const now = Date.now();
   const closeTime = now + 60 * 60 * 1000;
@@ -1297,6 +1330,10 @@ async function testBuySellScenario() {
 
     const balanceBefore = await getBalance(suiClient, testAddress);
     const buyTx = new Transaction();
+    
+    // Set explicit gas payment to avoid lock conflicts
+    await setGasPayment(suiClient, buyTx);
+    
     const paymentAmount = quantity * 2; // Provide enough payment (2x to cover cost)
     const [paymentCoin] = buyTx.splitCoins(buyTx.gas, [
       buyTx.pure.u64(paymentAmount),
@@ -1386,6 +1423,9 @@ async function testBuySellScenario() {
 
   const balanceBeforeSell = await getBalance(suiClient, testAddress);
   const sellTx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, sellTx);
 
   sellTx.moveCall({
     // Clock object ID is 0x6 (well-known shared object in Sui)

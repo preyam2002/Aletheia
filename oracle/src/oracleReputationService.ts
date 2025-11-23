@@ -3,6 +3,7 @@ import { Transaction } from "@mysten/sui/transactions";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import axios from "axios";
 import { logger } from "./utils/logger";
+import { GAS_COIN_ID } from "./utils/constants";
 
 export interface OracleReputationData {
   oracleReputationId?: string;
@@ -60,6 +61,20 @@ export class OracleReputationService {
       logger.verbose(`   Response Time: ${responseTimeMs}ms`);
 
       const tx = new Transaction();
+
+      // Set explicit gas payment to avoid lock conflicts
+      const gasCoin = await this.client.getObject({
+        id: GAS_COIN_ID,
+      });
+      if (gasCoin.data) {
+        tx.setGasPayment([
+          {
+            objectId: GAS_COIN_ID,
+            version: gasCoin.data.version,
+            digest: gasCoin.data.digest,
+          },
+        ]);
+      }
 
       // Convert confidence from 0-1 to 0-100
       const confidenceInt = Math.round(confidence * 100);

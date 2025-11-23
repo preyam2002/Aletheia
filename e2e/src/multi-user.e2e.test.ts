@@ -22,6 +22,7 @@ import { SuiClient, getFullnodeUrl } from "@mysten/sui/client";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import dotenv from "dotenv";
+import { setGasPayment } from "./utils/test-helpers";
 
 dotenv.config();
 
@@ -179,6 +180,10 @@ async function fundUser2(): Promise<number> {
 
   // Send 0.01 SUI to User 2
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]);
   tx.transferObjects([coin], tx.pure.address(user2Address));
 
@@ -232,6 +237,9 @@ async function createMarket(): Promise<{ marketId: string; gasUsed: number }> {
   }
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
 
   const statement = `E2E Test: Multi-user market ${Date.now()}`;
   const now = Date.now();
@@ -312,6 +320,10 @@ async function user1BuysYes(marketId: string): Promise<number> {
     );
   }
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
@@ -372,6 +384,10 @@ async function user2BuysNo(marketId: string): Promise<number> {
   console.log("💰 Step 4: User 2 buys NO tokens...");
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   const sharesAmount = 1_000_000; // Minimum trade quantity (0.001 SUI worth)
   const [payment] = tx.splitCoins(tx.gas, [tx.pure.u64(10_000_000)]); // 0.01 SUI
 
@@ -473,6 +489,10 @@ async function resolveMarket(marketId: string): Promise<number> {
     try {
       // Try to resolve using normal resolve_market (checks resolve_time)
       const resolveTx = new Transaction();
+      
+      // Set explicit gas payment to avoid lock conflicts
+      await setGasPayment(suiClient, resolveTx);
+      
       const outcome = true; // YES wins (index 0)
 
       // Clock object ID is 0x6 (well-known shared object in Sui)
@@ -547,6 +567,10 @@ async function user1Redeems(marketId: string): Promise<number> {
   console.log(`   Balance before: ${Number(balanceBefore) / 1e9} SUI`);
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::redeem`,
     arguments: [tx.object(marketId)],
@@ -661,6 +685,10 @@ async function reclaimLiquidity(marketId: string): Promise<number> {
   }
 
   const tx = new Transaction();
+  
+  // Set explicit gas payment to avoid lock conflicts
+  await setGasPayment(suiClient, tx);
+  
   tx.moveCall({
     target: `${PACKAGE_ID}::lmsr_market::reclaim_liquidity`,
     arguments: [tx.object(marketId)],
