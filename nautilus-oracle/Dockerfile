@@ -4,11 +4,15 @@
 # Stage 1: Build the Rust application
 FROM rust:1.75 as builder
 
-# Install build dependencies
+# Install build dependencies (including musl-tools for# Install build dependencies (including musl-tools for static linking)
 RUN apt-get update && apt-get install -y \
     pkg-config \
     libssl-dev \
+    musl-tools \
     && rm -rf /var/lib/apt/lists/*
+
+# Add musl target
+RUN rustup target add x86_64-unknown-linux-musl
 
 # Set working directory
 WORKDIR /app
@@ -17,16 +21,18 @@ WORKDIR /app
 COPY Cargo.toml rust-toolchain.toml ./
 
 # Create dummy source to cache dependencies
+# Use static linking flags to ensure no dynamic dependencies
+ENV RUSTFLAGS="-C target-feature=+crt-static"
 RUN mkdir src && \
     echo "fn main() {}" > src/main.rs && \
-    cargo build --release && \
+    cargo build --release --target x86_64-unknown-linux-musl && \
     rm -rf src
 
 # Copy actual source code
 COPY src ./src
 
-# Build the application
-RUN cargo build --release
+# Update timestamps to force rebuild and build the application statically
+RUN touch src/main.rs && cargo build --release --target x86_64-unknown-linux-musl
 
 # Stage 2: Create minimal runtime image for enclave
 FROM amazonlinux:2023
@@ -38,8 +44,12 @@ RUN yum update -y && \
     && yum clean all && \
     rm -rf /var/cache/yum
 
-# Copy the built binary from builder
-COPY --from=builder /app/target/release/nautilus-oracle /usr/local/bin/oracle
+# Copy the built binary from builder (note the musl path)
+COPY --from=builder /app/target/x86_64-unknown-linux-musl/release/nautilus-oracle /usr/local/bin/oracle
+
+# Copy init script (for proper enclave initialization)
+COPY run.sh /run.sh
+RUN chmod +x /run.sh
 
 # Accept build arguments for environment variables
 ARG OPENAI_API_KEY
@@ -70,5 +80,6 @@ ENV ORACLE_CAP_ID=${ORACLE_CAP_ID}
 # Expose port for HTTP server
 EXPOSE 3000
 
-# Run the oracle via startup script (which has env vars baked in)
-CMD ["/usr/local/bin/start-oracle.sh"]
+# Use init script (matches Nautilus framework pattern)
+# The init script sets up networking and VSOCK forwarding before starting the server
+CMD ["/run.sh"]

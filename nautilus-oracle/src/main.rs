@@ -109,11 +109,9 @@ async fn main() -> Result<()> {
         }
     }
 
-    // 4. Prevent immediate exit to allow log extraction/inspection
-    println!("🛑 Process finished. Sleeping for 1 hour to allow log inspection...");
-    loop {
-        std::thread::sleep(std::time::Duration::from_secs(60));
-    }
+    // Server should never reach here - if it does, there's an error
+    eprintln!("❌ Server exited unexpectedly");
+    Err(anyhow::anyhow!("Server exited unexpectedly"))
 }
 
 /// Health check endpoint - verifies enclave can reach external APIs
