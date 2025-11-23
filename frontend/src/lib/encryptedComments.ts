@@ -6,7 +6,7 @@
  * 2. Users pay one-time fee to access
  * 3. SEAL key servers verify on-chain payment before allowing decryption
  */
-
+import { fromHex } from "@mysten/bcs";
 import { SuiClient } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
 import { getOrCreateSessionKey } from "./sessionKeyStorage";
@@ -24,6 +24,9 @@ const WALRUS_AGGREGATOR =
 const NETWORK = (process.env.NEXT_PUBLIC_SUI_NETWORK || "testnet") as
   | "testnet"
   | "mainnet";
+const NETWORK_URL =
+  process.env.NEXT_PUBLIC_SUI_NETWORK_URL ||
+  "https://fullnode.testnet.sui.io:443";
 
 interface EncryptedCommentData {
   encryptedObject: Uint8Array; // SEAL encrypted data
@@ -33,6 +36,8 @@ interface EncryptedCommentData {
 }
 
 // ===== Helper Functions =====
+
+export const SUI_CLIENT = new SuiClient({ url: NETWORK_URL });
 
 function hexToBytes(hex: string): Uint8Array {
   if (hex.startsWith("0x")) hex = hex.slice(2);
@@ -220,8 +225,14 @@ export async function encryptComment(
       packageId: PACKAGE_ID,
       id: registryId, // Use registry ID (hex string) - exists before encryption
       data: plaintextBytes,
-      aad,
     });
+    // const result = await sealClient.encrypt({
+    //   threshold,
+    //   packageId: PACKAGE_ID,
+    //   id: registryId, // Use registry ID (hex string) - exists before encryption
+    //   data: plaintextBytes,
+    //   aad,
+    // });
 
     return {
       encryptedObject: result.encryptedObject,
@@ -360,6 +371,42 @@ export async function postEncryptedComment(
   };
 }
 
+function sealApproveTx(
+  conversationIdBytes: number[],
+  conversationId: string,
+  tx = new Transaction()
+): Transaction {
+  tx.moveCall({
+    package: PACKAGE_ID,
+    module: "encrypted_comments",
+    function: "seal_approve",
+    arguments: [
+      tx.pure.vector("u8", conversationIdBytes),
+      tx.object(conversationId),
+    ],
+  });
+
+  return tx;
+}
+export async function getTransactionBytes(
+  conversationId: string,
+  network: "testnet" | "mainnet" = "testnet"
+): Promise<Uint8Array> {
+  try {
+    const tx = new Transaction();
+    const conversationIdBytes = Array.from(
+      fromHex(conversationId.replace("0x", ""))
+    );
+    sealApproveTx(conversationIdBytes, conversationId, tx);
+    const result = await tx.build({
+      client: SUI_CLIENT,
+      onlyTransactionKind: true,
+    });
+    return result;
+  } catch (error) {
+    throw new Error(`Failed to create transaction bytes: ${error}`);
+  }
+}
 // ===== Decryption =====
 
 /**
@@ -474,7 +521,7 @@ export async function decryptComment(
     const tx = new Transaction();
 
     // Call seal_approve() - use COMMENT_REGISTRY_ID (which matches what was used during encryption)
-    // The id parameter format: [32 bytes package ID][32 bytes registry ID]
+    // The id parameter format: [32 bytes package ID][32 bytes registry ID] = 64 bytes total
     const fullSealId = new Uint8Array(64);
     fullSealId.set(packageIdBytes, 0);
     fullSealId.set(registryIdBytes, 32);

@@ -528,9 +528,13 @@ export function CommentSection({ marketId }: CommentSectionProps) {
     return "just now";
   };
 
-  const topLevelComments = comments.filter((c) => !c.parentId);
+  const topLevelComments = comments
+    .filter((c) => !c.parentId)
+    .sort((a, b) => a.timestamp - b.timestamp); // Sort earliest to latest
   const getReplies = (parentId: string) =>
-    comments.filter((c) => c.parentId === parentId);
+    comments
+      .filter((c) => c.parentId === parentId)
+      .sort((a, b) => a.timestamp - b.timestamp); // Sort replies earliest to latest
 
   if (loading) {
     return (
