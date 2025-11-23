@@ -15,10 +15,18 @@ if command -v ip >/dev/null 2>&1; then
 elif command -v busybox >/dev/null 2>&1; then
     busybox ip addr add 127.0.0.1/32 dev lo 2>/dev/null || true
     busybox ip link set dev lo up 2>/dev/null || true
+else
+    echo "⚠️  Warning: neither 'ip' nor 'busybox' found. Loopback interface may be down!"
 fi
 
 # Setup /etc/hosts
 echo "127.0.0.1 localhost" > /etc/hosts 2>/dev/null || true
+
+# Setup DNS (critical for external connectivity)
+# Use parent instance's DNS or public DNS
+echo "nameserver 8.8.8.8" > /etc/resolv.conf 2>/dev/null || true
+echo "nameserver 8.8.4.4" >> /etc/resolv.conf 2>/dev/null || true
+echo "nameserver 169.254.169.253" >> /etc/resolv.conf 2>/dev/null || true  # AWS VPC DNS
 
 # Load environment variables if they exist in start-oracle.sh (baked in by Dockerfile)
 if [ -f /usr/local/bin/start-oracle.sh ]; then

@@ -4,6 +4,8 @@
 
 # Build the Docker image
 build:
+	@if [ -z "$${OPENAI_API_KEY}" ]; then echo "❌ Error: OPENAI_API_KEY is not set"; exit 1; fi
+	@if [ -z "$${SUI_RPC_URL}" ]; then echo "❌ Error: SUI_RPC_URL is not set"; exit 1; fi
 	docker build \
 		--build-arg OPENAI_API_KEY="$${OPENAI_API_KEY}" \
 		--build-arg WALRUS_AGGREGATOR_URL="$${WALRUS_AGGREGATOR_URL}" \

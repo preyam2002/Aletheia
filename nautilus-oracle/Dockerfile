@@ -42,6 +42,7 @@ RUN yum update -y && \
     yum install -y \
     ca-certificates \
     socat \
+    iproute \
     && yum clean all && \
     rm -rf /var/cache/yum
 
