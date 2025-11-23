@@ -1,0 +1,8 @@
+target/
+Cargo.lock
+.env
+*.eif
+build-output.txt
+pcr-values.json
+*.pem
+deploy-config.sh

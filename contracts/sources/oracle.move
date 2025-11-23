@@ -1,9 +1,11 @@
 /// Oracle Module
 /// Provides oracle capabilities for market resolution
 /// Centralized oracle management for all market types
+/// Supports both traditional oracle and AWS Nitro Enclave attestation-based resolution
 module aletheia::oracle;
 
 use sui::event;
+use std::option::{Self, Option};
 
 // Error codes
 const ENotOracle: u64 = 1;
@@ -13,6 +15,10 @@ const ENotOracle: u64 = 1;
 public struct OracleCapability has key, store {
     id: UID,
     oracle_address: address,
+    /// Optional: Reference to Nautilus enclave registry for attestation-based resolution
+    enclave_registry_id: Option<ID>,
+    /// Whether this oracle requires attestation verification
+    requires_attestation: bool,
 }
 
 /// Event when oracle capability is created
@@ -29,6 +35,8 @@ fun init(ctx: &mut TxContext) {
     let oracle_cap = OracleCapability {
         id: object::new(ctx),
         oracle_address: sender,
+        enclave_registry_id: option::none(),
+        requires_attestation: false, // Default: traditional oracle
     };
 
     let oracle_id = object::id(&oracle_cap);
@@ -52,6 +60,34 @@ public fun create_oracle_capability(
     let oracle_cap = OracleCapability {
         id: object::new(ctx),
         oracle_address: new_oracle_address,
+        enclave_registry_id: option::none(),
+        requires_attestation: false,
+    };
+
+    let oracle_id = object::id(&oracle_cap);
+
+    event::emit(OracleCreated {
+        oracle_id,
+        oracle_address: new_oracle_address,
+        timestamp: ctx.epoch_timestamp_ms(),
+    });
+
+    transfer::public_transfer(oracle_cap, new_oracle_address);
+}
+
+/// Create an attestation-enabled oracle capability
+/// This oracle requires Nautilus enclave attestation verification
+public fun create_attestation_oracle(
+    _existing_oracle: &OracleCapability,
+    new_oracle_address: address,
+    enclave_registry_id: ID,
+    ctx: &mut TxContext,
+) {
+    let oracle_cap = OracleCapability {
+        id: object::new(ctx),
+        oracle_address: new_oracle_address,
+        enclave_registry_id: option::some(enclave_registry_id),
+        requires_attestation: true,
     };
 
     let oracle_id = object::id(&oracle_cap);
@@ -83,18 +119,30 @@ public fun transfer_capability(
     transfer::public_transfer(oracle_cap, new_address);
 }
 
+/// Check if oracle requires attestation verification
+public fun requires_attestation(oracle_cap: &OracleCapability): bool {
+    oracle_cap.requires_attestation
+}
+
+/// Get enclave registry ID if attestation is required
+public fun get_enclave_registry_id(oracle_cap: &OracleCapability): Option<ID> {
+    oracle_cap.enclave_registry_id
+}
+
 // Test helpers
 #[test_only]
 public fun create_oracle_capability_for_testing(ctx: &mut TxContext): OracleCapability {
     OracleCapability {
         id: object::new(ctx),
         oracle_address: ctx.sender(),
+        enclave_registry_id: option::none(),
+        requires_attestation: false,
     }
 }
 
 #[test_only]
 public fun destroy_oracle_capability_for_testing(cap: OracleCapability) {
-    let OracleCapability { id, oracle_address: _ } = cap;
+    let OracleCapability { id, oracle_address: _, enclave_registry_id: _, requires_attestation: _ } = cap;
     object::delete(id);
 }
 
