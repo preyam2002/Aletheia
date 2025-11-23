@@ -40,7 +40,25 @@ echo "127.0.0.1 localhost" > /etc/hosts 2>/dev/null || true
 # Use parent instance's DNS or public DNS
 echo "nameserver 8.8.8.8" > /etc/resolv.conf 2>/dev/null || true
 echo "nameserver 8.8.4.4" >> /etc/resolv.conf 2>/dev/null || true
-echo "nameserver 169.254.169.253" >> /etc/resolv.conf 2>/dev/null || true  # AWS VPC DNS
+
+# --- OUTBOUND PROXY SETUP ---
+# Map external domains to local loopback IPs and forward to Host VSOCK ports
+# Host must be running setup-network-proxy.sh (listening on 8001, 8002, 8003)
+
+# 1. OpenAI (api.openai.com -> 127.0.0.2 -> VSOCK:3:8001)
+echo "127.0.0.2 api.openai.com" >> /etc/hosts
+socat TCP-LISTEN:443,bind=127.0.0.2,fork VSOCK-CONNECT:3:8001 &
+echo "Started OpenAI proxy (127.0.0.2:443 -> VSOCK:8001)"
+
+# 2. Walrus (aggregator.walrus-testnet.walrus.space -> 127.0.0.3 -> VSOCK:3:8002)
+echo "127.0.0.3 aggregator.walrus-testnet.walrus.space" >> /etc/hosts
+socat TCP-LISTEN:443,bind=127.0.0.3,fork VSOCK-CONNECT:3:8002 &
+echo "Started Walrus proxy (127.0.0.3:443 -> VSOCK:8002)"
+
+# 3. Sui (fullnode.testnet.sui.io -> 127.0.0.4 -> VSOCK:3:8003)
+echo "127.0.0.4 fullnode.testnet.sui.io" >> /etc/hosts
+socat TCP-LISTEN:443,bind=127.0.0.4,fork VSOCK-CONNECT:3:8003 &
+echo "Started Sui proxy (127.0.0.4:443 -> VSOCK:8003)"
 
 # Load environment variables if they exist in start-oracle.sh (baked in by Dockerfile)
 if [ -f /usr/local/bin/start-oracle.sh ]; then
@@ -69,3 +87,16 @@ fi
 echo "Starting oracle server..."
 exec /usr/local/bin/oracle
 
+
+
+# - {address: api.openai.com, port: 443}
+# - {address: fullnode.testnet.sui.io, port: 443}
+# - {address: aggregator.walrus-testnet.walrus.space, port: 443}
+#   - host: "api.openai.com"
+#     port: 443
+#   - host: "<SUI_RPC_HOST>"
+#     port: 443
+#   - host: "<WALRUS_RPC_HOST>"
+#     port: 443
+#   - host: "kms.eu-north-1.amazonaws.com"
+#     port: 443
