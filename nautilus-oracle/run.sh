@@ -8,15 +8,29 @@
 echo "🚀 Nautilus Oracle init script starting..."
 
 # Setup loopback networking (required for localhost)
-# Try multiple methods for compatibility
+# Try multiple methods for compatibility - this is CRITICAL
+echo "Setting up loopback interface..."
 if command -v ip >/dev/null 2>&1; then
-    ip addr add 127.0.0.1/32 dev lo 2>/dev/null || true
-    ip link set dev lo up 2>/dev/null || true
+    ip link set dev lo up 2>&1 || true
+    sleep 1
+    ip addr add 127.0.0.1/8 dev lo 2>&1 || true
+    ip link set dev lo up 2>&1 || true
+    echo "Loopback configured with 'ip' command"
 elif command -v busybox >/dev/null 2>&1; then
-    busybox ip addr add 127.0.0.1/32 dev lo 2>/dev/null || true
-    busybox ip link set dev lo up 2>/dev/null || true
+    busybox ip link set dev lo up 2>&1 || true
+    sleep 1
+    busybox ip addr add 127.0.0.1/8 dev lo 2>&1 || true
+    busybox ip link set dev lo up 2>&1 || true
+    echo "Loopback configured with 'busybox ip' command"
 else
     echo "⚠️  Warning: neither 'ip' nor 'busybox' found. Loopback interface may be down!"
+fi
+
+# Verify loopback is up
+if ip link show lo 2>/dev/null | grep -q "UP" || busybox ip link show lo 2>/dev/null | grep -q "UP"; then
+    echo "✓ Loopback interface is UP"
+else
+    echo "⚠️  Warning: Loopback interface may not be UP"
 fi
 
 # Setup /etc/hosts
