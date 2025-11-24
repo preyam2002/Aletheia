@@ -229,7 +229,7 @@ export function ActivityFeed({ address, limit = 20 }: ActivityFeedProps) {
                     damping: 20
                   }}
                   className={`flex items-start gap-3 p-3 rounded-lg border-2 border-border/50 hover:border-primary/50 hover:shadow-md transition-all duration-200 group cursor-pointer ${bgColor}`}
-                  onClick={() => activity.marketId && router.push(`/market/${activity.marketId}`)}
+                  onClick={() => activity.marketId && router.push(`/graph/${activity.marketId}`)}
                 >
                   {/* Icon */}
                   <motion.div
@@ -278,7 +278,7 @@ export function ActivityFeed({ address, limit = 20 }: ActivityFeedProps) {
                         variant="ghost"
                         onClick={(e) => {
                           e.stopPropagation();
-                          router.push(`/market/${activity.marketId}`);
+                          router.push(`/graph/${activity.marketId}`);
                         }}
                       >
                         <ArrowRight className="h-4 w-4" />

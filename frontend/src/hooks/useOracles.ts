@@ -86,3 +86,48 @@ export function useOracles(options: UseOraclesOptions = {}): UseOraclesReturn {
   };
 }
 
+/**
+ * Hook to fetch a single oracle by ID or address
+ */
+export function useOracle(idOrAddress: string) {
+  const [oracle, setOracle] = useState<Oracle | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchOracle = async () => {
+    if (!idOrAddress) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await fetch(`${API_URL}/api/oracles/${idOrAddress}`);
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch oracle: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      setOracle(data.oracle);
+    } catch (err: any) {
+      setError(err.message || 'Failed to fetch oracle');
+      console.error('Error fetching oracle:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOracle();
+  }, [idOrAddress]);
+
+  return {
+    oracle,
+    loading,
+    error,
+    refetch: fetchOracle,
+  };
+}
