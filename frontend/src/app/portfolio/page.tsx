@@ -121,7 +121,7 @@ export default function PortfolioPage() {
               <p className="text-muted-foreground mb-4">
                 Start trading on prediction markets to build your portfolio
               </p>
-              <Link href="/">
+              <Link href="/markets">
                 <Button>Browse Markets</Button>
               </Link>
             </CardContent>
@@ -261,7 +261,7 @@ export default function PortfolioPage() {
                             <div className="flex flex-col md:flex-row justify-between gap-4">
                               <div className="flex-1">
                                 <Link
-                                  href={`/graph/${marketId}`}
+                                  href={`/market/${marketId}`}
                                   className="text-lg font-semibold hover:text-blue-400 transition-colors block mb-3"
                                 >
                                   {firstPosition.statement}
@@ -316,7 +316,7 @@ export default function PortfolioPage() {
                                     {(avgPrice * 100).toFixed(1)}%
                                   </p>
                                 </div>
-                                <Link href={`/graph/${marketId}`}>
+                                <Link href={`/market/${marketId}`}>
                                   <Button variant="outline" size="sm">
                                     View Market
                                   </Button>
@@ -442,7 +442,7 @@ export default function PortfolioPage() {
                             <div className="flex flex-col md:flex-row justify-between gap-4">
                               <div className="flex-1">
                                 <Link
-                                  href={`/graph/${marketId}`}
+                                  href={`/market/${marketId}`}
                                   className="text-lg font-semibold hover:text-blue-400 transition-colors block mb-3"
                                 >
                                   {firstPosition.statement}
@@ -497,7 +497,7 @@ export default function PortfolioPage() {
                                     {(avgPrice * 100).toFixed(1)}%
                                   </p>
                                 </div>
-                                <Link href={`/graph/${marketId}`}>
+                                <Link href={`/market/${marketId}`}>
                                   <Button variant="outline" size="sm">
                                     View Market
                                   </Button>

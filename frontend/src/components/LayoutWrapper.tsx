@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation";
 
 export function LayoutWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const showSidebar = pathname !== "/landing";
+  const showSidebar = pathname !== "/";
 
   return (
     <>

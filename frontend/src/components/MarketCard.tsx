@@ -49,7 +49,7 @@ export function MarketCard({ market }: MarketCardProps) {
   const totalShares = market.qYes + market.qNo;
 
   return (
-    <AnimatedCard href={`/graph/${market.id}`}>
+    <AnimatedCard href={`/market/${market.id}`}>
       <CardHeader className="relative z-10 pb-3">
             <MarketHeader
               statement={market.statement}

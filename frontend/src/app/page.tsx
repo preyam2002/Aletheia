@@ -1,357 +1,605 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { MarketList } from "@/components/MarketList";
-import { useState, useEffect } from "react";
+import { motion, useScroll, useSpring } from "framer-motion";
+import { WalletButton } from "@/components/WalletButton";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Sparkles, Users, Activity } from "lucide-react";
-import {
-  useCurrentAccount,
-  useSignAndExecuteTransaction,
-} from "@mysten/dapp-kit";
-import { Transaction } from "@mysten/sui/transactions";
-import { PACKAGE_ID } from "@/lib/suiClient";
-import { Badge } from "@/components/ui/badge";
-import { useAdmin } from "@/contexts/AdminContext";
-import { useToast } from "@/hooks/useToast";
-import { Spinner } from "@/components/ui/spinner";
+  Shield,
+  Zap,
+  Lock,
+  TrendingUp,
+  Users,
+  Brain,
+  FileCheck,
+  ArrowRight,
+  Wallet,
+  ChevronDown,
+} from "lucide-react";
+import { EyeOfHorusIcon } from "@/components/Logo";
+import { useRef } from "react";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
+export default function LandingPage() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start start", "end end"],
+  });
 
-interface RecommendedMarket {
-  marketId: string;
-  tradeCount: number;
-  traderCount: number;
-}
+  const springConfig = { stiffness: 100, damping: 30, restDelta: 0.001 };
+  const smoothProgress = useSpring(scrollYProgress, springConfig);
 
-export default function Home() {
-  const account = useCurrentAccount();
-  const { isAdmin } = useAdmin();
-  const { mutate: signAndExecute } = useSignAndExecuteTransaction();
-  const { showToast } = useToast();
-  const [recommendedMarkets, setRecommendedMarkets] = useState<
-    RecommendedMarket[]
-  >([]);
-  const [isCreatingQuickMarket, setIsCreatingQuickMarket] = useState(false);
-  const [isCreatingMultiOutcomeMarket, setIsCreatingMultiOutcomeMarket] =
-    useState(false);
+  const handleSmoothScroll = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
+    e.preventDefault();
+    const element = document.getElementById(targetId);
+    if (element) {
+      const offset = 80; // Offset for fixed header if needed
+      const elementPosition = element.getBoundingClientRect().top;
+      const offsetPosition = elementPosition + window.pageYOffset - offset;
 
-  useEffect(() => {
-    if (account?.address) {
-      fetchRecommendedMarkets();
-    }
-  }, [account?.address]);
-
-  const fetchRecommendedMarkets = async () => {
-    if (!account?.address) return;
-
-    try {
-      const response = await fetch(
-        `${API_URL}/api/social/recommended-markets/${account.address}?limit=6`
-      );
-      const data = await response.json();
-      setRecommendedMarkets(data.markets || []);
-    } catch (error) {
-      console.error("Error fetching recommended markets:", error);
+      window.scrollTo({
+        top: offsetPosition,
+        behavior: 'smooth'
+      });
     }
   };
 
-  const createQuickMarket = async () => {
-    if (!account) {
-      showToast("Please connect your wallet first", "error");
-      return;
-    }
-
-    setIsCreatingQuickMarket(true);
-
-    try {
-      // Default values: b=1, sui=1
-      const now = Date.now();
-      const closeTime = now + 10 * 60 * 1000; // 10 minutes from now
-      const resolveTime = now + 15 * 60 * 1000; // 15 minutes from now
-      const testStatement = `Quick Market ${new Date().toLocaleString()}`;
-      const testWalrusCid = "quick-market-" + Date.now();
-      const liquidityParam = Math.floor(1 * 1_000_000_000); // b = 1 SUI = 1,000,000,000 MIST
-      const fundingSUI = 1_000_000_000; // 1 SUI
-
-      const tx = new Transaction();
-      const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(fundingSUI)]);
-
-      tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_market::create_binary_market`,
-        arguments: [
-          tx.pure.string(testStatement),
-          tx.pure.u64(closeTime),
-          tx.pure.u64(resolveTime),
-          tx.pure.string(testWalrusCid),
-          tx.pure.u64(liquidityParam),
-          fundingCoin,
-        ],
-      });
-
-      // Set gas budget
-      tx.setGasBudget(10_000_000); // 0.01 SUI
-
-      signAndExecute(
-        { transaction: tx as any },
-        {
-          onSuccess: (result) => {
-            console.log("Quick market created:", result);
-            showToast("Quick market created successfully! 🎉", "success");
-            setIsCreatingQuickMarket(false);
-            // Refresh the page or markets list after a short delay
-            setTimeout(() => {
-              window.location.reload();
-            }, 2000);
-          },
-          onError: (error) => {
-            console.error("Error creating quick market:", error);
-            showToast("Error creating quick market: " + error.message, "error");
-            setIsCreatingQuickMarket(false);
-          },
-        }
-      );
-    } catch (error: any) {
-      console.error("Error in quick market creation:", error);
-      showToast("Failed to create quick market: " + error.message, "error");
-      setIsCreatingQuickMarket(false);
-    }
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.12,
+        delayChildren: 0.1,
+      },
+    },
   };
 
-  const createQuickMultiOutcomeMarket = async () => {
-    if (!account) {
-      showToast("Please connect your wallet first", "error");
-      return;
-    }
+  const itemVariants = {
+    hidden: { opacity: 0, y: 40 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: 0.8,
+        ease: [0.22, 1, 0.36, 1] as any,
+      },
+    },
+  };
 
-    setIsCreatingMultiOutcomeMarket(true);
-
-    try {
-      // Default values: b=1, sui=2, 3 outcomes
-      const now = Date.now();
-      const closeTime = now + 10 * 60 * 1000; // 10 minutes from now
-      const resolveTime = now + 15 * 60 * 1000; // 15 minutes from now
-      const testStatement = `Quick Multi-Outcome Market ${new Date().toLocaleString()}`;
-      const testWalrusCid = "quick-multi-market-" + Date.now();
-      const liquidityParam = Math.floor(1 * 1_000_000_000); // b = 1 SUI = 1,000,000,000 MIST
-      const fundingSUI = 2_500_000_000; // 2 SUI
-      const outcomes = ["Option A", "Option B", "Option C"]; // Default 3 outcomes
-
-      const tx = new Transaction();
-      const [fundingCoin] = tx.splitCoins(tx.gas, [tx.pure.u64(fundingSUI)]);
-
-      // Set gas budget before moveCall to prevent automatic budget calculation issues
-      tx.setGasBudget(20_000_000); // 0.02 SUI
-
-      tx.moveCall({
-        target: `${PACKAGE_ID}::lmsr_market::create_market`,
-        arguments: [
-          tx.pure.string(testStatement),
-          tx.pure.vector("string", outcomes),
-          tx.pure.u64(closeTime),
-          tx.pure.u64(resolveTime),
-          tx.pure.string(testWalrusCid),
-          tx.pure.u64(liquidityParam),
-          fundingCoin,
-        ],
-      });
-
-      signAndExecute(
-        { transaction: tx as any },
-        {
-          onSuccess: (result) => {
-            console.log("Quick multi-outcome market created:", result);
-            showToast(
-              "Quick multi-outcome market created successfully! 🎉",
-              "success"
-            );
-            setIsCreatingMultiOutcomeMarket(false);
-            // Refresh the page or markets list after a short delay
-            setTimeout(() => {
-              window.location.reload();
-            }, 2000);
-          },
-          onError: (error) => {
-            console.error("Error creating quick multi-outcome market:", error);
-            showToast(
-              "Error creating quick multi-outcome market: " + error.message,
-              "error"
-            );
-            setIsCreatingMultiOutcomeMarket(false);
-          },
-        }
-      );
-    } catch (error: any) {
-      console.error("Error in quick multi-outcome market creation:", error);
-      showToast(
-        "Failed to create quick multi-outcome market: " + error.message,
-        "error"
-      );
-      setIsCreatingMultiOutcomeMarket(false);
-    }
+  const logoVariants = {
+    hidden: { opacity: 0, scale: 0.8, rotateY: -180 },
+    visible: {
+      opacity: 1,
+      scale: 1,
+      rotateY: 0,
+      transition: {
+        duration: 1.2,
+        ease: [0.22, 1, 0.36, 1] as any,
+      },
+    },
   };
 
   return (
-    <>
-      {/* Recommended Markets Section */}
-      {recommendedMarkets.length > 0 && (
+    <main
+      ref={containerRef}
+      className="min-h-screen bg-background overflow-x-hidden"
+    >
+      {/* Animated background gradient orbs */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.5 }}
-          className="mb-8"
-        >
-          <Card className="glassmorphic border-primary/20 !bg-background/60">
-            <CardHeader>
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Sparkles className="h-5 w-5 text-primary flex-shrink-0" />
-                  <CardTitle className="text-base sm:text-lg">
-                    Recommended For You
-                  </CardTitle>
-                  <Badge variant="secondary" className="ml-0 sm:ml-2">
-                    {recommendedMarkets.length} markets
-                  </Badge>
-                </div>
-                <Link href="/feed" className="w-full sm:w-auto">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full sm:w-auto"
-                  >
-                    View All →
-                  </Button>
-                </Link>
-              </div>
-              <CardDescription className="text-xs sm:text-sm mt-2">
-                Markets where traders you follow are actively trading
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-                {recommendedMarkets.map((market) => (
-                  <Link
-                    key={market.marketId}
-                    href={`/market/${market.marketId}`}
-                  >
-                    <Card className="glassmorphic hover:border-primary/50 transition-all cursor-pointer h-full !bg-background/60">
-                      <CardContent className="p-4">
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <Badge
-                              variant="outline"
-                              className="text-xs flex-shrink-0"
-                            >
-                              Hot
-                            </Badge>
-                            <div className="flex gap-2 text-xs text-muted-foreground">
-                              <span className="flex items-center gap-1">
-                                <Users className="h-3 w-3 flex-shrink-0" />
-                                {market.traderCount}
-                              </span>
-                              <span className="flex items-center gap-1">
-                                <Activity className="h-3 w-3 flex-shrink-0" />
-                                {market.tradeCount}
-                              </span>
-                            </div>
-                          </div>
-                          <p className="text-sm font-medium font-mono truncate">
-                            {market.marketId.slice(0, 12)}...
-                            {market.marketId.slice(-8)}
-                          </p>
-                          <div className="text-xs text-muted-foreground break-words">
-                            {market.traderCount}{" "}
-                            {market.traderCount === 1 ? "trader" : "traders"}{" "}
-                            you follow
-                            {market.tradeCount > 1 &&
-                              ` · ${market.tradeCount} recent trades`}
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      )}
-
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.3, delay: 0.3 }}
-      >
-        <MarketList
-          leftAction={
-            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center w-full sm:w-auto">
-              {/* <Button
-                onClick={createQuickMarket}
-                disabled={!account || isCreatingQuickMarket}
-                size="lg"
-                variant="outline"
-                className="w-full sm:w-auto text-xs sm:text-sm"
-              >
-                {isCreatingQuickMarket ? (
-                  <span className="flex items-center gap-2 justify-center">
-                    <Spinner size="sm" />
-                    <span className="hidden xs:inline">Creating...</span>
-                    <span className="xs:hidden">...</span>
-                  </span>
-                ) : (
-                  <>
-                    <span className="hidden sm:inline">
-                      ⚡ QUICK MARKET (b=1, sui=1)
-                    </span>
-                    <span className="sm:hidden">⚡ QUICK MARKET</span>
-                  </>
-                )}
-              </Button>
-              <Button
-                onClick={createQuickMultiOutcomeMarket}
-                disabled={!account || isCreatingMultiOutcomeMarket}
-                size="lg"
-                variant="outline"
-                className="w-full sm:w-auto text-xs sm:text-sm"
-              >
-                {isCreatingMultiOutcomeMarket ? (
-                  <span className="flex items-center gap-2 justify-center">
-                    <Spinner size="sm" />
-                    <span className="hidden xs:inline">Creating...</span>
-                    <span className="xs:hidden">...</span>
-                  </span>
-                ) : (
-                  <>
-                    <span className="hidden sm:inline">
-                      🎯 QUICK MULTI-OUTCOME (3 options)
-                    </span>
-                    <span className="sm:hidden">🎯 MULTI-OUTCOME</span>
-                  </>
-                )}
-              </Button> */}
-              {isAdmin && (
-                <Link href="/create-market" className="w-full sm:w-auto">
-                  <Button
-                    size="lg"
-                    className="w-full sm:w-auto text-xs sm:text-sm"
-                  >
-                    <span className="hidden sm:inline">CREATE NEW MARKET</span>
-                    <span className="sm:hidden">CREATE MARKET</span>
-                  </Button>
-                </Link>
-              )}
-            </div>
-          }
+          className="absolute top-0 left-1/4 w-[600px] h-[600px] rounded-full blur-3xl opacity-20"
+          style={{
+            background:
+              "radial-gradient(circle, hsl(var(--primary)) 0%, transparent 70%)",
+          }}
+          animate={{
+            scale: [1, 1.3, 1],
+            x: [0, 100, 0],
+            y: [0, 50, 0],
+          }}
+          transition={{
+            duration: 20,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
         />
-      </motion.div>
-    </>
+        <motion.div
+          className="absolute bottom-0 right-1/4 w-[800px] h-[800px] rounded-full blur-3xl opacity-20"
+          style={{
+            background:
+              "radial-gradient(circle, hsl(var(--accent)) 0%, transparent 70%)",
+          }}
+          animate={{
+            scale: [1.3, 1, 1.3],
+            x: [0, -100, 0],
+            y: [0, -50, 0],
+          }}
+          transition={{
+            duration: 25,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
+        />
+        <motion.div
+          className="absolute top-1/2 left-1/2 w-[500px] h-[500px] rounded-full blur-3xl opacity-10"
+          style={{
+            background:
+              "radial-gradient(circle, hsl(var(--success)) 0%, transparent 70%)",
+            x: "-50%",
+            y: "-50%",
+          }}
+          animate={{
+            scale: [1, 1.5, 1],
+            rotate: [0, 180, 360],
+          }}
+          transition={{
+            duration: 30,
+            repeat: Infinity,
+            ease: "linear",
+          }}
+        />
+      </div>
+
+      {/* Wallet Button */}
+      <div className="fixed top-4 right-4 z-50">
+        <motion.div
+          initial={{ opacity: 0, x: 30 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <WalletButton />
+        </motion.div>
+      </div>
+
+      {/* Hero Section */}
+      <section className="relative pt-32 pb-24 px-6 lg:px-8">
+        <motion.div
+          className="max-w-6xl mx-auto text-center relative z-10"
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+        >
+          {/* Logo with 3D effect */}
+          <motion.div
+            variants={logoVariants}
+            className="mb-10 flex justify-center perspective-1000"
+          >
+            <motion.div
+              className="relative"
+              whileHover={{ scale: 1.05, rotateY: 15 }}
+              transition={{ type: "spring", stiffness: 300, damping: 20 }}
+            >
+              <motion.div
+                className="absolute inset-0 bg-primary/30 blur-3xl rounded-full"
+                animate={{
+                  scale: [1, 1.4, 1],
+                  opacity: [0.3, 0.5, 0.3],
+                }}
+                transition={{
+                  duration: 3,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
+              />
+              <div className="relative-glow p-10 ">
+                <EyeOfHorusIcon className="h-40 w-40 text-primary" />
+              </div>
+            </motion.div>
+          </motion.div>
+
+          <motion.div variants={itemVariants} className="mb-8">
+            <h1 className="text-7xl md:text-8xl lg:text-9xl brutalist-title mb-6 text-reveal">
+              ALETHEIA
+            </h1>
+            <motion.p
+              className="text-2xl md:text-3xl brutalist-mono font-bold uppercase tracking-wider animate-slide-up delay-300"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5, duration: 0.8 }}
+            >
+              <span
+                className="border-4 border-foreground bg-foreground text-background px-2 greek-text"
+                lang="el"
+              >
+                ἀλήθεια
+              </span>{" "}
+              • TRUTH UNVEILED
+            </motion.p>
+          </motion.div>
+
+          <motion.div
+            variants={itemVariants}
+            className="border-8 border-foreground bg-foreground text-background p-6 mb-12 max-w-4xl mx-auto animate-slide-in-right delay-500"
+          >
+            <p className="text-lg md:text-xl brutalist-mono uppercase font-bold">
+              A DECENTRALIZED PREDICTION MARKET WHERE TRUTH EMERGES THROUGH
+              COLLECTIVE WISDOM, SECURED BY AI VERIFICATION AND ENCRYPTED EVIDENCE.
+            </p>
+          </motion.div>
+
+          <motion.div
+            variants={itemVariants}
+            className="flex gap-4 justify-center flex-wrap"
+          >
+            <Link href="/markets">
+              <motion.div
+                whileHover={{ scale: 1.05, y: -2 }}
+                whileTap={{ scale: 0.98 }}
+                transition={{ type: "spring", stiffness: 400, damping: 10 }}
+              >
+                <Button
+                  size="lg"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground px-10 py-7 text-lg font-semibold  shadow-lg shadow-primary/20 transition-all"
+                >
+                  Explore Markets
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Button>
+              </motion.div>
+            </Link>
+            <a 
+              href="#architecture"
+              onClick={(e) => handleSmoothScroll(e, "architecture")}
+            >
+              <motion.div
+                whileHover={{ scale: 1.05, y: -2 }}
+                whileTap={{ scale: 0.98 }}
+                transition={{ type: "spring", stiffness: 400, damping: 10 }}
+              >
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="border-2 border-primary/30 text-foreground hover:bg-primary/10 hover:border-primary/50 px-10 py-7 text-lg font-semibold  transition-all"
+                >
+                  Learn How It Works
+                </Button>
+              </motion.div>
+            </a>
+          </motion.div>
+
+        </motion.div>
+      </section>
+
+      {/* Philosophy Section */}
+      <section className="py-16 px-6 lg:px-8 relative">
+        <div className="max-w-4xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8 }}
+            className="text-center"
+          >
+            <motion.p
+              className="text-lg md:text-xl text-muted-foreground mb-8"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+            >
+              Unlike static truth, Aletheia represents truth as an{" "}
+              <span className="text-primary font-semibold">
+                ongoing process of unveiling
+              </span>{" "}
+              through collective wisdom and transparent verification.
+            </motion.p>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Architecture Section */}
+      <section id="architecture" className="py-16 px-6 lg:px-8 relative">
+        <div className="max-w-4xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.8 }}
+          >
+            <div className="text-center mb-16">
+              <motion.h2
+                className="text-4xl md:text-5xl font-bold mb-4 gradient-text"
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.8 }}
+              >
+                How It Works
+              </motion.h2>
+              <motion.p
+                className="text-lg text-muted-foreground max-w-2xl mx-auto"
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.8, delay: 0.2 }}
+              >
+                A simple, secure process from market creation to resolution
+              </motion.p>
+            </div>
+
+            {/* Architecture Flow */}
+            <div className="space-y-6">
+              {[
+                {
+                  icon: Users,
+                  title: "Create Markets",
+                  description: "Anyone can create prediction markets with claim statements. Set your question and let the wisdom of the crowd determine the outcome.",
+                  step: "01",
+                },
+                {
+                  icon: TrendingUp,
+                  title: "Trade Shares",
+                  description: "Buy YES or NO shares with dynamic pricing based on market confidence. Prices adjust in real-time as traders participate.",
+                  step: "02",
+                },
+                {
+                  icon: Lock,
+                  title: "Submit Evidence",
+                  description: "Submit encrypted evidence for early resolution. Your submissions remain private until the market resolves.",
+                  step: "03",
+                },
+                {
+                  icon: Brain,
+                  title: "AI Resolution",
+                  description: "Our AI oracle verifies evidence and resolves markets automatically. Trustless, transparent, and secure.",
+                  step: "04",
+                },
+                {
+                  icon: FileCheck,
+                  title: "Redeem Winnings",
+                  description: "Winners redeem shares 1:1 for tokens. All automated and instant—no waiting, no intermediaries.",
+                  step: "05",
+                },
+              ].map((step, i) => (
+                <div key={i} className="relative">
+                  <motion.div
+                    initial={{ opacity: 0, x: -30 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    viewport={{ once: true, margin: "-50px" }}
+                    transition={{ duration: 0.6, delay: i * 0.1 }}
+                    className="relative"
+                  >
+                    <div className="flex items-start gap-6 p-6 border-2 border-foreground/20 bg-background/50 backdrop-blur-sm hover:border-primary/50 hover:bg-primary/5 transition-all group">
+                      {/* Step Number */}
+                      <div className="flex-shrink-0">
+                        <div className="w-16 h-16 rounded-full border-4 border-primary/30 bg-primary/10 flex items-center justify-center group-hover:border-primary group-hover:bg-primary/20 transition-all">
+                          <span className="text-xl font-bold text-primary">{step.step}</span>
+                        </div>
+                      </div>
+
+                      {/* Icon */}
+                      <div className="flex-shrink-0 mt-2">
+                        <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-all">
+                          <step.icon className="h-6 w-6 text-primary" />
+                        </div>
+                      </div>
+
+                      {/* Content */}
+                      <div className="flex-1 pt-1">
+                        <h3 className="text-xl font-bold text-foreground mb-2 group-hover:text-primary transition-colors">
+                          {step.title}
+                        </h3>
+                        <p className="text-muted-foreground leading-relaxed">
+                          {step.description}
+                        </p>
+                      </div>
+                    </div>
+                  </motion.div>
+
+                  {/* Connector Arrow */}
+                  {i < 4 && (
+                    <motion.div
+                      initial={{ opacity: 0, scaleY: 0 }}
+                      whileInView={{ opacity: 1, scaleY: 1 }}
+                      viewport={{ once: true, margin: "-50px" }}
+                      transition={{ duration: 0.4, delay: i * 0.1 + 0.3 }}
+                      className="flex justify-center py-2"
+                    >
+                      <ChevronDown className="h-6 w-6 text-primary/40" />
+                    </motion.div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section className="py-16 px-6 lg:px-8 relative">
+        <div className="max-w-4xl mx-auto">
+          <div className="grid md:grid-cols-3 gap-6">
+            {[
+              {
+                icon: Shield,
+                title: "Trustless",
+                description: "AI oracle resolves markets on-chain",
+              },
+              {
+                icon: Lock,
+                title: "Private",
+                description: "End-to-end encrypted evidence",
+              },
+              {
+                icon: TrendingUp,
+                title: "Fair Pricing",
+                description: "Smart algorithm for accurate probabilities",
+              },
+            ].map((feature, i) => (
+              <motion.div
+                key={i}
+                className="text-center p-6"
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-50px" }}
+                transition={{ duration: 0.5, delay: i * 0.1 }}
+              >
+                <feature.icon className="h-10 w-10 text-primary mx-auto mb-3" />
+                <h3 className="font-bold text-foreground mb-2">{feature.title}</h3>
+                <p className="text-sm text-muted-foreground">{feature.description}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* How Trading Works Section */}
+      <section className="py-16 px-6 lg:px-8 relative bg-gradient-to-b from-transparent via-primary/5 to-transparent">
+        <div className="max-w-4xl mx-auto">
+          <div className="text-center mb-12">
+            <motion.h2
+              className="text-4xl md:text-5xl font-bold mb-4 gradient-text"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+            >
+              How Trading Works
+            </motion.h2>
+            <p className="text-muted-foreground">
+              Buy YES or NO shares. Prices reflect market probability and adjust dynamically.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6 mb-8">
+            <div className="p-6 border-2 border-foreground/30">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-2xl font-bold text-success">YES</h3>
+                <div className="text-right">
+                  <div className="text-3xl font-bold text-success">68%</div>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground mb-3">
+                Buy YES if you believe the statement will come true.
+              </p>
+              <div className="text-xs text-muted-foreground">
+                Cost: 0.68 SUI • If correct: 1.00 SUI
+              </div>
+            </div>
+
+            <div className="p-6 border-2 border-foreground/30">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-2xl font-bold text-destructive">NO</h3>
+                <div className="text-right">
+                  <div className="text-3xl font-bold text-destructive">32%</div>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground mb-3">
+                Buy NO if you believe the statement will NOT come true.
+              </p>
+              <div className="text-xs text-muted-foreground">
+                Cost: 0.32 SUI • If correct: 1.00 SUI
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      {/* How to Participate Section */}
+      <section className="py-16 px-6 lg:px-8 relative bg-gradient-to-b from-transparent via-accent/5 to-transparent">
+        <div className="max-w-4xl mx-auto">
+          <div className="text-center mb-12">
+            <motion.h2
+              className="text-4xl md:text-5xl font-bold mb-4 gradient-text"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+            >
+              Get Started
+            </motion.h2>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            {[
+              {
+                step: "1",
+                title: "Connect Wallet",
+                description: "Connect your wallet to start trading",
+                icon: Wallet,
+              },
+              {
+                step: "2",
+                title: "Browse Markets",
+                description: "Explore active prediction markets",
+                icon: TrendingUp,
+              },
+              {
+                step: "3",
+                title: "Trade & Earn",
+                description: "Buy shares and redeem when markets resolve",
+                icon: Zap,
+              },
+            ].map((step, i) => (
+              <motion.div
+                key={i}
+                className="text-center p-6"
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-50px" }}
+                transition={{ duration: 0.5, delay: i * 0.1 }}
+              >
+                <div className="w-12 h-12 rounded-full flex items-center justify-center border-2 border-primary/30 mx-auto mb-4">
+                  <span className="text-xl font-bold text-primary">{step.step}</span>
+                </div>
+                <step.icon className="h-8 w-8 text-primary mx-auto mb-3" />
+                <h3 className="font-bold text-foreground mb-2">{step.title}</h3>
+                <p className="text-sm text-muted-foreground">{step.description}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA Section */}
+      <section className="py-16 px-6 lg:px-8 relative mb-20">
+        <motion.div
+          className="max-w-3xl mx-auto text-center p-12 relative overflow-hidden"
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.8 }}
+        >
+          <h2 className="text-3xl md:text-4xl font-bold mb-4 gradient-text">
+            Ready to Reveal the Truth?
+          </h2>
+          <p className="text-lg text-muted-foreground mb-8">
+            Join the decentralized prediction market where truth emerges through collective wisdom.
+          </p>
+          <Link href="/markets">
+            <motion.div
+              whileHover={{ scale: 1.05, y: -3 }}
+              whileTap={{ scale: 0.98 }}
+              transition={{ type: "spring", stiffness: 400, damping: 10 }}
+            >
+              <Button
+                size="lg"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground px-10 py-6 text-lg font-semibold"
+              >
+                Launch App
+                <ArrowRight className="ml-2 h-5 w-5" />
+              </Button>
+            </motion.div>
+          </Link>
+        </motion.div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-border/50 py-12 px-6 lg:px-8 backdrop-blur-xl">
+        <div className="max-w-4xl mx-auto text-center">
+          <div className="flex items-center justify-center gap-3 mb-4">
+            <EyeOfHorusIcon className="h-6 w-6 text-primary" />
+            <span className="text-xl font-bold gradient-text">Aletheia</span>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            <span className="text-primary greek-text" lang="el">
+              ἀλήθεια
+            </span>{" "}
+            • Truth through collective wisdom
+          </p>
+        </div>
+      </footer>
+    </main>
   );
 }

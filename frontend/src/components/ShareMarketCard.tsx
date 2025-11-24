@@ -16,7 +16,7 @@ export function ShareMarketCard({ marketId, statement, probability, category }: 
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
 
-  const shareUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/graph/${marketId}`;
+  const shareUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/market/${marketId}`;
   const shareText = `${statement} - Currently at ${(probability / 100).toFixed(1)}% on Aletheia Markets`;
 
   const copyLink = () => {

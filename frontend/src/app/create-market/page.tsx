@@ -14,10 +14,10 @@ export default function CreateMarketPage() {
   const { isAdmin } = useAdmin();
   const router = useRouter();
 
-  // Redirect non-admins to home page
+  // Redirect non-admins to markets page
   useEffect(() => {
     if (isAdmin === false) {
-      router.push("/");
+      router.push("/markets");
     }
   }, [isAdmin, router]);
 

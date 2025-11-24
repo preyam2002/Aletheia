@@ -38,7 +38,7 @@ type NavigationItem = {
 };
 
 const navigation: NavigationItem[] = [
-  { name: "Markets", href: "/", icon: Home },
+  { name: "Markets", href: "/markets", icon: Home },
   {
     name: "Create Market",
     href: "/create-market",
@@ -91,7 +91,7 @@ export function Sidebar() {
         <div className="flex flex-col h-full">
           {/* Logo Header */}
           <div className="flex items-center justify-center lg:justify-start px-3 sm:px-4 md:px-6 h-14 sm:h-16 lg:h-20 border-b-2 border-foreground/90 box-border">
-            <div className="flex gap-3 items-center justify-center lg:justify-start">
+            <Link href="/" className="flex gap-3 items-center justify-center lg:justify-start hover:opacity-80 transition-opacity">
               <div className="h-8 w-8 sm:h-10 sm:w-10 lg:h-12 lg:w-12 flex-shrink-0 flex items-center justify-center overflow-visible">
                 <EyeOfHorusIcon className="h-8 w-8 sm:h-10 sm:w-10 lg:h-12 lg:w-12 block" />
               </div>
@@ -103,7 +103,7 @@ export function Sidebar() {
                   Prediction Markets
                 </p>
               </div>
-            </div>
+            </Link>
           </div>
 
           {/* Navigation Links */}

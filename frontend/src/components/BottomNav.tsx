@@ -6,7 +6,7 @@ import { Home, Wallet, PlusCircle, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navigation = [
-  { name: 'MARKETS', href: '/', icon: Home },
+  { name: 'MARKETS', href: '/markets', icon: Home },
   { name: 'CREATE', href: '/create-market', icon: PlusCircle },
   { name: 'DISCOVER', href: '/discover', icon: Search },
   { name: 'PORTFOLIO', href: '/portfolio', icon: Wallet },
@@ -15,8 +15,8 @@ const navigation = [
 export function BottomNav() {
   const pathname = usePathname();
 
-  // Don't show on landing page or graph page
-  if (pathname === '/landing' || pathname.startsWith('/graph/')) {
+  // Don't show on landing page (root) or market detail page
+  if (pathname === '/' || pathname.startsWith('/market/')) {
     return null;
   }
 

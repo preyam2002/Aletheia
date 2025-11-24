@@ -111,7 +111,7 @@ export function MultiOutcomeMarketCard({
     ) {
       return;
     }
-    router.push(`/graph/${market.marketId}`);
+    router.push(`/market/${market.marketId}`);
   };
 
   return (

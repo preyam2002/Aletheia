@@ -1,3 +1,7 @@
+<div align="center">
+  <img src="frontend/public/logo-black-v2.png" alt="Aletheia Logo" width="300">
+</div>
+
 # Aletheia 🔮
 
 **Decentralized Truth Verification via AI-Powered Prediction Markets**
@@ -158,6 +162,46 @@ cd e2e && npm test
 
 ---
 
+## 🔗 Blockchain Object IDs
+
+Current deployed contract object IDs on Sui:
+
+### Core Contracts
+
+| Object                | ID                                                                   | Description                       |
+| --------------------- | -------------------------------------------------------------------- | --------------------------------- |
+| **Package ID**        | `0xdd8bfda9da5fed3f5e622d253eeced651fedba300139a8a8384acf70984b2f2f` | Main Aletheia contract package    |
+| **Protocol Treasury** | `0xe2026def3e61f9050d6ec8f59dda28143d940d2caf9b70a1029b38625280e2ef` | Treasury for regular LMSR markets |
+| **Market Registry**   | `0x721856a4034bf872f93e7aa2bac3d66ec1b6a87f1b1331d24e6ad58d430aca10` | Registry tracking all markets     |
+| **Comment Registry**  | `0x1c526c896c9990c937f8824ce62b96ab8f6429135815868f3b6994a1108d40a1` | Registry for encrypted comments   |
+| **Admin Registry**    | `0x029b70df108f8fb9061f1bc0407110c865f44124af88a2b8dd5c4c9705f25802` | Registry for admin capabilities   |
+
+### Oracle System
+
+| Object                | ID                                                                   | Description                           |
+| --------------------- | -------------------------------------------------------------------- | ------------------------------------- |
+| **Oracle Registry**   | `0x93768ee8df3a8c4324310a2d79883415ca0a6047be53133553cbe34fb5742e27` | Registry of all registered oracles    |
+| **Oracle Capability** | `0xa426198bc33218ac776e3b4bd8073fd1fad298efb25a91f7cdad9d172c64b292` | Oracle capability object (per oracle) |
+| **Oracle Address**    | `0x89c2be87d2a3db2ad43f13a5b989868529c43f5d43ddad6ece3089f17df5338a` | Oracle wallet address                 |
+| **Nautilus Registry** | `0xb5ca6d932aeb358048aa6a3e9d8510a2cdffde5eae3cbaba59fbd46849f9ecfb` | Nautilus oracle registry              |
+
+### SEAL Encryption
+
+| Object                | ID                                                                   | Description                    |
+| --------------------- | -------------------------------------------------------------------- | ------------------------------ |
+| **SEAL Key Server 1** | `0x73d05d62c18d9374e3ea529e8e0ed6161da1a141a94d3f76ae3fe4e99356db75` | SEAL key server for encryption |
+| **SEAL Key Server 2** | `0xf5d14a81a982144ae441cd7d64b09027f116a468bd36e7eca494f750591623c8` | SEAL key server for encryption |
+
+### System Objects
+
+| Object    | ID    | Description             |
+| --------- | ----- | ----------------------- |
+| **Clock** | `0x6` | Sui system clock object |
+
+> **Note**: These object IDs are extracted from the current deployment. To view them on-chain, visit [Sui Explorer](https://suiscan.xyz) using the Package ID above.
+
+---
+
 ## 🗺️ Roadmap
 
 ### ✅ Completed
@@ -183,38 +227,6 @@ cd e2e && npm test
 - DAO governance for disputes
 - Cross-chain bridges
 - Mobile app (React Native)
-
----
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests
-5. Submit a pull request
-
----
-
-## 📝 License
-
-MIT License - see [LICENSE](LICENSE) for details.
-
----
-
-## 🙏 Acknowledgments
-
-- **Sui Foundation** - Blockchain infrastructure
-- **Mysten Labs** - Walrus & SEAL technologies
-- **OpenAI** - AI oracle capabilities
-
----
-
-## 📞 Support
-
-- **GitHub Issues**: [Report bugs](https://github.com/yourusername/aletheia/issues)
-- **Documentation**: See `/docs` folder
-- **Email**: support@aletheia.market
 
 ---
 

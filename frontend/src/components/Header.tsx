@@ -5,7 +5,8 @@ import { WalletButton } from "@/components/WalletButton";
 
 // Route to title mapping
 const routeTitles: Record<string, { title: string; subtitle?: string }> = {
-  "/": { title: "Markets", subtitle: "Explore prediction markets" },
+  "/": { title: "Aletheia", subtitle: "Truth Unveiled" },
+  "/markets": { title: "Markets", subtitle: "Explore prediction markets" },
   "/traders": {
     title: "Traders",
     subtitle: "Top traders and their performance",
@@ -41,7 +42,7 @@ const routeTitles: Record<string, { title: string; subtitle?: string }> = {
     title: "Admin Oracles",
     subtitle: "Manage oracle accounts",
   },
-  "/graph/[marketId]": {
+  "/market/[marketId]": {
     title: "Market Analysis",
     subtitle: "Detailed market insights and charts",
   },
@@ -57,7 +58,7 @@ const routeTitles: Record<string, { title: string; subtitle?: string }> = {
 
 export function Header() {
   const pathname = usePathname();
-  const showHeader = pathname !== "/landing";
+  const showHeader = pathname !== "/";
 
   if (!showHeader) {
     return null;
@@ -68,8 +69,8 @@ export function Header() {
 
   // Handle dynamic routes
   if (!routeInfo) {
-    if (pathname.startsWith("/graph/")) {
-      routeInfo = routeTitles["/graph/[marketId]"];
+    if (pathname.startsWith("/market/")) {
+      routeInfo = routeTitles["/market/[marketId]"];
     } else if (pathname.startsWith("/trader/")) {
       routeInfo = routeTitles["/trader/[address]"];
     } else if (pathname.startsWith("/profile/")) {

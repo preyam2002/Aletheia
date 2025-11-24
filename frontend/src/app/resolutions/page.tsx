@@ -300,7 +300,7 @@ export default function ResolutionsPage() {
                           </CardTitle>
                           {market && (
                             <Link
-                              href={`/graph/${resolution.marketId}`}
+                              href={`/market/${resolution.marketId}`}
                               className="text-sm text-muted-foreground hover:text-primary flex items-center gap-1"
                             >
                               <TrendingUp className="h-3 w-3" />

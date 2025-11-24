@@ -37,7 +37,7 @@ export function MainContent({
   className,
 }: MainContentProps) {
   const pathname = usePathname();
-  const isLanding = pathname === '/landing';
+  const isLanding = pathname === '/';
 
   // Don't apply layout spacing on landing page
   if (isLanding) {

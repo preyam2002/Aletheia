@@ -596,7 +596,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
     ) {
       return;
     }
-    router.push(`/graph/${market.id}`);
+    router.push(`/market/${market.id}`);
   };
 
   return (
@@ -753,7 +753,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
                     <Button
                       onClick={(e) => {
                         e.stopPropagation();
-                        window.open(`/graph/${market.id}`, "_blank");
+                        window.open(`/market/${market.id}`, "_blank");
                       }}
                       variant="ghost"
                       size="sm"

@@ -11,6 +11,7 @@ import {
 } from '@mysten/dapp-kit';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Wallet, ChevronDown, LogOut, Check, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useBalance } from '@/hooks/useBalance';
@@ -46,6 +47,9 @@ export function WalletButton() {
           className="gap-1 sm:gap-2"
         >
           <Wallet className="h-4 w-4" />
+          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-foreground/60">
+            TESTNET
+          </Badge>
           <span className="hidden xs:inline">CONNECT</span>
           <span className="hidden sm:inline">WALLET</span>
         </Button>
@@ -111,6 +115,9 @@ export function WalletButton() {
         className="gap-1 sm:gap-2 min-w-0 border-2 border-chart-1/50 hover:border-chart-1 hover:bg-chart-1/10"
       >
         <Wallet className="h-4 w-4 flex-shrink-0" />
+        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-foreground/60">
+          TESTNET
+        </Badge>
         <span className="brutalist-mono text-xs truncate">
           {currentAccount.address ? formatAddressWithSuiNS((addr) => formatAddress(addr)) : ''}
         </span>

@@ -16,7 +16,8 @@ interface PageTitleProps {
 
 // Route to title mapping
 const routeTitles: Record<string, { title: string; subtitle?: string }> = {
-  '/': { title: 'Markets', subtitle: 'Explore prediction markets' },
+  '/': { title: 'Aletheia', subtitle: 'Truth Unveiled' },
+  '/markets': { title: 'Markets', subtitle: 'Explore prediction markets' },
   '/traders': { title: 'Traders', subtitle: 'Top traders and their performance' },
   '/discover': { title: 'Discover', subtitle: 'Find new markets' },
   '/feed': { title: 'Activity Feed', subtitle: 'Recent market activity' },
@@ -31,7 +32,7 @@ const routeTitles: Record<string, { title: string; subtitle?: string }> = {
   '/admin/dashboard': { title: 'Admin Dashboard', subtitle: 'System overview and controls' },
   '/admin/resolutions': { title: 'Admin Resolutions', subtitle: 'Manage market resolutions' },
   '/admin/oracles': { title: 'Admin Oracles', subtitle: 'Manage oracle accounts' },
-  '/graph/[marketId]': { title: 'Market Analysis', subtitle: 'Detailed market insights and charts' },
+  '/market/[marketId]': { title: 'Market Analysis', subtitle: 'Detailed market insights and charts' },
   '/trader/[address]': { title: 'Trader Profile', subtitle: 'View trader statistics and activity' },
   '/profile/[address]': { title: 'Profile', subtitle: 'User profile and trading history' },
 };
@@ -45,8 +46,8 @@ export function PageTitle({
 }: PageTitleProps) {
   const pathname = usePathname();
   
-  // Don't show on landing page
-  if (pathname === '/landing') {
+  // Don't show on landing page (root)
+  if (pathname === '/') {
     return null;
   }
 
