@@ -341,7 +341,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
       }
 
       signAndExecute(
-        { transaction: tx },
+        { transaction: tx as any },
         {
           onSuccess: () => {
             showToast(`${sellingSide ? "YES" : "NO"} shares sold!`, "success");
@@ -467,7 +467,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
     });
 
     signAndExecute(
-      { transaction: tx },
+      { transaction: tx as any },
       {
         onSuccess: () => {
           showToast(
@@ -513,7 +513,7 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
     });
 
     signAndExecute(
-      { transaction: tx },
+      { transaction: tx as any },
       {
         onSuccess: () => {
           const sharesSui = (userWinningShares / 1_000_000_000).toFixed(4);

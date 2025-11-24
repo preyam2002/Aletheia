@@ -75,7 +75,7 @@ export async function createSessionKey(
     address,
     packageId,
     ttlMin,
-    suiClient,
+    suiClient: suiClient as any,
   });
 
   const exported = sessionKey.export();

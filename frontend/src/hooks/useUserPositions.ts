@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
-import { useCurrentAccount, useSuiClient } from '@mysten/dapp-kit';
-import { Transaction } from '@mysten/sui/transactions';
-import { PACKAGE_ID } from '@/lib/suiClient';
-import { Market } from './useMarkets';
+import { useState, useEffect } from "react";
+import { useCurrentAccount, useSuiClient } from "@mysten/dapp-kit";
+import { Transaction } from "@mysten/sui/transactions";
+import { PACKAGE_ID } from "@/lib/suiClient";
+import { Market } from "./useMarkets";
 
 export interface UserPosition {
   marketId: string;
@@ -62,7 +62,7 @@ export function useUserPositions(markets: any[]): UseUserPositionsReturn {
 
           const resultYes = await suiClient.devInspectTransactionBlock({
             sender: account.address,
-            transactionBlock: await txYes.build({ client: suiClient }),
+            transactionBlock: await txYes.build({ client: suiClient as any }),
           });
 
           // Query NO shares
@@ -78,7 +78,7 @@ export function useUserPositions(markets: any[]): UseUserPositionsReturn {
 
           const resultNo = await suiClient.devInspectTransactionBlock({
             sender: account.address,
-            transactionBlock: await txNo.build({ client: suiClient }),
+            transactionBlock: await txNo.build({ client: suiClient as any }),
           });
 
           // Parse YES shares
@@ -120,7 +120,10 @@ export function useUserPositions(markets: any[]): UseUserPositionsReturn {
             });
           }
         } catch (err) {
-          console.error(`Error fetching position for market ${market.id}:`, err);
+          console.error(
+            `Error fetching position for market ${market.id}:`,
+            err
+          );
           // Continue with next market
         }
       }
@@ -128,8 +131,10 @@ export function useUserPositions(markets: any[]): UseUserPositionsReturn {
       console.log(`✅ [Positions] Found ${userPositions.length} positions`);
       setPositions(userPositions);
     } catch (err) {
-      console.error('Error fetching user positions:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch positions');
+      console.error("Error fetching user positions:", err);
+      setError(
+        err instanceof Error ? err.message : "Failed to fetch positions"
+      );
       setPositions([]);
     } finally {
       setLoading(false);
@@ -141,7 +146,10 @@ export function useUserPositions(markets: any[]): UseUserPositionsReturn {
   }, [account?.address, markets.length]);
 
   // Calculate total value
-  const totalValue = positions.reduce((sum, pos) => sum + pos.estimatedValue, 0);
+  const totalValue = positions.reduce(
+    (sum, pos) => sum + pos.estimatedValue,
+    0
+  );
 
   return {
     positions,
@@ -156,7 +164,7 @@ export function useUserPositions(markets: any[]): UseUserPositionsReturn {
 function parseBigIntFromBytes(bytes: number[] | string): bigint {
   let uint8Array: Uint8Array;
 
-  if (typeof bytes === 'string') {
+  if (typeof bytes === "string") {
     // Handle base64 string
     const binaryString = atob(bytes);
     uint8Array = new Uint8Array(binaryString.length);

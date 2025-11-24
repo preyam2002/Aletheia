@@ -561,7 +561,7 @@ export default function GraphPage() {
       }
 
       signAndExecute(
-        { transaction: tx },
+        { transaction: tx as any },
         {
           onSuccess: () => {
             showToast(
@@ -712,7 +712,7 @@ export default function GraphPage() {
     }
 
     signAndExecute(
-      { transaction: tx },
+      { transaction: tx as any },
       {
         onSuccess: () => {
           showToast(`${sellingSide ? "YES" : "NO"} shares sold!`, "success");

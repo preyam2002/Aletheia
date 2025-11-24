@@ -94,7 +94,7 @@ export function EarlyResolutionButton({
 
       signAndExecute(
         {
-          transaction: tx,
+          transaction: tx as any,
         },
         {
           onSuccess: async (result) => {

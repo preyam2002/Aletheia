@@ -331,7 +331,7 @@ export function UnifiedMarketForm() {
       setCurrentStep("Waiting for wallet approval...");
       setUploadProgress(80);
       signAndExecute(
-        { transaction: tx },
+        { transaction: tx as any },
         {
           onSuccess: (result) => {
             console.log("Market created:", result);

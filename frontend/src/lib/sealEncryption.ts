@@ -43,7 +43,7 @@ export async function encryptTradeData(
     const keyServerObjectIds = getAllowlistedKeyServers(sealNetwork as any);
     const keyServers = await retrieveKeyServers({
       objectIds: keyServerObjectIds,
-      client: suiClient,
+      client: suiClient as any,
     });
 
     if (keyServers.length === 0) {

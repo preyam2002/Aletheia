@@ -166,7 +166,7 @@ export default function AdminManagementPage() {
       });
 
       signAndExecute(
-        { transaction: tx },
+        { transaction: tx as any },
         {
           onSuccess: () => {
             showToast("Admin added successfully!", "success");
@@ -215,7 +215,7 @@ export default function AdminManagementPage() {
       });
 
       signAndExecute(
-        { transaction: tx },
+        { transaction: tx as any },
         {
           onSuccess: () => {
             showToast("Admin removed successfully!", "success");

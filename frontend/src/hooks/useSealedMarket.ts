@@ -28,7 +28,7 @@ export function useSealedMarket(marketId: string) {
       // Step 1: Encrypt trade data
       const { encryptedBytes, encryptionId, packageIdBytes } = await encryptTradeData(
         trade,
-        suiClient
+        suiClient as any
       );
 
       console.log('🔑 Requesting derived keys from SEAL key servers...');
@@ -72,7 +72,7 @@ export function useSealedMarket(marketId: string) {
       return new Promise((resolve, reject) => {
         signAndExecuteTransaction(
           {
-            transaction: tx,
+            transaction: tx as any,
           },
           {
             onSuccess: (result) => {

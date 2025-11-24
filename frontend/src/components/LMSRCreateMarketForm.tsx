@@ -287,7 +287,7 @@ export function LMSRCreateMarketForm() {
       setCurrentStep("Waiting for wallet approval...");
       setUploadProgress(80);
       signAndExecute(
-        { transaction: tx },
+        { transaction: tx as any },
         {
           onSuccess: (result) => {
             console.log("LMSR Market created:", result);

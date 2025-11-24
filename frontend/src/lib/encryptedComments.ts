@@ -380,7 +380,7 @@ export async function encryptComment(
     console.log("🖥️ Key server IDs:", serverObjectIds);
 
     const sealClient = new SealClient({
-      suiClient,
+      suiClient: suiClient as any,
       serverConfigs: serverObjectIds.map((id) => ({
         objectId: id,
         weight: 1,
@@ -884,7 +884,7 @@ export async function decryptComment(
     let sealClient: any;
     try {
       sealClient = new SealClient({
-        suiClient,
+        suiClient: suiClient as any,
         serverConfigs: serverObjectIds.map((id) => ({
           objectId: id,
           weight: 1,

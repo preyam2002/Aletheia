@@ -22,7 +22,7 @@ export function useSuiNS(address: string | null | undefined) {
     const resolveName = async () => {
       setLoading(true);
       try {
-        const name = await resolveSuiNSName(address, suiClient, NETWORK);
+        const name = await resolveSuiNSName(address, suiClient as any, NETWORK);
         if (!cancelled) {
           setSuiNSName(name);
         }
@@ -80,7 +80,7 @@ export function useSuiNSBatch(addresses: string[]) {
         const nameMap = new Map<string, string | null>();
         await Promise.all(
           addresses.map(async (address) => {
-            const name = await resolveSuiNSName(address, suiClient, NETWORK);
+            const name = await resolveSuiNSName(address, suiClient as any, NETWORK);
             if (!cancelled) {
               nameMap.set(address, name);
             }

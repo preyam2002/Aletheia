@@ -18,7 +18,7 @@ function getSuinsClient(
     suinsClients.set(
       key,
       new SuinsClient({
-        client: suiClient,
+        client: suiClient as any,
         network: network === 'devnet' ? 'testnet' : network, // devnet uses testnet registry
       })
     );

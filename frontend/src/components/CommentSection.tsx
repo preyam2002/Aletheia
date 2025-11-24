@@ -217,7 +217,7 @@ export function CommentSection({ marketId }: CommentSectionProps) {
         (tx: Transaction) =>
           new Promise((resolve, reject) => {
             signAndExecute(
-              { transaction: tx },
+              { transaction: tx as any },
               {
                 onSuccess: (result) => resolve(result),
                 onError: (error) => {
@@ -269,7 +269,7 @@ export function CommentSection({ marketId }: CommentSectionProps) {
         (tx: Transaction) =>
           new Promise((resolve, reject) => {
             signAndExecute(
-              { transaction: tx },
+              { transaction: tx as any },
               {
                 onSuccess: (result) => {
                   console.log("✅ Access purchased successfully");
@@ -424,7 +424,7 @@ export function CommentSection({ marketId }: CommentSectionProps) {
       await new Promise<void>((resolve, reject) => {
         signAndExecute(
           {
-            transaction: tx,
+            transaction: tx as any,
           },
           {
             onSuccess: () => {
@@ -486,7 +486,7 @@ export function CommentSection({ marketId }: CommentSectionProps) {
       await new Promise<void>((resolve, reject) => {
         signAndExecute(
           {
-            transaction: tx,
+            transaction: tx as any,
           },
           {
             onSuccess: () => {

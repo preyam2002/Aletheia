@@ -101,7 +101,7 @@ export default function Home() {
       tx.setGasBudget(10_000_000); // 0.01 SUI
 
       signAndExecute(
-        { transaction: tx },
+        { transaction: tx as any },
         {
           onSuccess: (result) => {
             console.log("Quick market created:", result);
@@ -165,7 +165,7 @@ export default function Home() {
       });
 
       signAndExecute(
-        { transaction: tx },
+        { transaction: tx as any },
         {
           onSuccess: (result) => {
             console.log("Quick multi-outcome market created:", result);

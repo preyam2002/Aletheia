@@ -1494,13 +1494,28 @@ export async function handleCommentPostedEvents(
       // Derive isEncrypted from unlock_price (if > 0, it's encrypted/premium)
       const isEncrypted = parsedEvent.unlock_price > 0;
 
+      // Handle walrusCid: For unencrypted comments (unlock_price = 0), walrus_cid is empty
+      // because it's only used for encrypted/premium content. The actual content is in
+      // unencrypted_walrus_cid. We use unencrypted_walrus_cid as fallback to satisfy
+      // the required field constraint in the Comment model.
+      // Priority: walrus_cid (encrypted/premium) > unencrypted_walrus_cid > preview_walrus_cid
+      const walrusCid = parsedEvent.walrus_cid?.trim() || 
+                       parsedEvent.unencrypted_walrus_cid?.trim() || 
+                       parsedEvent.preview_walrus_cid?.trim() || 
+                       "";
+
+      if (!walrusCid) {
+        console.warn(`⚠️  Comment ${commentId} has no walrus CID, skipping...`);
+        continue;
+      }
+
       const comment = new Comment({
         commentId: commentId,
         marketId: marketId,
         author: parsedEvent.author,
         unencrypted_walrus_cid: parsedEvent.unencrypted_walrus_cid,
         preview_walrus_cid: parsedEvent.preview_walrus_cid,
-        walrusCid: parsedEvent.walrus_cid,
+        walrusCid: walrusCid,
         timestamp: parsedEvent.created_at, // Map created_at to timestamp
         parentId: undefined, // Comments don't support replies in the contract yet
         isEncrypted: isEncrypted,

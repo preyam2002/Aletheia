@@ -72,19 +72,54 @@ router.get('/', async (req, res) => {
           if (market && latestProb) {
             let currentPrice = 0;
 
-            // Get current price based on market type
-            if (latestProb.probabilityYes !== undefined) {
-              // Binary market
-              currentPrice = position.position === 'YES'
-                ? latestProb.probabilityYes / 10000
-                : (10000 - latestProb.probabilityYes) / 10000;
-            } else if (latestProb.outcomeProbabilities && latestProb.outcomeProbabilities.length > 0) {
-              // Multi-outcome market
-              const outcomeIndex = position.outcomeIndex ?? 0;
-              if (outcomeIndex < latestProb.outcomeProbabilities.length) {
-                currentPrice = latestProb.outcomeProbabilities[outcomeIndex] / 10000;
-              } else {
-                currentPrice = 1 / (latestProb.outcomeCount || 2) / 10000;
+            // For resolved markets, use the actual outcome instead of probability
+            if (market.isResolved) {
+              // Market is resolved - check if position matches winning outcome
+              if (latestProb.probabilityYes !== undefined) {
+                // Binary market
+                const marketOutcome = market.outcome !== undefined
+                  ? market.outcome
+                  : market.winningOutcomeIndex === 0
+                  ? true
+                  : market.winningOutcomeIndex === 1
+                  ? false
+                  : undefined;
+                
+                if (marketOutcome !== undefined) {
+                  // Position wins if it matches the outcome
+                  const positionWon = (position.position === 'YES' && marketOutcome === true) ||
+                                     (position.position === 'NO' && marketOutcome === false);
+                  currentPrice = positionWon ? 1.0 : 0.0;
+                } else {
+                  // Market resolved but no clear outcome - assume no payout
+                  currentPrice = 0.0;
+                }
+              } else if (latestProb.outcomeProbabilities && latestProb.outcomeProbabilities.length > 0) {
+                // Multi-outcome market
+                const outcomeIndex = position.outcomeIndex ?? 0;
+                if (market.winningOutcomeIndex !== undefined) {
+                  // Position wins if its outcome index matches the winning outcome
+                  currentPrice = outcomeIndex === market.winningOutcomeIndex ? 1.0 : 0.0;
+                } else {
+                  // Market resolved but no winning outcome - assume no payout
+                  currentPrice = 0.0;
+                }
+              }
+            } else {
+              // Market not resolved - use probability snapshot
+              if (latestProb.probabilityYes !== undefined) {
+                // Binary market
+                currentPrice = position.position === 'YES'
+                  ? latestProb.probabilityYes / 10000
+                  : (10000 - latestProb.probabilityYes) / 10000;
+              } else if (latestProb.outcomeProbabilities && latestProb.outcomeProbabilities.length > 0) {
+                // Multi-outcome market
+                const outcomeIndex = position.outcomeIndex ?? 0;
+                if (outcomeIndex < latestProb.outcomeProbabilities.length) {
+                  currentPrice = latestProb.outcomeProbabilities[outcomeIndex] / 10000;
+                } else {
+                  currentPrice = 1 / (latestProb.outcomeCount || 2) / 10000;
+                }
               }
             }
 
@@ -96,6 +131,7 @@ router.get('/', async (req, res) => {
               : position.totalCost;
 
             // Get actual position value from on-chain calculation (cached)
+            // For resolved markets, value is simply shares * price (which is 1.0 or 0.0)
             let currentValue = sharesInSui * currentPrice; // Fallback to approximation
 
             if (PACKAGE_ID && !market.isResolved) {
@@ -251,19 +287,54 @@ router.get('/:marketId', async (req, res) => {
           if (market && latestProb) {
             let currentPrice = 0;
 
-            // Get current price based on market type
-            if (latestProb.probabilityYes !== undefined) {
-              // Binary market
-              currentPrice = position.position === 'YES'
-                ? latestProb.probabilityYes / 10000
-                : (10000 - latestProb.probabilityYes) / 10000;
-            } else if (latestProb.outcomeProbabilities && latestProb.outcomeProbabilities.length > 0) {
-              // Multi-outcome market
-              const outcomeIndex = position.outcomeIndex ?? 0;
-              if (outcomeIndex < latestProb.outcomeProbabilities.length) {
-                currentPrice = latestProb.outcomeProbabilities[outcomeIndex] / 10000;
-              } else {
-                currentPrice = 1 / (latestProb.outcomeCount || 2) / 10000;
+            // For resolved markets, use the actual outcome instead of probability
+            if (market.isResolved) {
+              // Market is resolved - check if position matches winning outcome
+              if (latestProb.probabilityYes !== undefined) {
+                // Binary market
+                const marketOutcome = market.outcome !== undefined
+                  ? market.outcome
+                  : market.winningOutcomeIndex === 0
+                  ? true
+                  : market.winningOutcomeIndex === 1
+                  ? false
+                  : undefined;
+                
+                if (marketOutcome !== undefined) {
+                  // Position wins if it matches the outcome
+                  const positionWon = (position.position === 'YES' && marketOutcome === true) ||
+                                     (position.position === 'NO' && marketOutcome === false);
+                  currentPrice = positionWon ? 1.0 : 0.0;
+                } else {
+                  // Market resolved but no clear outcome - assume no payout
+                  currentPrice = 0.0;
+                }
+              } else if (latestProb.outcomeProbabilities && latestProb.outcomeProbabilities.length > 0) {
+                // Multi-outcome market
+                const outcomeIndex = position.outcomeIndex ?? 0;
+                if (market.winningOutcomeIndex !== undefined) {
+                  // Position wins if its outcome index matches the winning outcome
+                  currentPrice = outcomeIndex === market.winningOutcomeIndex ? 1.0 : 0.0;
+                } else {
+                  // Market resolved but no winning outcome - assume no payout
+                  currentPrice = 0.0;
+                }
+              }
+            } else {
+              // Market not resolved - use probability snapshot
+              if (latestProb.probabilityYes !== undefined) {
+                // Binary market
+                currentPrice = position.position === 'YES'
+                  ? latestProb.probabilityYes / 10000
+                  : (10000 - latestProb.probabilityYes) / 10000;
+              } else if (latestProb.outcomeProbabilities && latestProb.outcomeProbabilities.length > 0) {
+                // Multi-outcome market
+                const outcomeIndex = position.outcomeIndex ?? 0;
+                if (outcomeIndex < latestProb.outcomeProbabilities.length) {
+                  currentPrice = latestProb.outcomeProbabilities[outcomeIndex] / 10000;
+                } else {
+                  currentPrice = 1 / (latestProb.outcomeCount || 2) / 10000;
+                }
               }
             }
 
@@ -271,6 +342,7 @@ router.get('/:marketId', async (req, res) => {
             const totalCostInSui = position.totalCost;
 
             // Get actual position value from on-chain calculation (cached)
+            // For resolved markets, value is simply shares * price (which is 1.0 or 0.0)
             let currentValue = sharesInSui * currentPrice; // Fallback to approximation
 
             if (PACKAGE_ID && !market.isResolved) {

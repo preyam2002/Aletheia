@@ -76,7 +76,7 @@ export function MultiOutcomeMarketCard({
     });
 
     signAndExecute(
-      { transaction: tx },
+      { transaction: tx as any },
       {
         onSuccess: () => {
           showToast(

@@ -103,7 +103,7 @@ export function MultiOutcomeTradingPanel({
       });
 
       signAndExecute(
-        { transaction: tx },
+        { transaction: tx as any },
         {
           onSuccess: () => {
             showToast(
@@ -190,7 +190,7 @@ export function MultiOutcomeTradingPanel({
       });
 
       signAndExecute(
-        { transaction: tx },
+        { transaction: tx as any },
         {
           onSuccess: () => {
             showToast(

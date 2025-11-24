@@ -90,7 +90,7 @@ export function EarlyResolutionForm({
       });
 
       signAndExecute(
-        { transaction: tx },
+        { transaction: tx as any },
         {
           onSuccess: () => {
             setProgress(100);
