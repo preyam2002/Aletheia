@@ -121,17 +121,12 @@ router.get("/", async (req, res) => {
               }
             } else {
               // Market not resolved - use probability snapshot
-              if (latestProb.probabilityYes !== undefined) {
-                // Binary market
-                currentPrice =
-                  position.position === "YES"
-                    ? latestProb.probabilityYes / 10000
-                    : (10000 - latestProb.probabilityYes) / 10000;
-              } else if (
+              // Check what probability data is available first (more reliable than market type)
+              if (
                 latestProb.outcomeProbabilities &&
                 latestProb.outcomeProbabilities.length > 0
               ) {
-                // Multi-outcome market
+                // Multi-outcome market - use outcomeProbabilities
                 const outcomeIndex = position.outcomeIndex ?? 0;
                 if (outcomeIndex < latestProb.outcomeProbabilities.length) {
                   currentPrice =
@@ -139,6 +134,18 @@ router.get("/", async (req, res) => {
                 } else {
                   currentPrice = 1 / (latestProb.outcomeCount || 2) / 10000;
                 }
+              } else if (latestProb.probabilityYes !== undefined) {
+                // Binary market - use probabilityYes
+                // Check outcomeIndex first if available, then fall back to position string
+                let isYesPosition = false;
+                if (position.outcomeIndex !== undefined) {
+                  isYesPosition = position.outcomeIndex === 0;
+                } else {
+                  isYesPosition = position.position === "YES";
+                }
+                currentPrice = isYesPosition
+                  ? latestProb.probabilityYes / 10000
+                  : (10000 - latestProb.probabilityYes) / 10000;
               }
             }
 
@@ -367,17 +374,12 @@ router.get("/:marketId", async (req, res) => {
               }
             } else {
               // Market not resolved - use probability snapshot
-              if (latestProb.probabilityYes !== undefined) {
-                // Binary market
-                currentPrice =
-                  position.position === "YES"
-                    ? latestProb.probabilityYes / 10000
-                    : (10000 - latestProb.probabilityYes) / 10000;
-              } else if (
+              // Check what probability data is available first (more reliable than market type)
+              if (
                 latestProb.outcomeProbabilities &&
                 latestProb.outcomeProbabilities.length > 0
               ) {
-                // Multi-outcome market
+                // Multi-outcome market - use outcomeProbabilities
                 const outcomeIndex = position.outcomeIndex ?? 0;
                 if (outcomeIndex < latestProb.outcomeProbabilities.length) {
                   currentPrice =
@@ -385,6 +387,18 @@ router.get("/:marketId", async (req, res) => {
                 } else {
                   currentPrice = 1 / (latestProb.outcomeCount || 2) / 10000;
                 }
+              } else if (latestProb.probabilityYes !== undefined) {
+                // Binary market - use probabilityYes
+                // Check outcomeIndex first if available, then fall back to position string
+                let isYesPosition = false;
+                if (position.outcomeIndex !== undefined) {
+                  isYesPosition = position.outcomeIndex === 0;
+                } else {
+                  isYesPosition = position.position === "YES";
+                }
+                currentPrice = isYesPosition
+                  ? latestProb.probabilityYes / 10000
+                  : (10000 - latestProb.probabilityYes) / 10000;
               }
             }
 

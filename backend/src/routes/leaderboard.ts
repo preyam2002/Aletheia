@@ -329,12 +329,24 @@ async function calculateProfitAndWinRate(address: string): Promise<{
 
         if (marketOutcome === undefined || marketOutcome === null) {
           // Market resolved but no clear outcome - assume no payout
-          realizedProfit = -position.totalCost;
+          // Convert from MIST to SUI for consistency
+          const costValue =
+            position.totalCost > 1000
+              ? position.totalCost / 1_000_000_000
+              : position.totalCost;
+          realizedProfit = -costValue;
         } else {
           // Check if user's position matches outcome for binary markets
-          userWon =
-            (position.position === "YES" && marketOutcome === true) ||
-            (position.position === "NO" && marketOutcome === false);
+          // Check outcomeIndex first if available, then fall back to position string
+          if (position.outcomeIndex !== undefined) {
+            userWon =
+              (position.outcomeIndex === 0 && marketOutcome === true) ||
+              (position.outcomeIndex === 1 && marketOutcome === false);
+          } else {
+            userWon =
+              (position.position === "YES" && marketOutcome === true) ||
+              (position.position === "NO" && marketOutcome === false);
+          }
         }
       }
 
