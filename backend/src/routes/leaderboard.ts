@@ -1,7 +1,7 @@
-import express from 'express';
-import Trade from '../models/Trade';
-import Market from '../models/Market';
-import { Position } from '../models/Position';
+import express from "express";
+import Trade from "../models/Trade";
+import Market from "../models/Market";
+import { Position } from "../models/Position";
 
 const router = express.Router();
 
@@ -17,31 +17,31 @@ interface _UserStats {
 }
 
 // Get global leaderboard
-router.get('/global', async (req, res) => {
+router.get("/global", async (req, res) => {
   try {
     const limit = parseInt(req.query.limit as string) || 100;
-    const sortBy = (req.query.sortBy as string) || 'volume'; // volume, trades, profit, winRate
+    const sortBy = (req.query.sortBy as string) || "volume"; // volume, trades, profit, winRate
 
     // Aggregate user statistics
     const userStats = await Trade.aggregate([
       {
         $group: {
-          _id: '$trader',
+          _id: "$trader",
           totalTrades: { $sum: 1 },
-          totalVolume: { $sum: '$cost' },
-          marketsParticipated: { $addToSet: '$marketId' },
+          totalVolume: { $sum: "$cost" },
+          marketsParticipated: { $addToSet: "$marketId" },
         },
       },
       {
         $project: {
-          address: '$_id',
+          address: "$_id",
           totalTrades: 1,
           totalVolume: 1,
-          marketsParticipated: { $size: '$marketsParticipated' },
+          marketsParticipated: { $size: "$marketsParticipated" },
           avgTradeSize: {
             $cond: {
-              if: { $gt: ['$totalTrades', 0] },
-              then: { $divide: ['$totalVolume', '$totalTrades'] },
+              if: { $gt: ["$totalTrades", 0] },
+              then: { $divide: ["$totalVolume", "$totalTrades"] },
               else: 0,
             },
           },
@@ -49,9 +49,9 @@ router.get('/global', async (req, res) => {
       },
       {
         $sort:
-          sortBy === 'trades'
+          sortBy === "trades"
             ? { totalTrades: -1 }
-            : sortBy === 'markets'
+            : sortBy === "markets"
             ? { marketsParticipated: -1 }
             : { totalVolume: -1 }, // default to volume
       },
@@ -73,9 +73,9 @@ router.get('/global', async (req, res) => {
     );
 
     // Re-sort by requested metric (profit or winRate override initial sort)
-    if (sortBy === 'profit') {
+    if (sortBy === "profit") {
       leaderboardWithStats.sort((a, b) => b.totalProfit - a.totalProfit);
-    } else if (sortBy === 'winRate') {
+    } else if (sortBy === "winRate") {
       leaderboardWithStats.sort((a, b) => b.winRate - a.winRate);
     }
 
@@ -87,13 +87,13 @@ router.get('/global', async (req, res) => {
 
     res.json(leaderboard);
   } catch (error) {
-    console.error('Error fetching leaderboard:', error);
-    res.status(500).json({ error: 'Failed to fetch leaderboard' });
+    console.error("Error fetching leaderboard:", error);
+    res.status(500).json({ error: "Failed to fetch leaderboard" });
   }
 });
 
 // Get user profile stats
-router.get('/user/:address', async (req, res) => {
+router.get("/user/:address", async (req, res) => {
   try {
     const { address } = req.params;
 
@@ -131,25 +131,27 @@ router.get('/user/:address', async (req, res) => {
           const market = await Market.findOne({ marketId: trade.marketId });
           return {
             ...trade.toObject(),
-            marketStatement: market?.statement || 'Unknown',
-            marketCategory: market?.category || 'other',
+            marketStatement: market?.statement || "Unknown",
+            marketCategory: market?.category || "other",
           };
         })
     );
 
     // Calculate badges
     const badges = [];
-    if (totalTrades >= 100) badges.push({ name: 'Veteran Trader', icon: '🎖️' });
-    if (totalTrades >= 10) badges.push({ name: 'Active Trader', icon: '⚡' });
-    if (marketsParticipated >= 50) badges.push({ name: 'Explorer', icon: '🗺️' });
-    if (totalVolume >= 1000000000000) badges.push({ name: 'Whale', icon: '🐋' }); // 1000 SUI
+    if (totalTrades >= 100) badges.push({ name: "Veteran Trader", icon: "🎖️" });
+    if (totalTrades >= 10) badges.push({ name: "Active Trader", icon: "⚡" });
+    if (marketsParticipated >= 50)
+      badges.push({ name: "Explorer", icon: "🗺️" });
+    if (totalVolume >= 1000000000000)
+      badges.push({ name: "Whale", icon: "🐋" }); // 1000 SUI
 
     // Get user's rank
     const allUsers = await Trade.aggregate([
       {
         $group: {
-          _id: '$trader',
-          totalVolume: { $sum: '$cost' },
+          _id: "$trader",
+          totalVolume: { $sum: "$cost" },
         },
       },
       { $sort: { totalVolume: -1 } },
@@ -176,13 +178,13 @@ router.get('/user/:address', async (req, res) => {
       badges,
     });
   } catch (error) {
-    console.error('Error fetching user stats:', error);
-    res.status(500).json({ error: 'Failed to fetch user stats' });
+    console.error("Error fetching user stats:", error);
+    res.status(500).json({ error: "Failed to fetch user stats" });
   }
 });
 
 // Get top traders in last 24h
-router.get('/trending-traders', async (req, res) => {
+router.get("/trending-traders", async (req, res) => {
   try {
     const limit = parseInt(req.query.limit as string) || 10;
     const hoursAgo = 24;
@@ -192,31 +194,31 @@ router.get('/trending-traders', async (req, res) => {
       { $match: { timestamp: { $gte: cutoffTime } } },
       {
         $group: {
-          _id: '$trader',
+          _id: "$trader",
           tradeCount: { $sum: 1 },
-          volume: { $sum: '$cost' },
+          volume: { $sum: "$cost" },
         },
       },
       { $sort: { volume: -1 } },
       { $limit: limit },
       {
         $project: {
-          address: '$_id',
-          tradeCount24h: '$tradeCount',
-          volume24h: '$volume',
+          address: "$_id",
+          tradeCount24h: "$tradeCount",
+          volume24h: "$volume",
         },
       },
     ]);
 
     res.json(trendingTraders);
   } catch (error) {
-    console.error('Error fetching trending traders:', error);
-    res.status(500).json({ error: 'Failed to fetch trending traders' });
+    console.error("Error fetching trending traders:", error);
+    res.status(500).json({ error: "Failed to fetch trending traders" });
   }
 });
 
 // Get category-specific leaderboard
-router.get('/category/:category', async (req, res) => {
+router.get("/category/:category", async (req, res) => {
   try {
     const { category } = req.params;
     const limit = parseInt(req.query.limit as string) || 50;
@@ -230,16 +232,16 @@ router.get('/category/:category', async (req, res) => {
       { $match: { marketId: { $in: marketIds } } },
       {
         $group: {
-          _id: '$trader',
+          _id: "$trader",
           totalTrades: { $sum: 1 },
-          totalVolume: { $sum: '$cost' },
+          totalVolume: { $sum: "$cost" },
         },
       },
       { $sort: { totalVolume: -1 } },
       { $limit: limit },
       {
         $project: {
-          address: '$_id',
+          address: "$_id",
           totalTrades: 1,
           totalVolume: 1,
         },
@@ -255,8 +257,8 @@ router.get('/category/:category', async (req, res) => {
 
     res.json(leaderboard);
   } catch (error) {
-    console.error('Error fetching category leaderboard:', error);
-    res.status(500).json({ error: 'Failed to fetch category leaderboard' });
+    console.error("Error fetching category leaderboard:", error);
+    res.status(500).json({ error: "Failed to fetch category leaderboard" });
   }
 });
 
@@ -272,7 +274,7 @@ async function calculateProfitAndWinRate(address: string): Promise<{
     // Get all resolved positions for this user
     const resolvedPositions = await Position.find({
       trader: address,
-      marketStatus: 'resolved',
+      marketStatus: "resolved",
     });
 
     if (resolvedPositions.length === 0) {
@@ -299,28 +301,64 @@ async function calculateProfitAndWinRate(address: string): Promise<{
       // Calculate realized profit for this position
       let realizedProfit = 0;
 
-      // Derive outcome from winningOutcomeIndex if outcome is not set
-      const marketOutcome = market.outcome !== undefined 
-        ? market.outcome 
-        : (market.winningOutcomeIndex === 0 ? true : market.winningOutcomeIndex === 1 ? false : undefined);
+      // Check if user's position matches outcome
+      // For multi-outcome markets, check outcomeIndex; for binary markets, check position string
+      let userWon = false;
 
-      if (marketOutcome === undefined || marketOutcome === null) {
-        // Market resolved but no clear outcome - assume no payout
-        realizedProfit = -position.totalCost;
-      } else {
-        // Check if user's position matches outcome
-        const userWon =
-          (position.position === 'YES' && marketOutcome === true) ||
-          (position.position === 'NO' && marketOutcome === false);
-
-        if (userWon) {
-          // User won - they get their shares redeemed at face value (1 SUI per share)
-          // Profit = redemption value - cost
-          realizedProfit = position.shares - position.totalCost;
-        } else {
-          // User lost - they lose their entire investment
-          realizedProfit = -position.totalCost;
+      if (
+        market.marketType === "multi-outcome" ||
+        (market.outcomeCount && market.outcomeCount > 2)
+      ) {
+        // Multi-outcome market: check if position's outcomeIndex matches winningOutcomeIndex
+        if (
+          market.winningOutcomeIndex !== undefined &&
+          position.outcomeIndex !== undefined
+        ) {
+          userWon = position.outcomeIndex === market.winningOutcomeIndex;
         }
+      } else {
+        // Binary market: derive outcome from winningOutcomeIndex if outcome is not set
+        const marketOutcome =
+          market.outcome !== undefined
+            ? market.outcome
+            : market.winningOutcomeIndex === 0
+            ? true
+            : market.winningOutcomeIndex === 1
+            ? false
+            : undefined;
+
+        if (marketOutcome === undefined || marketOutcome === null) {
+          // Market resolved but no clear outcome - assume no payout
+          realizedProfit = -position.totalCost;
+        } else {
+          // Check if user's position matches outcome for binary markets
+          userWon =
+            (position.position === "YES" && marketOutcome === true) ||
+            (position.position === "NO" && marketOutcome === false);
+        }
+      }
+
+      if (userWon) {
+        // User won - they get their shares redeemed at face value (1 SUI per share)
+        // Profit = redemption value - cost
+        // Note: shares and totalCost are stored in MIST, but profit calculation should be consistent
+        // If shares/totalCost are already in SUI, use as-is; otherwise convert
+        const sharesValue =
+          position.shares > 1000
+            ? position.shares / 1_000_000_000
+            : position.shares;
+        const costValue =
+          position.totalCost > 1000
+            ? position.totalCost / 1_000_000_000
+            : position.totalCost;
+        realizedProfit = sharesValue - costValue;
+      } else if (realizedProfit === 0) {
+        // User lost - they lose their entire investment
+        const costValue =
+          position.totalCost > 1000
+            ? position.totalCost / 1_000_000_000
+            : position.totalCost;
+        realizedProfit = -costValue;
       }
 
       // Aggregate profit per market (in case user has multiple positions)
@@ -344,7 +382,8 @@ async function calculateProfitAndWinRate(address: string): Promise<{
     }
 
     const marketsResolved = marketResults.size;
-    const winRate = marketsResolved > 0 ? (marketsWon / marketsResolved) * 100 : 0;
+    const winRate =
+      marketsResolved > 0 ? (marketsWon / marketsResolved) * 100 : 0;
 
     return {
       totalProfit,
@@ -354,7 +393,7 @@ async function calculateProfitAndWinRate(address: string): Promise<{
       marketsResolved,
     };
   } catch (error) {
-    console.error('Error calculating profit/win rate:', error);
+    console.error("Error calculating profit/win rate:", error);
     return {
       totalProfit: 0,
       winRate: 0,

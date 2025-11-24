@@ -245,16 +245,16 @@ export class NautilusOracleService {
 
     if (txResult.effects?.status?.status !== "success") {
       const error = txResult.effects?.status?.error || "Unknown error";
-      
+
       // Check for Enclave Not Registered error (MoveAbort 5)
       if (error.includes("MoveAbort") && error.includes(" 5)")) {
         throw new Error(
           `❌ [Nautilus] Resolution failed: Enclave key not registered (Error Code 5).\n` +
-          `   The enclave's public key must be registered on-chain before it can resolve markets.\n` +
-          `   Run the registration script: npm run register-enclave-key`
+            `   The enclave's public key must be registered on-chain before it can resolve markets.\n` +
+            `   Run the registration script: npm run register-enclave-key`
         );
       }
-      
+
       throw new Error(`Transaction failed: ${error}`);
     }
 

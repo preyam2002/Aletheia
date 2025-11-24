@@ -84,42 +84,59 @@ router.get("/:address/earnings", async (req, res) => {
         continue;
       }
 
-      // Derive outcome from winningOutcomeIndex if outcome is not set
-      const marketOutcome =
-        market.outcome !== undefined
-          ? market.outcome
-          : market.winningOutcomeIndex === 0
-          ? true
-          : market.winningOutcomeIndex === 1
-          ? false
-          : undefined;
-
-      if (marketOutcome === undefined || marketOutcome === null) {
-        // Market resolved but no clear outcome - assume no payout
-        // Use position.totalCost if available, otherwise fall back to trades
-        // Both are in MIST, convert to SUI
-        const MIST_TO_SUI = 1_000_000_000;
-        const costFromPosition = position.totalCost / MIST_TO_SUI;
-        const costFromTrades =
-          (marketCosts[position.marketId] || 0) / MIST_TO_SUI;
-        const cost = costFromPosition > 0 ? costFromPosition : costFromTrades;
-
-        if (!marketResults.has(position.marketId)) {
-          marketResults.set(position.marketId, {
-            cost,
-            earnings: 0,
-            net: -cost,
-            statement: position.statement || market.statement,
-            resolveTime: market.resolveTime || market.createdAt,
-          });
-        }
-        continue;
-      }
-
       // Check if user's position matches outcome
-      const userWon =
-        (position.position === "YES" && marketOutcome === true) ||
-        (position.position === "NO" && marketOutcome === false);
+      // For multi-outcome markets, check outcomeIndex; for binary markets, check position string
+      let userWon = false;
+
+      if (
+        market.marketType === "multi-outcome" ||
+        (market.outcomeCount && market.outcomeCount > 2)
+      ) {
+        // Multi-outcome market: check if position's outcomeIndex matches winningOutcomeIndex
+        if (
+          market.winningOutcomeIndex !== undefined &&
+          position.outcomeIndex !== undefined
+        ) {
+          userWon = position.outcomeIndex === market.winningOutcomeIndex;
+        }
+      } else {
+        // Binary market: derive outcome from winningOutcomeIndex if outcome is not set
+        const marketOutcome =
+          market.outcome !== undefined
+            ? market.outcome
+            : market.winningOutcomeIndex === 0
+            ? true
+            : market.winningOutcomeIndex === 1
+            ? false
+            : undefined;
+
+        if (marketOutcome === undefined || marketOutcome === null) {
+          // Market resolved but no clear outcome - assume no payout
+          // Use position.totalCost if available, otherwise fall back to trades
+          // Both are in MIST, convert to SUI
+          const MIST_TO_SUI = 1_000_000_000;
+          const costFromPosition = position.totalCost / MIST_TO_SUI;
+          const costFromTrades =
+            (marketCosts[position.marketId] || 0) / MIST_TO_SUI;
+          const cost = costFromPosition > 0 ? costFromPosition : costFromTrades;
+
+          if (!marketResults.has(position.marketId)) {
+            marketResults.set(position.marketId, {
+              cost,
+              earnings: 0,
+              net: -cost,
+              statement: position.statement || market.statement,
+              resolveTime: market.resolveTime || market.createdAt,
+            });
+          }
+          continue;
+        }
+
+        // Check if user's position matches outcome for binary markets
+        userWon =
+          (position.position === "YES" && marketOutcome === true) ||
+          (position.position === "NO" && marketOutcome === false);
+      }
 
       // Shares and totalCost are always stored in MIST from blockchain events
       // Convert to SUI for earnings calculation (1 SUI = 1_000_000_000 MIST)
@@ -176,28 +193,49 @@ router.get("/:address/earnings", async (req, res) => {
         if (market) {
           // Calculate earnings from trades (fallback if no position exists)
           const marketTrades = trades.filter((t) => t.marketId === marketId);
-          const marketOutcome =
-            market.outcome !== undefined
-              ? market.outcome
-              : market.winningOutcomeIndex === 0
-              ? true
-              : market.winningOutcomeIndex === 1
-              ? false
-              : undefined;
 
           let earnings = 0;
-          if (marketOutcome !== undefined && marketOutcome !== null) {
-            // Sum up winning shares from trades
-            for (const trade of marketTrades) {
-              if (trade.isSell) continue; // Skip sell trades for earnings calculation
 
-              const tradeWon =
-                (trade.outcomeIndex === 0 && marketOutcome === true) ||
-                (trade.outcomeIndex === 1 && marketOutcome === false);
+          // Check if market is multi-outcome or binary
+          if (
+            market.marketType === "multi-outcome" ||
+            (market.outcomeCount && market.outcomeCount > 2)
+          ) {
+            // Multi-outcome market: check if trade's outcomeIndex matches winningOutcomeIndex
+            if (market.winningOutcomeIndex !== undefined) {
+              for (const trade of marketTrades) {
+                if (trade.isSell) continue; // Skip sell trades for earnings calculation
 
-              if (tradeWon) {
-                // Convert quantity from MIST to SUI
-                earnings += trade.quantity / 1_000_000_000;
+                if (trade.outcomeIndex === market.winningOutcomeIndex) {
+                  // Convert quantity from MIST to SUI
+                  earnings += trade.quantity / 1_000_000_000;
+                }
+              }
+            }
+          } else {
+            // Binary market: derive outcome from winningOutcomeIndex if outcome is not set
+            const marketOutcome =
+              market.outcome !== undefined
+                ? market.outcome
+                : market.winningOutcomeIndex === 0
+                ? true
+                : market.winningOutcomeIndex === 1
+                ? false
+                : undefined;
+
+            if (marketOutcome !== undefined && marketOutcome !== null) {
+              // Sum up winning shares from trades
+              for (const trade of marketTrades) {
+                if (trade.isSell) continue; // Skip sell trades for earnings calculation
+
+                const tradeWon =
+                  (trade.outcomeIndex === 0 && marketOutcome === true) ||
+                  (trade.outcomeIndex === 1 && marketOutcome === false);
+
+                if (tradeWon) {
+                  // Convert quantity from MIST to SUI
+                  earnings += trade.quantity / 1_000_000_000;
+                }
               }
             }
           }

@@ -1,10 +1,10 @@
 #!/usr/bin/env ts-node
 /**
  * Register Nautilus Enclave Key
- * 
+ *
  * This script registers the enclave's public key on-chain, which is required
  * before the oracle can resolve markets with attestation verification.
- * 
+ *
  * Usage:
  *   ts-node scripts/register-nautilus-enclave-key.ts <admin-cap-id>
  */
@@ -90,8 +90,12 @@ async function main() {
     const attestation = response.data;
 
     console.log("✅ Attestation received");
-    console.log(`   Public Key size: ${attestation.public_key.length} bytes (base64)`);
-    console.log(`   Document size: ${attestation.attestation_document.length} bytes (base64)`);
+    console.log(
+      `   Public Key size: ${attestation.public_key.length} bytes (base64)`
+    );
+    console.log(
+      `   Document size: ${attestation.attestation_document.length} bytes (base64)`
+    );
     console.log("");
 
     // 2. Convert to byte arrays
@@ -135,11 +139,12 @@ async function main() {
     console.log("");
     console.log("🎉 Your Nautilus oracle is now ready to resolve markets!");
   } catch (error: unknown) {
-    const errorMessage =
-      error instanceof Error ? error.message : String(error);
-    
-    if (errorMessage.includes("already registered") || 
-        errorMessage.includes("EKeyAlreadyRegistered")) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+
+    if (
+      errorMessage.includes("already registered") ||
+      errorMessage.includes("EKeyAlreadyRegistered")
+    ) {
       console.log("");
       console.log("ℹ️  Enclave key appears to already be registered");
       console.log("   This is fine - you can proceed with market resolution");
@@ -147,13 +152,16 @@ async function main() {
       console.error("");
       console.error("❌ Failed to register enclave key");
       console.error(`   ${errorMessage}`);
-      
-      if (errorMessage.includes("ECONNREFUSED") || errorMessage.includes("timeout")) {
+
+      if (
+        errorMessage.includes("ECONNREFUSED") ||
+        errorMessage.includes("timeout")
+      ) {
         console.error("");
         console.error("💡 Tip: Make sure your Nautilus proxy is running");
         console.error(`   Expected at: ${proxyUrl}`);
       }
-      
+
       process.exit(1);
     }
   }
@@ -163,4 +171,3 @@ main().catch((error) => {
   console.error("❌ Unexpected error:", error);
   process.exit(1);
 });
-

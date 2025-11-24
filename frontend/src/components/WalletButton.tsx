@@ -1,21 +1,28 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
+import { useState } from "react";
 import {
   useAccounts,
   useConnectWallet,
   useCurrentAccount,
   useDisconnectWallet,
   useSwitchAccount,
-  useWallets
-} from '@mysten/dapp-kit';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Wallet, ChevronDown, LogOut, Check, RefreshCw } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { useBalance } from '@/hooks/useBalance';
-import { useSuiNS } from '@/hooks/useSuiNS';
+  useWallets,
+} from "@mysten/dapp-kit";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Wallet,
+  ChevronDown,
+  LogOut,
+  Check,
+  RefreshCw,
+  ExternalLink,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useBalance } from "@/hooks/useBalance";
+import { useSuiNS } from "@/hooks/useSuiNS";
 
 export function WalletButton() {
   const accounts = useAccounts();
@@ -25,7 +32,9 @@ export function WalletButton() {
   const { mutate: disconnect } = useDisconnectWallet();
   const { mutate: switchAccount } = useSwitchAccount();
   const { balance, balanceLoading, refreshBalance } = useBalance();
-  const { formatAddress: formatAddressWithSuiNS } = useSuiNS(currentAccount?.address);
+  const { formatAddress: formatAddressWithSuiNS } = useSuiNS(
+    currentAccount?.address
+  );
 
   const [showWalletModal, setShowWalletModal] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
@@ -47,7 +56,10 @@ export function WalletButton() {
           className="gap-1 sm:gap-2"
         >
           <Wallet className="h-4 w-4" />
-          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-foreground/60">
+          <Badge
+            variant="outline"
+            className="text-[10px] px-1.5 py-0 h-4 border-foreground/60"
+          >
             TESTNET
           </Badge>
           <span className="hidden xs:inline">CONNECT</span>
@@ -93,9 +105,39 @@ export function WalletButton() {
                   </Button>
                 ))}
                 {wallets.length === 0 && (
-                  <p className="brutalist-mono text-xs uppercase text-center py-6 opacity-60">
-                    NO WALLETS DETECTED. PLEASE INSTALL A WALLET EXTENSION.
-                  </p>
+                  <div className="space-y-4 py-6">
+                    <p className="brutalist-mono text-xs uppercase text-center opacity-60 mb-4">
+                      NO WALLETS DETECTED
+                    </p>
+                    <div className="space-y-3 border-2 border-foreground/20 bg-background/40 p-4">
+                      <p className="brutalist-mono text-xs uppercase font-bold text-center mb-3">
+                        GET STARTED:
+                      </p>
+                      <div className="space-y-2">
+                        <a
+                          href="https://chrome.google.com/webstore/detail/sui-wallet/opcgpfmipidbgpenhmajoajpbobppdil"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-between gap-2 w-full px-3 py-2 border-2 border-primary/30 bg-primary/5 hover:border-primary/50 hover:bg-primary/10 transition-all brutalist-mono text-xs uppercase"
+                        >
+                          <span>Download Sui Wallet</span>
+                          <ExternalLink className="h-3 w-3 flex-shrink-0" />
+                        </a>
+                        <a
+                          href="https://faucet.sui.io/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-between gap-2 w-full px-3 py-2 border-2 border-success/30 bg-success/5 hover:border-success/50 hover:bg-success/10 transition-all brutalist-mono text-xs uppercase"
+                        >
+                          <span>Get Testnet SUI</span>
+                          <ExternalLink className="h-3 w-3 flex-shrink-0" />
+                        </a>
+                      </div>
+                      <p className="brutalist-mono text-[10px] uppercase text-center opacity-50 mt-3">
+                        After installing, refresh this page
+                      </p>
+                    </div>
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -115,11 +157,16 @@ export function WalletButton() {
         className="gap-1 sm:gap-2 min-w-0 border-2 border-chart-1/50 hover:border-chart-1 hover:bg-chart-1/10"
       >
         <Wallet className="h-4 w-4 flex-shrink-0" />
-        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-foreground/60">
+        <Badge
+          variant="outline"
+          className="text-[10px] px-1.5 py-0 h-4 border-foreground/60"
+        >
           TESTNET
         </Badge>
         <span className="brutalist-mono text-xs truncate">
-          {currentAccount.address ? formatAddressWithSuiNS((addr) => formatAddress(addr)) : ''}
+          {currentAccount.address
+            ? formatAddressWithSuiNS((addr) => formatAddress(addr))
+            : ""}
         </span>
         <ChevronDown className="h-3 w-3 flex-shrink-0" />
       </Button>
@@ -146,7 +193,7 @@ export function WalletButton() {
                 </p>
                 <div className="flex items-center justify-between gap-2">
                   <p className="brutalist-mono text-xs opacity-60">
-                    Balance: {balanceLoading ? '...' : `${balance} SUI`}
+                    Balance: {balanceLoading ? "..." : `${balance} SUI`}
                   </p>
                   <button
                     onClick={refreshBalance}
@@ -154,7 +201,11 @@ export function WalletButton() {
                     className="p-1 hover:bg-foreground hover:text-background transition-all disabled:opacity-50"
                     title="Refresh balance"
                   >
-                    <RefreshCw className={`h-3 w-3 ${balanceLoading ? 'animate-spin' : ''}`} />
+                    <RefreshCw
+                      className={`h-3 w-3 ${
+                        balanceLoading ? "animate-spin" : ""
+                      }`}
+                    />
                   </button>
                 </div>
               </div>
@@ -176,16 +227,16 @@ export function WalletButton() {
                               setShowAccountMenu(false);
                             },
                             onError: (error) => {
-                              console.error('Failed to switch account:', error);
+                              console.error("Failed to switch account:", error);
                             },
                           }
                         );
                       }}
                       className={cn(
-                        'w-full text-left px-4 py-3 brutalist-mono text-xs transition-all hover:bg-foreground hover:text-background flex items-center justify-between gap-2',
+                        "w-full text-left px-4 py-3 brutalist-mono text-xs transition-all hover:bg-foreground hover:text-background flex items-center justify-between gap-2",
                         currentAccount &&
                           account.address === currentAccount.address &&
-                          'bg-foreground text-background'
+                          "bg-foreground text-background"
                       )}
                     >
                       <span className="truncate">
