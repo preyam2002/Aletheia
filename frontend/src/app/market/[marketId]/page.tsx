@@ -519,10 +519,13 @@ export default function GraphPage() {
       const totalWithFee = Math.floor(paymentMist * 1.01);
 
       const tx = new Transaction();
+      
+      // Set gas budget BEFORE splitting coins to ensure Sui knows how much gas we need
+      // This prevents "InsufficientGas" errors when splitting from tx.gas
+      // User must have enough balance to cover: payment amount + gas budget
+      tx.setGasBudget(200_000_000); // 0.2 SUI for gas
+      
       const [coin] = tx.splitCoins(tx.gas, [tx.pure.u64(totalWithFee)]);
-
-      // Set gas budget to prevent automatic budget calculation issues
-      tx.setGasBudget(20_000_000); // 0.02 SUI
 
       // Log transaction details for debugging
       console.log("Buy transaction details:", {
