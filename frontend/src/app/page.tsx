@@ -293,7 +293,7 @@ export default function Home() {
         <MarketList
           leftAction={
             <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center w-full sm:w-auto">
-              <Button
+              {/* <Button
                 onClick={createQuickMarket}
                 disabled={!account || isCreatingQuickMarket}
                 size="lg"
@@ -336,7 +336,7 @@ export default function Home() {
                     <span className="sm:hidden">🎯 MULTI-OUTCOME</span>
                   </>
                 )}
-              </Button>
+              </Button> */}
               {isAdmin && (
                 <Link href="/create-market" className="w-full sm:w-auto">
                   <Button

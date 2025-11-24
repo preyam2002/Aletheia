@@ -23,7 +23,7 @@ impl WalrusClient {
     pub async fn retrieve(&self, blob_id: &str) -> Result<String> {
         info!("📦 Retrieving blob from Walrus: {}", blob_id);
 
-        let url = format!("{}/v1/{}", self.aggregator_url, blob_id);
+        let url = format!("{}/v1/blobs/{}", self.aggregator_url, blob_id);
         debug!("Fetching from URL: {}", url);
 
         let response = self
@@ -54,7 +54,7 @@ impl WalrusClient {
     pub async fn retrieve_bytes(&self, blob_id: &str) -> Result<Vec<u8>> {
         info!("📦 Retrieving bytes blob from Walrus: {}", blob_id);
 
-        let url = format!("{}/v1/{}", self.aggregator_url, blob_id);
+        let url = format!("{}/v1/blobs/{}", self.aggregator_url, blob_id);
         debug!("Fetching from URL: {}", url);
 
         let response = self

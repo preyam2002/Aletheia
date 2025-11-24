@@ -116,6 +116,8 @@ Respond in JSON format:
             )
         };
 
+        info!("📝 Generated Prompt:\n{}", prompt);
+
         let request = ChatRequest {
             model: "gpt-4-turbo-preview".to_string(),
             messages: vec![Message {
@@ -168,6 +170,8 @@ Respond in JSON format:
 }}"#,
             claim, metadata
         );
+
+        info!("📝 Generated Prompt:\n{}", prompt);
 
         let request = ChatRequest {
             model: "gpt-4o".to_string(),
@@ -222,6 +226,8 @@ Respond in JSON format:
             .context("No choices in OpenAI response")?
             .message
             .content;
+
+        info!("📩 OpenAI Response:\n{}", result_text);
 
         // Intermediate struct for loose deserialization
         #[derive(Deserialize)]

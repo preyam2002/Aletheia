@@ -163,11 +163,13 @@ async fn get_attestation(State(state): State<Arc<AppState>>) -> Result<Json<serd
     }
 }
 
+use axum::http::StatusCode;
+
 /// Process oracle resolution request - main oracle logic
 async fn process_data(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<ProcessDataRequest>,
-) -> Result<Json<ProcessDataResponse>, String> {
+) -> Result<Json<ProcessDataResponse>, (StatusCode, String)> {
     info!("🔍 Processing resolution request for market: {}", payload.market_id);
 
     // 1. Retrieve evidence from Walrus
@@ -175,51 +177,49 @@ async fn process_data(
         .walrus_client
         .retrieve(&payload.evidence_blob_id)
         .await
-        .map_err(|e| format!("Failed to retrieve evidence: {}", e))?;
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to retrieve evidence: {}", e)))?;
+
+    // Log evidence preview
+    info!("📄 Retrieved Evidence (first 500 chars):\n{}", &evidence.chars().take(500).collect::<String>());
 
     // 2. Determine verification type based on evidence content
     let verification = if let Ok(evidence_data) = serde_json::from_str::<types::EvidenceData>(&evidence) {
+        info!("🧩 Parsed evidence as structured EvidenceData");
         if evidence_data.market_type.as_deref() == Some("MEDIA_VERIFICATION") {
             info!("📷 Detected MEDIA_VERIFICATION market");
             
             let media_blob_id = evidence_data.media_blob_id
-                .ok_or_else(|| "Missing media_blob_id".to_string())?;
+                .ok_or_else(|| (StatusCode::BAD_REQUEST, "Missing media_blob_id".to_string()))?;
             let metadata_blob_id = evidence_data.metadata_blob_id
-                .ok_or_else(|| "Missing metadata_blob_id".to_string())?;
+                .ok_or_else(|| (StatusCode::BAD_REQUEST, "Missing metadata_blob_id".to_string()))?;
 
-            // Fetch image bytes
-            // Note: We need a way to fetch raw bytes. Assuming retrieve returns bytes-as-string or we need a new method.
-            // For now, let's assume we need to add retrieve_bytes to WalrusClient.
-            // But since I can't see walrus.rs right now, I'll assume I need to fix that next.
-            // Let's use retrieve_bytes if it existed, or retrieve and assume it handles it.
-            // Actually, I should check walrus.rs first.
-            // For this step, I will assume I will add `retrieve_bytes` to WalrusClient.
-            
             let image_bytes = state.walrus_client.retrieve_bytes(&media_blob_id).await
-                .map_err(|e| format!("Failed to retrieve media blob: {}", e))?;
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to retrieve media blob: {}", e)))?;
             
             let metadata = state.walrus_client.retrieve(&metadata_blob_id).await
-                .map_err(|e| format!("Failed to retrieve metadata blob: {}", e))?;
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to retrieve metadata blob: {}", e)))?;
 
             let image_base64 = general_purpose::STANDARD.encode(&image_bytes);
 
             state.openai_client
                 .verify_media_claim(&payload.claim, &image_base64, &metadata)
                 .await
-                .map_err(|e| format!("Failed to verify media claim: {}", e))?
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to verify media claim: {}", e)))?
         } else {
             // Standard text verification (parsed as JSON but not media)
+             info!("📝 Detected TEXT verification (structured evidence)");
              state.openai_client
                 .verify_claim(&payload.claim, &evidence, payload.outcomes.as_ref())
                 .await
-                .map_err(|e| format!("Failed to verify claim: {}", e))?
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to verify claim: {}", e)))?
         }
     } else {
         // Standard text verification (raw string)
+        info!("📝 Detected TEXT verification (raw string evidence)");
         state.openai_client
             .verify_claim(&payload.claim, &evidence, payload.outcomes.as_ref())
             .await
-            .map_err(|e| format!("Failed to verify claim: {}", e))?
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to verify claim: {}", e)))?
     };
 
     info!(
@@ -230,7 +230,7 @@ async fn process_data(
     // 3. Generate attestation document for this resolution
     let attestation = attestation::generate_attestation(&state)
         .await
-        .map_err(|e| format!("Failed to generate attestation: {}", e))?;
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to generate attestation: {}", e)))?;
 
     // 4. Sign the result with enclave private key
     let signature = attestation::sign_resolution(
@@ -241,7 +241,7 @@ async fn process_data(
         verification.confidence,
     )
     .await
-    .map_err(|e| format!("Failed to sign resolution: {}", e))?;
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to sign resolution: {}", e)))?;
 
     // 5. Return signed result with attestation
     Ok(Json(ProcessDataResponse {

@@ -3,6 +3,7 @@
 This guide provides multiple methods to delete all documents from all collections in your MongoDB Atlas database.
 
 ## ⚠️ WARNING
+
 **This will permanently delete ALL data in your database. Make sure you have a backup if you need to recover this data later.**
 
 ---
@@ -35,10 +36,12 @@ export MONGODB_URI="mongodb+srv://username:password@cluster.mongodb.net/database
 ## Method 2: Using MongoDB Atlas UI
 
 1. **Log in to MongoDB Atlas**
+
    - Go to https://cloud.mongodb.com
    - Sign in to your account
 
 2. **Navigate to Collections**
+
    - Click on your cluster
    - Click "Browse Collections" or "Collections" tab
    - Select your database
@@ -57,6 +60,7 @@ export MONGODB_URI="mongodb+srv://username:password@cluster.mongodb.net/database
 ## Method 3: Using MongoDB Compass
 
 1. **Connect to Atlas**
+
    - Open MongoDB Compass
    - Paste your Atlas connection string
    - Connect to your database
@@ -86,10 +90,10 @@ mongosh "mongodb+srv://username:password@cluster.mongodb.net/database"
 const collections = db.getCollectionNames();
 
 // Delete all documents from each collection
-collections.forEach(function(collectionName) {
+collections.forEach(function (collectionName) {
   const collection = db.getCollection(collectionName);
   const count = collection.countDocuments();
-  
+
   if (count > 0) {
     const result = collection.deleteMany({});
     print(`Deleted ${result.deletedCount} documents from ${collectionName}`);
@@ -104,7 +108,7 @@ collections.forEach(function(collectionName) {
 const collections = db.getCollectionNames();
 
 // Drop each collection
-collections.forEach(function(collectionName) {
+collections.forEach(function (collectionName) {
   db.getCollection(collectionName).drop();
   print(`Dropped collection: ${collectionName}`);
 });
@@ -117,21 +121,23 @@ collections.forEach(function(collectionName) {
 Create a file `clear-db.js`:
 
 ```javascript
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 const MONGODB_URI = process.env.MONGODB_URI;
 
 async function clearDatabase() {
   await mongoose.connect(MONGODB_URI);
   const db = mongoose.connection.db;
-  
+
   const collections = await db.listCollections().toArray();
-  
+
   for (const collection of collections) {
     const result = await db.collection(collection.name).deleteMany({});
-    console.log(`Deleted ${result.deletedCount} documents from ${collection.name}`);
+    console.log(
+      `Deleted ${result.deletedCount} documents from ${collection.name}`
+    );
   }
-  
+
   await mongoose.disconnect();
 }
 
@@ -139,6 +145,7 @@ clearDatabase().catch(console.error);
 ```
 
 Run it:
+
 ```bash
 MONGODB_URI="mongodb+srv://..." node clear-db.js
 ```
@@ -150,6 +157,7 @@ MONGODB_URI="mongodb+srv://..." node clear-db.js
 Based on your codebase, you likely have these collections:
 
 **Backend Collections:**
+
 - `markets`
 - `comments`
 - `trades`
@@ -174,6 +182,7 @@ Based on your codebase, you likely have these collections:
 - `userstats`
 
 **Oracle Collections:**
+
 - `markets` (oracle's copy)
 - `trades` (oracle's copy)
 - `oracle_event_cursors`
@@ -183,6 +192,7 @@ Based on your codebase, you likely have these collections:
 ## Safety Tips
 
 1. **Backup First**: Always backup your data before deleting
+
    ```bash
    mongodump --uri="mongodb+srv://..." --out=./backup
    ```
@@ -193,7 +203,7 @@ Based on your codebase, you likely have these collections:
 
 4. **Check Collection Names**: List collections first to verify:
    ```javascript
-   db.getCollectionNames()
+   db.getCollectionNames();
    ```
 
 ---
@@ -205,4 +215,3 @@ If you need to restore:
 ```bash
 mongorestore --uri="mongodb+srv://..." ./backup
 ```
-

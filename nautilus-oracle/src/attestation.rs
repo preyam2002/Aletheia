@@ -41,6 +41,13 @@ pub async fn generate_attestation(state: &AppState) -> Result<AttestationDocumen
         attestation_doc.len()
     );
 
+    // Decode and log PCRs for debugging
+    if let Ok(decoded) = verify_attestation_document(&attestation_doc) {
+        info!("🔍 Enclave PCRs and Metadata: {:?}", decoded);
+    } else {
+        tracing::warn!("⚠️ Failed to decode attestation document for logging");
+    }
+
     Ok(AttestationDocument {
         document: attestation_doc,
         public_key,
@@ -107,8 +114,7 @@ fn create_resolution_message(
     message.to_string().into_bytes()
 }
 
-/// Verify an attestation document (used for testing)
-#[allow(dead_code)]
+/// Verify an attestation document (used for logging/debugging)
 pub fn verify_attestation_document(document: &[u8]) -> Result<serde_cbor::Value> {
     // Decode CBOR document
     let decoded: serde_cbor::Value = serde_cbor::from_slice(document)
@@ -116,7 +122,7 @@ pub fn verify_attestation_document(document: &[u8]) -> Result<serde_cbor::Value>
 
     // Extract PCRs and other metadata
     // Full verification requires checking AWS certificate chain
-    debug!("Decoded attestation: {:?}", decoded);
+    // debug!("Decoded attestation: {:?}", decoded);
 
     Ok(decoded)
 }
