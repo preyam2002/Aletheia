@@ -120,6 +120,29 @@ public fun transfer_capability(
     transfer::public_transfer(oracle_cap, new_address);
 }
 
+/// Update existing oracle capability to require attestation
+/// Takes ownership of the capability, updates it, and transfers it back
+/// Only the oracle owner can call this
+public entry fun update_to_attestation_oracle(
+    oracle_cap: OracleCapability,
+    enclave_registry_id: ID,
+    ctx: &mut TxContext,
+) {
+    let sender = ctx.sender();
+    assert!(oracle_cap.oracle_address == sender, ENotOracle);
+    
+    // Update the capability - keep same UID to preserve object ID
+    let updated_cap = OracleCapability {
+        id: oracle_cap.id,
+        oracle_address: oracle_cap.oracle_address,
+        enclave_registry_id: option::some(enclave_registry_id),
+        requires_attestation: true,
+    };
+    
+    // Transfer back to owner (same address, same object ID)
+    transfer::public_transfer(updated_cap, sender);
+}
+
 /// Check if oracle requires attestation verification
 public fun requires_attestation(oracle_cap: &OracleCapability): bool {
     oracle_cap.requires_attestation
