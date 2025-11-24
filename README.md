@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="frontend/public/logo-black-v2.png" alt="Aletheia Logo" width="300">
+  <img src="frontend/public/logo-white-v2.png" alt="Aletheia Logo" width="300">
 </div>
 
 # Aletheia 🔮
