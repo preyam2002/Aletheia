@@ -187,12 +187,19 @@ mongoose
               initializeNautilusOracle,
             } = require("./routes/nautilusOracle");
 
-            // Load keypair from private key (hex format without 0x prefix)
-            const privateKeyBytes = Buffer.from(
-              oraclePrivateKey.replace(/^0x/, ""),
-              "hex"
-            );
-            const keypair = Ed25519Keypair.fromSecretKey(privateKeyBytes);
+            // Load keypair from private key (supports both hex and suiprivkey formats)
+            let keypair;
+            if (oraclePrivateKey.startsWith("suiprivkey")) {
+              // Sui private key format (base64)
+              keypair = Ed25519Keypair.fromSecretKey(oraclePrivateKey);
+            } else {
+              // Hex format (with or without 0x prefix)
+              const privateKeyBytes = Buffer.from(
+                oraclePrivateKey.replace(/^0x/, ""),
+                "hex"
+              );
+              keypair = Ed25519Keypair.fromSecretKey(privateKeyBytes);
+            }
 
             // Initialize Nautilus oracle, distribution, and reputation services
             const initialized = initializeNautilusOracle(suiClient, keypair);
