@@ -7,6 +7,8 @@ export interface ProbabilitySnapshot {
   probabilityYes: number;
   qYes: number;
   qNo: number;
+  outcomeProbabilities?: number[]; // For multi-outcome markets
+  outcomeCount?: number; // For multi-outcome markets
 }
 
 export function useProbabilityHistory(marketId: string, limit: number = 100) {

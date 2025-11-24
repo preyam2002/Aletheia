@@ -17,6 +17,7 @@ export interface PortfolioPosition {
   unrealizedPnL: number;
   marketStatus: 'active' | 'closed' | 'resolved';
   lastUpdated: Date;
+  outcomeIndex?: number; // For multi-outcome markets
 }
 
 export interface PortfolioSummary {
