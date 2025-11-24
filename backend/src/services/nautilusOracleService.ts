@@ -95,6 +95,10 @@ export class NautilusOracleService {
       outcomes, // Pass outcomes for multi-outcome markets
     });
 
+    console.log(`🔍 [Nautilus] Raw Response Status: ${response.status}`);
+    console.log(`🔍 [Nautilus] Raw Response Headers:`, response.headers);
+    console.log(`🔍 [Nautilus] Raw Response Data:`, JSON.stringify(response.data, null, 2));
+
     console.log(`✅ [Nautilus] Resolution complete: ${response.data.outcome}`);
     if (response.data.winning_outcome_index !== undefined) {
       console.log(`   Winning Outcome Index: ${response.data.winning_outcome_index}`);
