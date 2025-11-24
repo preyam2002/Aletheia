@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Providers } from "@/lib/providers";
 import { LayoutWrapper } from "@/components/LayoutWrapper";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -78,6 +79,7 @@ export default function RootLayout({
             <LayoutWrapper>{children}</LayoutWrapper>
           </Providers>
         </ErrorBoundary>
+        <Analytics />
       </body>
     </html>
   );
