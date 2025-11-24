@@ -1,30 +1,8 @@
 import { SuiClient } from "@mysten/sui/client";
-import { SuinsClient } from "@mysten/suins";
 
 // Cache for resolved names
 const nameCache = new Map<string, string | null>();
 const pendingResolutions = new Map<string, Promise<string | null>>();
-const suinsClients = new Map<string, SuinsClient>();
-
-/**
- * Get or create a SuinsClient instance for the given network
- */
-function getSuinsClient(
-  suiClient: SuiClient,
-  network: "mainnet" | "testnet" | "devnet" = "testnet"
-): SuinsClient {
-  const key = network;
-  if (!suinsClients.has(key)) {
-    suinsClients.set(
-      key,
-      new SuinsClient({
-        client: suiClient as any,
-        network: network === "devnet" ? "testnet" : network, // devnet uses testnet registry
-      })
-    );
-  }
-  return suinsClients.get(key)!;
-}
 
 /**
  * Resolve a SuiNS name from an address using the official SDK
@@ -51,57 +29,17 @@ export async function resolveSuiNSName(
   // Start resolution
   const resolutionPromise = (async () => {
     try {
-      const suinsClient = getSuinsClient(suiClient, network);
+      // Use the built-in resolveNameServiceNames method (like Lumora does)
+      const result = await (suiClient as any).resolveNameServiceNames({
+        address: address,
+      });
 
-      // Query for NameRecord objects owned by this address
-      // SuiNS NameRecords are typically stored as objects owned by the address
-      // The type structure varies by network, but we can query for display objects
+      // The result contains a data array with names
+      const name = result?.data?.[0]; // Returns 'name.sui' or undefined
 
-      try {
-        // Query owned objects - SuiNS names are stored as Display objects
-        const ownedObjects = await suiClient.getOwnedObjects({
-          owner: address,
-          options: {
-            showContent: true,
-            showType: true,
-          },
-        });
-
-        // Check each object to see if it's a NameRecord
-        // We'll verify by trying to resolve the name back to the address
-        for (const obj of ownedObjects.data) {
-          if (obj.data?.type && obj.data.type.includes("display::Display")) {
-            if (obj.data.content && "fields" in obj.data.content) {
-              const fields = obj.data.content.fields as any;
-              if (fields.name && typeof fields.name === "string") {
-                // Verify this name resolves to our address
-                try {
-                  const nameRecord = await suinsClient.getNameRecord(
-                    fields.name
-                  );
-                  // Check if the name record matches our address
-                  // The structure may vary, so we'll use a type-safe check
-                  const resolvedAddress =
-                    (nameRecord as any)?.target ||
-                    (nameRecord as any)?.address ||
-                    nameRecord;
-                  if (
-                    resolvedAddress &&
-                    typeof resolvedAddress === "string" &&
-                    resolvedAddress.toLowerCase() === address.toLowerCase()
-                  ) {
-                    nameCache.set(address, fields.name);
-                    return fields.name;
-                  }
-                } catch {
-                  // Continue checking other objects
-                }
-              }
-            }
-          }
-        }
-      } catch (queryError) {
-        console.debug("Error querying owned objects for SuiNS:", queryError);
+      if (name) {
+        nameCache.set(address, name);
+        return name;
       }
 
       // No name found - cache null to avoid repeated lookups

@@ -2,6 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { WalletButton } from "@/components/WalletButton";
+import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 
 // Route to title mapping
 const routeTitles: Record<string, { title: string; subtitle?: string }> = {
@@ -82,8 +84,8 @@ export function Header() {
   const displaySubtitle = routeInfo?.subtitle;
 
   return (
-    <header className="fixed top-0 left-20 right-0 lg:left-64 z-30 bg-background box-border -ml-[2px] lg:-ml-[2px]">
-      <div className="flex items-center justify-between px-3 sm:px-4 md:px-6 h-14 sm:h-16 lg:h-20 gap-2 box-border border-b-2 border-foreground/90">
+    <header className="fixed top-0 left-20 right-0 lg:left-64 z-30 bg-background box-border -ml-[2px] lg:-ml-[2px] overflow-hidden">
+      <div className="flex items-center justify-between px-3 sm:px-4 md:px-6 h-14 sm:h-16 lg:h-20 gap-2 box-border border-b-2 border-foreground/90 min-w-0">
         {/* Title */}
         {displayTitle && (
           <div className="flex-1 min-w-0 overflow-hidden">
@@ -99,8 +101,20 @@ export function Header() {
         )}
 
         {/* Wallet Button */}
-        <div className="flex items-center flex-shrink-0">
-          <WalletButton />
+        <div className="flex items-center flex-shrink-0 gap-1.5 min-w-0">
+          <Link
+            href="https://faucet.sui.io/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden md:flex items-center gap-1 px-1.5 py-1 border-2 border-foreground/60 hover:border-foreground/90 bg-background hover:bg-foreground/5 transition-all brutalist-mono text-[9px] uppercase whitespace-nowrap flex-shrink-0"
+            title="Request testnet SUI from faucet"
+          >
+            <span className="opacity-80">Get SUI</span>
+            <ExternalLink className="h-2.5 w-2.5 opacity-60 flex-shrink-0" />
+          </Link>
+          <div className="flex-shrink-0">
+            <WalletButton />
+          </div>
         </div>
       </div>
     </header>
