@@ -89,7 +89,7 @@ A next-generation prediction market platform built on Sui that combines automate
 - **Multi-Oracle System** - AI, Admin, and Hybrid oracle types
 - **Consensus Voting** - Configurable vote requirements and thresholds
 - **Trust Scoring** - Real-time performance tracking and reputation
-- **Nautilus Integration** - ZK privacy with AWS Nitro Enclaves
+- **Nautilus Integration** - Attestation-verified resolutions with AWS Nitro Enclaves
 
 ### 📊 Analytics & Visualization
 
@@ -102,7 +102,6 @@ A next-generation prediction market platform built on Sui that combines automate
 
 - **Threaded Comments** - Organized discussions with upvoting
 - **Premium Content** - Monetize insights with encrypted comments
-- **Verified Marketplace** - Purchase oracle-verified evidence
 - **User Profiles** - Track trader performance and reputation
 
 ---
@@ -165,16 +164,16 @@ cd e2e && npm test
 
 - Multi-outcome markets (2-10 outcomes)
 - Sealed markets with SEAL encryption
-- Multi-oracle consensus system
-- Media provenance verification
-- Nautilus ZK privacy integration
-- Verified data marketplace
+- Multi-oracle consensus system with reputation tracking
+- Media provenance verification with metadata extraction
+- Nautilus oracle integration with attestation verification
 - Admin capability system
+- Premium encrypted comments
 
 ### 🚧 In Progress
 
+- Verified data marketplace frontend
 - Real multi-oracle queries (Claude, Gemini)
-- Market categories and filtering
 - Advanced chart controls
 - Notification system
 
