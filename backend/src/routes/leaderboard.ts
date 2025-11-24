@@ -353,24 +353,13 @@ async function calculateProfitAndWinRate(address: string): Promise<{
       if (userWon) {
         // User won - they get their shares redeemed at face value (1 SUI per share)
         // Profit = redemption value - cost
-        // Note: shares and totalCost are stored in MIST, but profit calculation should be consistent
-        // If shares/totalCost are already in SUI, use as-is; otherwise convert
-        const sharesValue =
-          position.shares > 1000
-            ? position.shares / 1_000_000_000
-            : position.shares;
-        const costValue =
-          position.totalCost > 1000
-            ? position.totalCost / 1_000_000_000
-            : position.totalCost;
-        realizedProfit = sharesValue - costValue;
+        // IMPORTANT: Position stores shares and totalCost in SUI (not MIST)
+        // No conversion needed - use values directly
+        realizedProfit = position.shares - position.totalCost;
       } else if (realizedProfit === 0) {
         // User lost - they lose their entire investment
-        const costValue =
-          position.totalCost > 1000
-            ? position.totalCost / 1_000_000_000
-            : position.totalCost;
-        realizedProfit = -costValue;
+        // Position.totalCost is already in SUI
+        realizedProfit = -position.totalCost;
       }
 
       // Aggregate profit per market (in case user has multiple positions)

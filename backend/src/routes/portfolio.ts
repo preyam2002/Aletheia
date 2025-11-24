@@ -41,18 +41,7 @@ router.get("/", async (req, res) => {
 
     console.log(`[Portfolio] Found ${positions.length} positions in database`);
 
-    // Convert MIST to SUI if needed
-    positions = positions.map((pos) => {
-      if (pos.shares > 1000 || pos.totalCost > 1000) {
-        return {
-          ...pos,
-          shares: pos.shares / 1_000_000_000,
-          totalCost: pos.totalCost / 1_000_000_000,
-          avgEntryPrice: pos.avgEntryPrice / 1_000_000_000,
-        };
-      }
-      return pos;
-    }) as typeof positions;
+    // IMPORTANT: Position stores values in SUI (not MIST) - no conversion needed
 
     // If no positions exist, build from trades
     if (positions.length === 0) {
@@ -149,14 +138,9 @@ router.get("/", async (req, res) => {
               }
             }
 
-            const sharesInSui =
-              position.shares > 1000
-                ? position.shares / 1_000_000_000
-                : position.shares;
-            const totalCostInSui =
-              position.totalCost > 1000
-                ? position.totalCost / 1_000_000_000
-                : position.totalCost;
+            // Position stores values in SUI (not MIST) - use directly
+            const sharesInSui = position.shares;
+            const totalCostInSui = position.totalCost;
 
             // Get actual position value from on-chain calculation (cached)
             // For resolved markets, value is simply shares * price (which is 1.0 or 0.0)
@@ -305,18 +289,7 @@ router.get("/:marketId", async (req, res) => {
       positions = filtered as typeof positions;
     }
 
-    // Convert MIST to SUI
-    positions = positions.map((pos) => {
-      if (pos.shares > 1000 || pos.totalCost > 1000) {
-        return {
-          ...pos,
-          shares: pos.shares / 1_000_000_000,
-          totalCost: pos.totalCost / 1_000_000_000,
-          avgEntryPrice: pos.avgEntryPrice / 1_000_000_000,
-        };
-      }
-      return pos;
-    }) as typeof positions;
+    // IMPORTANT: Position stores values in SUI (not MIST) - no conversion needed
 
     // Add current prices and values (similar to main portfolio route)
     const positionsWithValues = await Promise.all(
