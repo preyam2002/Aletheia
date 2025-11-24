@@ -88,7 +88,7 @@ export class NautilusOracleService {
   ): Promise<ResolutionResult> {
     console.log(`🔐 [Nautilus] Processing attestation-verified resolution for ${marketId}`);
 
-    const response = await this.client.post<ResolutionResult>('/resolve', {
+    const response = await this.client.post<ResolutionResult>('/process_data', {
       market_id: marketId,
       claim,
       evidence_blob_id: evidenceBlobId,
