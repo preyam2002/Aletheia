@@ -32,7 +32,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="overflow-x-hidden">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -72,7 +72,7 @@ export default function RootLayout({
           href="/favicon-v2.png"
         />
       </head>
-      <body className="antialiased overflow-x-hidden">
+      <body className="antialiased">
         <ErrorBoundary>
           <Providers>
             <LayoutWrapper>{children}</LayoutWrapper>

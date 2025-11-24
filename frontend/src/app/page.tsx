@@ -15,7 +15,7 @@ import {
   ArrowRight,
   Wallet,
   ChevronDown,
-  // ExternalLink,
+  ExternalLink,
 } from "lucide-react";
 import { EyeOfHorusIcon } from "@/components/Logo";
 import { useRef } from "react";
@@ -143,7 +143,7 @@ export default function LandingPage() {
 
       {/* Wallet Button */}
       <div className="fixed top-4 right-4 z-50 flex items-center gap-1.5">
-        {/* <motion.div
+        <motion.div
           initial={{ opacity: 0, x: 30 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
@@ -158,7 +158,7 @@ export default function LandingPage() {
             <span className="opacity-80">Get SUI</span>
             <ExternalLink className="h-2.5 w-2.5 opacity-60 flex-shrink-0" />
           </Link>
-        </motion.div> */}
+        </motion.div>
         <motion.div
           initial={{ opacity: 0, x: 30 }}
           animate={{ opacity: 1, x: 0 }}
