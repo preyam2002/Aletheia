@@ -2,8 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { WalletButton } from "@/components/WalletButton";
-import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+// import Link from "next/link";
+// import { ExternalLink } from "lucide-react";
 
 // Route to title mapping
 const routeTitles: Record<string, { title: string; subtitle?: string }> = {
@@ -102,7 +102,7 @@ export function Header() {
 
         {/* Wallet Button */}
         <div className="flex items-center flex-shrink-0 gap-1.5 min-w-0">
-          <Link
+          {/* <Link
             href="https://faucet.sui.io/"
             target="_blank"
             rel="noopener noreferrer"
@@ -111,7 +111,7 @@ export function Header() {
           >
             <span className="opacity-80">Get SUI</span>
             <ExternalLink className="h-2.5 w-2.5 opacity-60 flex-shrink-0" />
-          </Link>
+          </Link> */}
           <div className="flex-shrink-0">
             <WalletButton />
           </div>

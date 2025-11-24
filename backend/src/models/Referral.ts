@@ -1,10 +1,10 @@
-import mongoose, { Document, Schema } from 'mongoose';
+import mongoose, { Document, Schema } from "mongoose";
 
 export interface IReferral extends Document {
   referrer: string; // wallet address of the referrer
   referee: string; // wallet address of the referred user
   referralCode: string; // unique code used
-  status: 'pending' | 'active' | 'claimed';
+  status: "pending" | "active" | "claimed";
   rewards: {
     referrerEarned: number; // SUI earned by referrer
     refereeEarned: number; // SUI earned by referee
@@ -17,12 +17,12 @@ export interface IReferral extends Document {
 const ReferralSchema = new Schema<IReferral>(
   {
     referrer: { type: String, required: true, index: true },
-    referee: { type: String, required: true, index: true },
-    referralCode: { type: String, required: true, index: true },
+    referee: { type: String, required: true },
+    referralCode: { type: String, required: true },
     status: {
       type: String,
-      enum: ['pending', 'active', 'claimed'],
-      default: 'pending',
+      enum: ["pending", "active", "claimed"],
+      default: "pending",
     },
     rewards: {
       referrerEarned: { type: Number, default: 0 },
@@ -38,4 +38,4 @@ ReferralSchema.index({ referrer: 1, createdAt: -1 });
 ReferralSchema.index({ referee: 1 }, { unique: true }); // Each user can only be referred once
 ReferralSchema.index({ referralCode: 1 });
 
-export const Referral = mongoose.model<IReferral>('Referral', ReferralSchema);
+export const Referral = mongoose.model<IReferral>("Referral", ReferralSchema);

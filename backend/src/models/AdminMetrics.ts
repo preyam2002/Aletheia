@@ -1,4 +1,4 @@
-import mongoose, { Schema, Document } from 'mongoose';
+import mongoose, { Schema, Document } from "mongoose";
 
 export interface ILiquidityProvision {
   marketId: string;
@@ -21,7 +21,7 @@ export interface ITradingFee {
 export interface IAdminMetrics extends Document {
   adminAddress: string;
   adminName: string;
-  role: 'super_admin' | 'oracle_admin' | 'market_creator';
+  role: "super_admin" | "oracle_admin" | "market_creator";
 
   // Liquidity metrics
   totalLiquidityProvided: number;
@@ -100,7 +100,6 @@ const AdminMetricsSchema = new Schema<IAdminMetrics>(
       type: String,
       required: true,
       unique: true,
-      index: true,
     },
     adminName: {
       type: String,
@@ -108,7 +107,7 @@ const AdminMetricsSchema = new Schema<IAdminMetrics>(
     },
     role: {
       type: String,
-      enum: ['super_admin', 'oracle_admin', 'market_creator'],
+      enum: ["super_admin", "oracle_admin", "market_creator"],
       required: true,
     },
 
@@ -169,11 +168,10 @@ const AdminMetricsSchema = new Schema<IAdminMetrics>(
 );
 
 // Indexes
-AdminMetricsSchema.index({ adminAddress: 1 });
 AdminMetricsSchema.index({ role: 1 });
 AdminMetricsSchema.index({ totalFeesGenerated: -1 });
 
 export const AdminMetrics = mongoose.model<IAdminMetrics>(
-  'AdminMetrics',
+  "AdminMetrics",
   AdminMetricsSchema
 );
