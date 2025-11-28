@@ -16,7 +16,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Clock, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { PACKAGE_ID } from "@/lib/suiClient";
+import { PACKAGE_ID, SUPER_ADMIN_ADDRESS } from "@/lib/suiClient";
 import { useToast } from "@/hooks/useToast";
 import { useTransactionError } from "@/contexts/TransactionErrorContext";
 import { IconButton } from "@/components/IconButton";
@@ -145,7 +145,8 @@ export function EarlyResolutionButton({
     }
   };
 
-  if (!currentAccount) {
+  // Only show for super admin
+  if (!currentAccount || currentAccount.address !== SUPER_ADMIN_ADDRESS) {
     return null;
   }
 

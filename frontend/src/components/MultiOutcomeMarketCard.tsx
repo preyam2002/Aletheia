@@ -32,6 +32,7 @@ interface MultiOutcomeMarketCardProps {
     isResolved: boolean;
     winningOutcomeIndex?: number;
     marketType: string;
+    category?: string;
   };
   probabilities?: number[]; // Probabilities for each outcome (0-10000)
   onRefresh?: () => void;
@@ -135,6 +136,7 @@ export function MultiOutcomeMarketCard({
             marketType={market.marketType}
             outcomeCount={market.outcomeCount}
             outcomes={market.outcomes}
+            category={market.category}
           />
         </CardHeader>
 

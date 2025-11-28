@@ -221,6 +221,7 @@ export function MarketList({ leftAction }: MarketListProps) {
                   isResolved: market.isResolved,
                   winningOutcomeIndex: (market as any).winningOutcomeIndex,
                   marketType: "multi-outcome",
+                  category: (market as any).category,
                 }}
                 probabilities={probabilities}
                 onRefresh={refetch}

@@ -38,7 +38,7 @@ import {
   useCurrentAccount,
 } from "@mysten/dapp-kit";
 import { Transaction } from "@mysten/sui/transactions";
-import { PACKAGE_ID } from "@/lib/suiClient";
+import { PACKAGE_ID, SUPER_ADMIN_ADDRESS } from "@/lib/suiClient";
 import { useToast } from "@/hooks/useToast";
 import { getTreasuryId, formatSuiAmount, mistToSui } from "@/lib/fees";
 import { useFavoriteMarkets } from "@/hooks/useFavoriteMarkets";
@@ -1677,8 +1677,8 @@ export default function GraphPage() {
           </motion.div>
         )}
 
-      {/* Early Resolution Request */}
-      {!isClosed && !isResolved && (
+      {/* Early Resolution Request - Only for Super Admin */}
+      {!isClosed && !isResolved && account?.address === SUPER_ADMIN_ADDRESS && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
