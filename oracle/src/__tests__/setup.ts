@@ -8,3 +8,5 @@ process.env.WALRUS_AGGREGATOR = process.env.WALRUS_AGGREGATOR || 'https://aggreg
 process.env.WALRUS_PUBLISHER = process.env.WALRUS_PUBLISHER || 'https://publisher.walrus-testnet.walrus.space';
 
 
+
+

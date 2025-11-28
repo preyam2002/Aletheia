@@ -389,14 +389,19 @@ export async function handleSharesPurchasedEvents(
           `📍 Buy position side calculation: outcome_index=${buyOutcomeIndex} => side=${positionSide}`
         );
 
-        const quantity =
+        // Parse quantity and cost from event (these are in MIST)
+        const quantityMist =
           typeof parsedEvent.quantity === "string"
             ? parseInt(parsedEvent.quantity)
             : parsedEvent.quantity;
-        const cost =
+        const costMist =
           typeof parsedEvent.cost === "string"
             ? parseInt(parsedEvent.cost)
             : parsedEvent.cost;
+
+        // Convert from MIST to SUI for Position model storage
+        const quantity = quantityMist / 1_000_000_000;
+        const cost = costMist / 1_000_000_000;
 
         const existingPosition = await Position.findOne({
           trader: parsedEvent.buyer,
@@ -814,11 +819,14 @@ export async function handleSharesSoldEvents(
             `📍 Found position: shares=${existingPosition.shares}, totalCost=${existingPosition.totalCost}`
           );
 
-          // Parse quantity to ensure it's a number
-          const quantity =
+          // Parse quantity from event (this is in MIST)
+          const quantityMist =
             typeof parsedEvent.quantity === "string"
               ? parseInt(parsedEvent.quantity)
               : parsedEvent.quantity;
+
+          // Convert from MIST to SUI for Position model calculations
+          const quantity = quantityMist / 1_000_000_000;
 
           // Calculate new shares (subtract sold quantity)
           const newShares = Math.max(0, existingPosition.shares - quantity);

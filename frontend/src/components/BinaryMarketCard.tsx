@@ -207,13 +207,9 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
         );
 
         if (winningPosition && winningPosition.shares > 0) {
-          // The backend API returns shares in SUI (converted from MIST if > 1000)
-          // Convert SUI back to MIST for display and redemption
-          // If shares > 1_000_000_000, they're likely already in MIST (edge case), otherwise convert from SUI
-          const sharesInMist =
-            winningPosition.shares > 1_000_000_000
-              ? Math.floor(winningPosition.shares) // Already in MIST
-              : Math.floor(winningPosition.shares * 1_000_000_000); // Convert SUI to MIST
+          // The backend API returns shares in SUI (after conversion from MIST)
+          // Convert SUI to MIST for redemption (contract expects MIST)
+          const sharesInMist = Math.floor(winningPosition.shares * 1_000_000_000);
           console.log("[BinaryMarketCard] Winning shares:", {
             raw: winningPosition.shares,
             sharesInMist,
@@ -351,12 +347,12 @@ export function BinaryMarketCard({ market, onRefresh }: BinaryMarketCardProps) {
             // This gives instant feedback while we wait for the indexer to update
             if (sellingSide) {
               setUserYesShares((prev) => {
-                const newValue = Math.max(0, prev - sharesMist);
+                const newValue = Math.max(0, prev - shares); // shares is in SUI, prev is in SUI
                 return newValue;
               });
             } else {
               setUserNoShares((prev) => {
-                const newValue = Math.max(0, prev - sharesMist);
+                const newValue = Math.max(0, prev - shares); // shares is in SUI, prev is in SUI
                 return newValue;
               });
             }
