@@ -1,4 +1,4 @@
-import { Briefcase, Bitcoin, Trophy, Film, Lightbulb, Globe, TrendingUp } from 'lucide-react';
+import { Briefcase, Bitcoin, Trophy, Film, Lightbulb, Globe, TrendingUp, Waves } from 'lucide-react';
 
 export const MARKET_CATEGORIES = [
   {
@@ -42,6 +42,13 @@ export const MARKET_CATEGORIES = [
     icon: Globe,
     color: 'text-info',
     bgColor: 'bg-info/20',
+  },
+  {
+    id: 'walrus-haulout',
+    label: 'Walrus Haulout Hackathon',
+    icon: Waves,
+    color: 'text-primary',
+    bgColor: 'bg-primary/20',
   },
   {
     id: 'other',
