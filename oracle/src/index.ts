@@ -3,10 +3,6 @@ import dotenv from "dotenv";
 // Load environment variables FIRST, before any other imports that use them
 dotenv.config();
 
-// Polyfill WebSocket for Sui SDK subscribeEvent
-import WebSocket from "ws";
-global.WebSocket = WebSocket as any;
-
 // Configure Mongoose buffer timeout BEFORE importing any models
 // This ensures all models are registered with the correct timeout
 import mongoose from "mongoose";
@@ -61,7 +57,11 @@ async function main() {
     process.exit(1);
   }
 
-  const eventListener = new EventListener(suiClient, config.packageId);
+  const eventListener = new EventListener(
+    suiClient,
+    config.packageId,
+    config.eventPollingIntervalMs
+  );
   const aiOracle = new AIOracleService(suiClient);
   const resolutionService = new ResolutionService(suiClient);
   const autoDistribution = new AutoDistributionService(

@@ -1,4 +1,4 @@
-import { SuiClient, SuiEvent } from "@mysten/sui/client";
+import { SuiClient, SuiEvent, EventId } from "@mysten/sui/client";
 import { EventEmitter } from "events";
 import { logger } from "./utils/logger";
 
@@ -12,13 +12,19 @@ export interface ResolutionRequestedEvent {
 export class EventListener extends EventEmitter {
   private client: SuiClient;
   private packageId: string;
+  private pollingIntervalMs: number;
   private isRunning: boolean = false;
-  private unsubscribe: (() => Promise<boolean>) | null = null;
+  private lastCursor: EventId | null | undefined = null;
 
-  constructor(client: SuiClient, packageId: string) {
+  constructor(
+    client: SuiClient,
+    packageId: string,
+    pollingIntervalMs: number = 5000
+  ) {
     super();
     this.client = client;
     this.packageId = packageId;
+    this.pollingIntervalMs = pollingIntervalMs;
   }
 
   async start() {
@@ -32,18 +38,12 @@ export class EventListener extends EventEmitter {
     }
 
     this.isRunning = true;
+    logger.info(
+      `🚀 Starting event polling (every ${this.pollingIntervalMs}ms)`
+    );
 
-    // Subscribe to Sui events (don't await - let it run in background)
-    this.subscribeToEvents().catch((error) => {
-      logger.error("❌ Subscription error (will retry):", error instanceof Error ? error.message : error);
-      this.isRunning = false;
-      // Retry after 5 seconds
-      setTimeout(() => {
-        if (!this.isRunning) {
-          this.start().catch((err) => logger.error("Retry error:", err));
-        }
-      }, 5000);
-    });
+    // Start polling for events
+    this.pollForEvents();
   }
 
   async stop() {
@@ -52,31 +52,48 @@ export class EventListener extends EventEmitter {
     }
 
     this.isRunning = false;
-
-    if (this.unsubscribe) {
-      await this.unsubscribe().catch(() => {
-        // Silent fail
-      });
-      this.unsubscribe = null;
-    }
+    logger.info("✅ Event polling stopped");
   }
 
-  private async subscribeToEvents() {
+  private async pollForEvents() {
+    if (!this.isRunning) {
+      return;
+    }
+
     try {
-      const subscriptionPromise = this.client.subscribeEvent({
-        filter: {
+      const { data, hasNextPage, nextCursor } = await this.client.queryEvents({
+        query: {
           MoveEventType: `${this.packageId}::lmsr_market::ResolutionRequested`,
         },
-        onMessage: (event) => {
-          this.handleResolutionRequested(event);
-        },
+        cursor: this.lastCursor || undefined,
+        order: "ascending",
       });
 
-      this.unsubscribe = await subscriptionPromise;
+      // Process new events
+      for (const event of data) {
+        this.handleResolutionRequested(event);
+      }
+
+      // Update cursor for next poll
+      if (nextCursor) {
+        this.lastCursor = nextCursor;
+      }
+
+      // Schedule next poll
+      const delay = hasNextPage ? 0 : this.pollingIntervalMs;
+      setTimeout(() => this.pollForEvents(), delay);
     } catch (error) {
-      logger.error("❌ Error subscribing to events:", error instanceof Error ? error.message : error);
-      this.isRunning = false;
-      throw error;
+      logger.error(
+        "❌ Error polling for events:",
+        error instanceof Error ? error.message : error
+      );
+
+      // Retry after a delay
+      setTimeout(() => {
+        if (this.isRunning) {
+          this.pollForEvents();
+        }
+      }, this.pollingIntervalMs);
     }
   }
 
