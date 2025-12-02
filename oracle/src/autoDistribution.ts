@@ -10,7 +10,6 @@ import {
 } from "./utils/marketData";
 import Trade from "./models/Trade";
 import { logger } from "./utils/logger";
-import { GAS_COIN_ID } from "./utils/constants";
 
 export class AutoDistributionService {
   private client: SuiClient;
@@ -56,20 +55,6 @@ export class AutoDistributionService {
   ): Promise<boolean> {
     try {
       const tx = new Transaction();
-
-      // Set explicit gas payment to avoid lock conflicts
-      const gasCoin = await this.client.getObject({
-        id: GAS_COIN_ID,
-      });
-      if (gasCoin.data) {
-        tx.setGasPayment([
-          {
-            objectId: GAS_COIN_ID,
-            version: gasCoin.data.version,
-            digest: gasCoin.data.digest,
-          },
-        ]);
-      }
 
       // Call redeem on behalf of the user
       // Note: The redeem function uses ctx.sender(), so we need to call it as the oracle
@@ -291,20 +276,6 @@ export class AutoDistributionService {
       await fetchMarketFromMongo(marketId);
 
       const tx = new Transaction();
-
-      // Set explicit gas payment to avoid lock conflicts
-      const gasCoin = await this.client.getObject({
-        id: GAS_COIN_ID,
-      });
-      if (gasCoin.data) {
-        tx.setGasPayment([
-          {
-            objectId: GAS_COIN_ID,
-            version: gasCoin.data.version,
-            digest: gasCoin.data.digest,
-          },
-        ]);
-      }
 
       tx.moveCall({
         target: `${this.packageId}::lmsr_market::reclaim_liquidity`,

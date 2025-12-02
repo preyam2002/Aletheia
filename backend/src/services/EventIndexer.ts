@@ -271,7 +271,10 @@ export class EventIndexer {
         message.includes("econnrefused") ||
         message.includes("etimedout") ||
         message.includes("enotfound") ||
-        message.includes("econnreset")
+        message.includes("econnreset") ||
+        message.includes("504") ||
+        message.includes("gateway timeout") ||
+        message.includes("unexpected status code")
       );
     }
     return false;
@@ -289,6 +292,7 @@ export class EventIndexer {
         query: tracker.filter,
         cursor: cursor || undefined,
         order: "ascending",
+        limit: 50, // Limit to prevent timeouts on large queries
       });
 
       if (data.length > 0) {
@@ -365,12 +369,19 @@ export class EventIndexer {
       }
 
       // Log error (either non-network error or max retries exceeded)
+      const isGatewayTimeout = error instanceof Error &&
+        (error.message.includes("504") || error.message.includes("gateway timeout"));
+
       console.error(
-        `❌ [EVENT INDEXER] Error executing event job for ${tracker.type}:`
+        `❌ [EVENT INDEXER] ${isGatewayTimeout ? 'Gateway Timeout' : 'Error'} executing event job for ${tracker.type}:`
       );
       console.error(`   Processing time before error: ${jobTime}ms`);
       if (isNetworkErr) {
-        console.error(`   Network error after ${retryCount + 1} retries`);
+        if (isGatewayTimeout) {
+          console.error(`   🚪 Gateway timeout after ${retryCount + 1} attempts - RPC endpoint may be overloaded`);
+        } else {
+          console.error(`   Network error after ${retryCount + 1} retries`);
+        }
       }
       if (error instanceof Error) {
         console.error(`   Error message: ${error.message}`);

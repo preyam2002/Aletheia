@@ -2,7 +2,7 @@ import { SuiClient } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { loadKeypairFromEnv } from "./utils/keypair";
-import { CLOCK_OBJECT_ID, GAS_COIN_ID } from "./utils/constants";
+import { CLOCK_OBJECT_ID } from "./utils/constants";
 import { getConfig } from "./utils/config";
 import { logger } from "./utils/logger";
 
@@ -33,30 +33,13 @@ export class ResolutionService {
       throw new Error("ORACLE_CAP_ID not set");
     }
 
-    // Retry logic for gas coin version mismatches
+    // Retry logic for transaction failures
     const maxRetries = 3;
     const retryDelay = 1000; // 1 second
     let lastError: Error | null = null;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        // Get the gas coin object to get its current version (fresh on each retry)
-        const gasCoinId = GAS_COIN_ID;
-        const gasCoin = await this.client.getObject({
-          id: gasCoinId,
-        });
-
-        if (gasCoin.data) {
-          logger.verbose(
-            `💰 Using gas coin ${gasCoinId.slice(0, 8)}... (version: ${
-              gasCoin.data.version
-            }, digest: ${gasCoin.data.digest.slice(0, 8)}...)`
-          );
-        } else {
-          logger.warn(
-            `⚠️ Gas coin ${gasCoinId.slice(0, 8)}... not found or not available`
-          );
-        }
 
         const tx = new Transaction();
 
@@ -64,23 +47,6 @@ export class ResolutionService {
         // This is especially important when the transaction might fail during dry-run
         // (e.g., if market is already resolved)
         tx.setGasBudget(50_000_000); // 0.05 SUI - sufficient for a simple function call
-
-        // Explicitly set gas payment to avoid lock conflicts
-        if (gasCoin.data) {
-          tx.setGasPayment([
-            {
-              objectId: gasCoinId,
-              version: gasCoin.data.version,
-              digest: gasCoin.data.digest,
-            },
-          ]);
-          logger.verbose(
-            `✅ Gas payment set to coin ${gasCoinId.slice(
-              0,
-              8
-            )}... for market ${marketId.slice(0, 8)}...`
-          );
-        }
 
         // Use LMSR market resolution with winning_outcome index
         tx.moveCall({
@@ -119,20 +85,6 @@ export class ResolutionService {
           throw new Error("Market already resolved");
         }
 
-        // Check if it's a gas coin version mismatch - retry with fresh coin
-        if (
-          errorMessage.includes("is not available for consumption") &&
-          errorMessage.includes("current version") &&
-          attempt < maxRetries
-        ) {
-          logger.verbose(
-            `⚠️ Gas coin version outdated (attempt ${attempt + 1}/${
-              maxRetries + 1
-            }), fetching fresh coin and retrying...`
-          );
-          await new Promise((resolve) => setTimeout(resolve, retryDelay));
-          continue;
-        }
 
         // Re-throw other errors or if max retries exceeded
         throw lastError;

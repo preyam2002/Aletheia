@@ -6,7 +6,7 @@ import { ResolutionService } from "./resolution";
 import { AutoDistributionService } from "./autoDistribution";
 import { OracleReputationService } from "./oracleReputationService";
 import { BaseEventPollingHandler } from "./utils/baseEventPollingHandler";
-import { CLOCK_OBJECT_ID, GAS_COIN_ID } from "./utils/constants";
+import { CLOCK_OBJECT_ID } from "./utils/constants";
 import { fetchMarketFromMongo } from "./utils/marketData";
 import { getConfig } from "./utils/config";
 import { logger } from "./utils/logger";
@@ -116,19 +116,6 @@ export class EarlyResolutionHandler extends BaseEventPollingHandler {
 
       const tx = new Transaction();
 
-      // Set explicit gas payment to avoid lock conflicts
-      const gasCoin = await this.client.getObject({
-        id: GAS_COIN_ID,
-      });
-      if (gasCoin.data) {
-        tx.setGasPayment([
-          {
-            objectId: GAS_COIN_ID,
-            version: gasCoin.data.version,
-            digest: gasCoin.data.digest,
-          },
-        ]);
-      }
 
       // Verify oracle capability object exists before using it
       try {

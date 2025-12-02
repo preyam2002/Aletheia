@@ -2,7 +2,7 @@ import { SuiClient } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import Market from "./models/Market";
-import { CLOCK_OBJECT_ID, GAS_COIN_ID } from "./utils/constants";
+import { CLOCK_OBJECT_ID } from "./utils/constants";
 import { fetchMarketFromMongo } from "./utils/marketData";
 import {
   isMongoConnected,
@@ -197,26 +197,6 @@ export class AutoResolutionHandler {
         // This is especially important when the transaction might fail during dry-run
         tx.setGasBudget(50_000_000); // 0.05 SUI - sufficient for a simple function call
 
-        // Set explicit gas payment to avoid lock conflicts
-        // Fetch fresh gas coin before each transaction attempt
-        const gasCoin = await this.client.getObject({
-          id: GAS_COIN_ID,
-        });
-        if (gasCoin.data) {
-          tx.setGasPayment([
-            {
-              objectId: GAS_COIN_ID,
-              version: gasCoin.data.version,
-              digest: gasCoin.data.digest,
-            },
-          ]);
-          logger.verbose(
-            `💰 Using gas coin ${GAS_COIN_ID.slice(0, 8)}... (version: ${
-              gasCoin.data.version
-            })`
-          );
-        }
-
         tx.moveCall({
           target: `${this.packageId}::lmsr_market::request_resolution`,
           arguments: [
@@ -289,17 +269,6 @@ export class AutoResolutionHandler {
                 });
                 logger.verbose(
                   `      🔄 Fetched fresh market object version for retry`
-                );
-              } catch {
-                // Non-critical, continue with retry
-              }
-              try {
-                // Fetch fresh gas coin
-                await this.client.getObject({
-                  id: GAS_COIN_ID,
-                });
-                logger.verbose(
-                  `      🔄 Fetched fresh gas coin version for retry`
                 );
               } catch {
                 // Non-critical, continue with retry
