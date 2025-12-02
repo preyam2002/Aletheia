@@ -3,6 +3,10 @@ import dotenv from "dotenv";
 // Load environment variables FIRST, before any other imports that use them
 dotenv.config();
 
+// Polyfill WebSocket for Sui SDK subscribeEvent
+import WebSocket from "ws";
+global.WebSocket = WebSocket as any;
+
 // Configure Mongoose buffer timeout BEFORE importing any models
 // This ensures all models are registered with the correct timeout
 import mongoose from "mongoose";

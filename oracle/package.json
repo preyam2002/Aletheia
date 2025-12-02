@@ -23,7 +23,8 @@
     "dotenv": "^16.4.0",
     "mongodb": "^6.3.0",
     "mongoose": "^9.0.0",
-    "openai": "^4.68.0"
+    "openai": "^4.68.0",
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "@types/jest": "^29.5.12",
