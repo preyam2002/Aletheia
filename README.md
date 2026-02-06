@@ -1,235 +1,171 @@
-<div align="center">
-  <img src="frontend/public/logo-white-v2.png" alt="Aletheia Logo" width="300">
-</div>
+# Aletheia
 
-# Aletheia 🔮
+A decentralized prediction markets platform powered by AI oracles on the Sui blockchain.
 
-**Decentralized Truth Verification via AI-Powered Prediction Markets**
+**Live Demo**: [aletheia-app.vercel.app](https://aletheia-app.vercel.app)
 
-A next-generation prediction market platform built on Sui that combines automated market making, AI oracles, cryptographic privacy, and media provenance verification.
+## What is Aletheia?
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Sui](https://img.shields.io/badge/Sui-Mainnet_Ready-6fbcf0.svg)
-![Next.js](https://img.shields.io/badge/Next.js-14-black.svg)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue.svg)
+Aletheia (Greek for "truth") is a next-generation prediction market platform that leverages AI-powered oracles and blockchain technology to create trustless markets for forecasting real-world events. Built on the Sui blockchain, it enables users to trade on the outcome of events with automated market making and AI-driven resolution.
 
----
+## Tech Stack
 
-## 🚀 Quick Start
+### Frontend
+- **Framework**: Next.js 14 with TypeScript
+- **Styling**: Tailwind CSS
+- **Charts**: Chart.js, Recharts
+- **Web3**: Sui dApp Kit
 
-### Automated Setup
+### Backend
+- **Runtime**: Node.js with Express
+- **Database**: MongoDB with Mongoose
+- **Real-time**: Socket.io
 
-```bash
-./setup.sh
-```
-
-### Manual Setup
-
-1. **Install dependencies**
-
-   ```bash
-   cd frontend && npm install
-   cd ../backend && npm install
-   cd ../oracle && npm install
-   cd ../e2e && npm install
-   ```
-
-2. **Deploy contracts**
-
-   ```bash
-   cd contracts
-   sui client publish --gas-budget 100000000
-   ```
-
-3. **Configure environment**
-
-   Copy `.env.example` files to `.env` in each directory:
-
-   - `backend/.env.example` → `backend/.env`
-   - `frontend/.env.example` → `frontend/.env.local`
-   - `oracle/.env.example` → `oracle/.env`
-   - `e2e/.env.example` → `e2e/.env`
-
-   Fill in your values (see [docs/SETUP_INSTRUCTIONS.md](./docs/SETUP_INSTRUCTIONS.md) for details).
-
-4. **Start services**
-
-   ```bash
-   # Terminal 1 - Backend
-   cd backend && npm run dev
-
-   # Terminal 2 - Frontend
-   cd frontend && npm run dev
-
-   # Terminal 3 - Oracle (optional)
-   cd oracle && npm start
-   ```
-
-5. **Open the app**
-   Visit `http://localhost:3000`
-
-📖 **Detailed setup**: [docs/SETUP_INSTRUCTIONS.md](./docs/SETUP_INSTRUCTIONS.md)
-
----
-
-## ✨ Key Features
-
-### 🎯 Prediction Markets
-
-- **Automated Market Making** - LMSR algorithm for efficient price discovery
-- **Multi-Outcome Markets** - Support for 2-10 possible outcomes
-- **Real-time Probabilities** - Live updates based on trading activity
-- **Instant Settlements** - Automated payouts upon resolution
-
-### 🔒 Privacy & Security
-
-- **Sealed Markets** - Complete privacy using SEAL on-chain encryption
-- **Media Provenance** - AI-powered verification of image authenticity
-- **Encrypted Comments** - Premium content with AES-GCM encryption
-- **Wallet Authentication** - Sui wallet required for all actions
-
-### 🤖 AI-Powered Oracles
-
-- **Multi-Oracle System** - AI, Admin, and Hybrid oracle types
-- **Consensus Voting** - Configurable vote requirements and thresholds
-- **Trust Scoring** - Real-time performance tracking and reputation
-- **Nautilus Integration** - Attestation-verified resolutions with AWS Nitro Enclaves
-
-### 📊 Analytics & Visualization
-
-- **Interactive Charts** - Real-time probability graphs with 500+ data points
-- **Market Analytics** - Liquidity, P/L, fees, and risk metrics
-- **Portfolio Tracking** - Personal position and earnings dashboard
-- **Leaderboard** - Top traders and oracle performance
-
-### 💬 Social Features
-
-- **Threaded Comments** - Organized discussions with upvoting
-- **Premium Content** - Monetize insights with encrypted comments
-- **User Profiles** - Track trader performance and reputation
-
----
-
-## 🏗️ Architecture
-
-```
-Frontend (Next.js) → Sui Contracts → Backend (Express) → MongoDB
-                    ↓
-                 Walrus Storage
-                    ↓
-              Oracle Services
-```
-
-**Tech Stack:**
-
-- **Frontend**: Next.js 14, TypeScript, Tailwind CSS
-- **Backend**: Express.js, MongoDB, Mongoose
-- **Contracts**: Sui Move, LMSR algorithm
-- **Storage**: Walrus (decentralized storage)
-- **Encryption**: SEAL (identity-based), AES-GCM
-
----
-
-## 📚 Documentation
-
-| Document                                                                      | Description                    |
-| ----------------------------------------------------------------------------- | ------------------------------ |
-| [SETUP_INSTRUCTIONS.md](./docs/SETUP_INSTRUCTIONS.md)                         | Step-by-step setup guide       |
-| [DEPLOYMENT_GUIDE.md](./docs/DEPLOYMENT_GUIDE.md)                             | Production deployment          |
-| [NAUTILUS_PRODUCTION_QUICKSTART.md](./docs/NAUTILUS_PRODUCTION_QUICKSTART.md) | Nautilus oracle setup          |
-| [SEALED_MARKETS_GUIDE.md](./docs/SEALED_MARKETS_GUIDE.md)                     | Sealed markets technical guide |
-| [E2E_IMPLEMENTATION_GUIDE.md](./docs/E2E_IMPLEMENTATION_GUIDE.md)             | End-to-end testing             |
-
-All documentation is in the `/docs` folder.
-
----
-
-## 🧪 Testing
-
-```bash
-# Frontend tests
-cd frontend && npm test
-
-# Backend tests
-cd backend && npm test
-
-# Contract tests
-cd contracts && sui move test
-
-# E2E tests
-cd e2e && npm test
-```
-
----
-
-## 🔗 Blockchain Object IDs
-
-Current deployed contract object IDs on Sui:
-
-### Core Contracts
-
-| Object                | ID                                                                   | Description                       |
-| --------------------- | -------------------------------------------------------------------- | --------------------------------- |
-| **Package ID**        | `0xdd8bfda9da5fed3f5e622d253eeced651fedba300139a8a8384acf70984b2f2f` | Main Aletheia contract package    |
-| **Protocol Treasury** | `0xe2026def3e61f9050d6ec8f59dda28143d940d2caf9b70a1029b38625280e2ef` | Treasury for regular LMSR markets |
-| **Market Registry**   | `0x721856a4034bf872f93e7aa2bac3d66ec1b6a87f1b1331d24e6ad58d430aca10` | Registry tracking all markets     |
-| **Comment Registry**  | `0x1c526c896c9990c937f8824ce62b96ab8f6429135815868f3b6994a1108d40a1` | Registry for encrypted comments   |
-| **Admin Registry**    | `0x029b70df108f8fb9061f1bc0407110c865f44124af88a2b8dd5c4c9705f25802` | Registry for admin capabilities   |
+### Blockchain
+- **Platform**: Sui
+- **Language**: Move
+- **Features**: Automated Market Making (LMSR), SEAL encryption
 
 ### Oracle System
+- **AI Models**: Multiple LLM providers for consensus
+- **Resolution**: Automated market resolution with multi-model validation
 
-| Object                | ID                                                                   | Description                           |
-| --------------------- | -------------------------------------------------------------------- | ------------------------------------- |
-| **Oracle Registry**   | `0x93768ee8df3a8c4324310a2d79883415ca0a6047be53133553cbe34fb5742e27` | Registry of all registered oracles    |
-| **Oracle Capability** | `0xa426198bc33218ac776e3b4bd8073fd1fad298efb25a91f7cdad9d172c64b292` | Oracle capability object (per oracle) |
-| **Oracle Address**    | `0x89c2be87d2a3db2ad43f13a5b989868529c43f5d43ddad6ece3089f17df5338a` | Oracle wallet address                 |
-| **Nautilus Registry** | `0xb5ca6d932aeb358048aa6a3e9d8510a2cdffde5eae3cbaba59fbd46849f9ecfb` | Nautilus oracle registry              |
+## Key Features
 
-### SEAL Encryption
+### Prediction Markets
+- **Multi-outcome markets**: Support for 2-10 possible outcomes
+- **Automated Market Making**: LMSR (Logarithmic Market Scoring Rule) algorithm
+- **Real-time odds**: Live probability updates based on trading activity
+- **Liquidity provision**: Users can add liquidity to markets
 
-| Object                | ID                                                                   | Description                    |
-| --------------------- | -------------------------------------------------------------------- | ------------------------------ |
-| **SEAL Key Server 1** | `0x73d05d62c18d9374e3ea529e8e0ed6161da1a141a94d3f76ae3fe4e99356db75` | SEAL key server for encryption |
-| **SEAL Key Server 2** | `0xf5d14a81a982144ae441cd7d64b09027f116a468bd36e7eca494f750591623c8` | SEAL key server for encryption |
+### Sealed Markets
+- **Privacy**: SEAL encryption for private markets
+- **Time-locked**: Markets can be sealed until a specific date
+- **Premium features**: Encrypted comments and exclusive access
 
-### System Objects
+### AI Oracles
+- **Multi-model consensus**: Uses multiple AI models for resolution
+- **Automated resolution**: Markets resolve automatically based on real-world outcomes
+- **Nautilus integration**: External data verification
 
-| Object    | ID    | Description             |
-| --------- | ----- | ----------------------- |
-| **Clock** | `0x6` | Sui system clock object |
+### Analytics
+- **Live probability charts**: Visualize market sentiment over time
+- **Portfolio tracking**: Track your positions and P&L
+- **Market history**: Historical data and trends
 
-> **Note**: These object IDs are extracted from the current deployment. To view them on-chain, visit [Sui Explorer](https://suiscan.xyz) using the Package ID above.
+## Project Structure
 
----
+```
+Aletheia/
+├── backend/           # Express.js API server
+│   ├── src/
+│   ├── package.json
+│   └── ...
+├── frontend/          # Next.js frontend
+│   ├── src/
+│   ├── package.json
+│   └── ...
+├── oracle/            # AI oracle service
+│   ├── src/
+│   ├── package.json
+│   └── ...
+├── contracts/         # Sui Move smart contracts
+│   └── sources/
+├── e2e/               # End-to-end tests
+│   ├── package.json
+│   └── ...
+└── package.json       # Root workspace config
+```
 
-## 🗺️ Roadmap
+## NPM Scripts (Root)
 
-### ✅ Completed
+```bash
+npm run devs              # Build all and run all dev servers
+npm run build:all         # Build backend, oracle, and frontend
+npm run dev:all           # Run all services in parallel
+npm run dev:backend       # Run backend on port 3001
+npm run dev:oracle        # Run oracle service
+npm run dev:frontend      # Run frontend on port 3000
+npm run test              # Run E2E tests
+```
 
-- Multi-outcome markets (2-10 outcomes)
-- Sealed markets with SEAL encryption
-- Multi-oracle consensus system with reputation tracking
-- Media provenance verification with metadata extraction
-- Nautilus oracle integration with attestation verification
-- Admin capability system
-- Premium encrypted comments
+## Getting Started
 
-### 🚧 In Progress
+### Prerequisites
+- Node.js 18+
+- MongoDB instance
+- Sui wallet with testnet/mainnet SUI
+- API keys for AI providers
 
-- Verified data marketplace frontend
-- Real multi-oracle queries (Claude, Gemini)
-- Advanced chart controls
-- Notification system
+### Installation
 
-### 📅 Coming Soon
+```bash
+# Install all dependencies
+npm install
 
-- Liquidity mining rewards
-- DAO governance for disputes
-- Cross-chain bridges
-- Mobile app (React Native)
+# Or install individually
+cd backend && npm install
+cd frontend && npm install
+cd oracle && npm install
+```
 
----
+### Environment Setup
 
-**Aletheia** - _Truth in markets, powered by blockchain_
+Create `.env` files in each directory (see `.env.example` files for reference).
 
-© 2024 Aletheia. All rights reserved.
+## Development
+
+```bash
+# Run all services in development mode
+npm run devs
+
+# Or run individually
+npm run dev:backend   # Backend on port 3001
+npm run dev:oracle    # Oracle service
+npm run dev:frontend  # Frontend on port 3000
+
+# Build all services
+npm run build:all
+
+# Run E2E tests
+npm test
+```
+
+## How It Works
+
+1. **Market Creation**: Anyone can create a prediction market with multiple outcomes
+2. **Trading**: Users buy shares in outcomes they believe will occur
+3. **Price Discovery**: LMSR algorithm adjusts prices based on demand
+4. **Resolution**: AI oracles determine the outcome after market close
+5. **Settlement**: Winners receive payouts proportional to their shares
+
+## Smart Contracts
+
+The platform uses several Move modules:
+- `prediction_market`: Core market functionality
+- `amm`: Automated market making
+- `oracle`: Oracle integration
+- `seal`: Encryption for sealed markets
+
+## Documentation
+
+- [Setup Instructions](./docs/SETUP_INSTRUCTIONS.md)
+- [Deployment Guide](./docs/DEPLOYMENT_GUIDE.md)
+- [Sealed Markets Guide](./docs/SEALED_MARKETS_GUIDE.md)
+
+## Roadmap
+
+- [ ] Mainnet deployment
+- [ ] Mobile app
+- [ ] Advanced charting
+- [ ] Social features (following, profiles)
+- [ ] Token incentives
+- [ ] Cross-chain markets
+
+## Author
+
+**Preyam** - [GitHub](https://github.com/preyam2002)
+
+## License
+
+MIT
