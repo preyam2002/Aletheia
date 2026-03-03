@@ -11,7 +11,7 @@ import { Users, TrendingUp, Trophy, Activity } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
 interface TopTrader {
   address: string;

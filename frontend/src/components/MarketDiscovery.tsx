@@ -6,7 +6,6 @@ import { Market } from '@/hooks/useMarkets';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp, Clock, Sparkles, Search, X, SlidersHorizontal, Star } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useWebSocket } from '@/hooks/useWebSocket';
 import { useToast } from '@/hooks/useToast';
 import { MARKET_CATEGORIES } from '@/lib/categories';
 import { Badge } from '@/components/ui/badge';
@@ -27,7 +26,6 @@ interface MarketDiscoveryProps {
 }
 
 export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
-  const { onMarketCreated, onMarketResolved } = useWebSocket();
   const { showToast } = useToast();
   const { favorites } = useFavoriteMarkets();
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
@@ -94,29 +92,6 @@ export function MarketDiscovery({ markets, onRefresh }: MarketDiscoveryProps) {
 
     return result;
   }, [markets, selectedCategories, searchQuery, sortBy]);
-
-  // Listen for new markets and resolutions
-  useEffect(() => {
-    const unsubscribeCreated = onMarketCreated((event) => {
-      showToast(`New market created!`, 'success');
-      // Refresh market list
-      setTimeout(() => onRefresh(), 1000);
-    });
-
-    const unsubscribeResolved = onMarketResolved((event) => {
-      showToast(
-        `Market resolved as ${event.data.outcome ? 'YES' : 'NO'}`,
-        'info'
-      );
-      // Refresh market list
-      setTimeout(() => onRefresh(), 1000);
-    });
-
-    return () => {
-      unsubscribeCreated();
-      unsubscribeResolved();
-    };
-  }, [onMarketCreated, onMarketResolved, onRefresh, showToast]);
 
   // Calculate trending markets (those with recent activity and high probability changes)
   const trendingMarkets = useMemo(() => {

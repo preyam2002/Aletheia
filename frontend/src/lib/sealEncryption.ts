@@ -2,7 +2,7 @@ import { SuiClient } from "@mysten/sui/client";
 import { fromHex, toHex } from "@mysten/bcs";
 
 const BACKEND_URL =
-  process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4001";
+  process.env.NEXT_PUBLIC_BACKEND_URL || "";
 
 interface TradeData {
   side: boolean; // true = YES, false = NO

@@ -24,7 +24,7 @@ interface TraderCardProps {
   showMutualConnections?: number;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
 export function TraderCard({ trader, currentUserAddress, onFollowChange, showMutualConnections }: TraderCardProps) {
   const [isFollowing, setIsFollowing] = useState(false);

@@ -28,7 +28,7 @@ import { formatTimeRemaining } from "@/lib/marketUtils";
 import { CategoryBadge } from "./CategoryBadge";
 import { LiquidityIndicator } from "./LiquidityIndicator";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 interface BinaryMarketCardProps {
   market: Market;

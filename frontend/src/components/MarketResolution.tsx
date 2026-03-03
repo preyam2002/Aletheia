@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Scale, ThumbsUp, ThumbsDown, FileText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
 interface MarketResolutionProps {
   marketId: string;

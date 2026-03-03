@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { withRetry, formatErrorMessage } from "@/lib/utils";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 export interface Market {
   id: string;
@@ -239,6 +239,8 @@ export function useMarkets() {
 
   useEffect(() => {
     fetchMarkets();
+    const interval = setInterval(fetchMarkets, 10000);
+    return () => clearInterval(interval);
   }, [fetchMarkets]);
 
   return { markets, loading, error, refetch: fetchMarkets };

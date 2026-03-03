@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/auto-resolution",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/event-indexer",
+      "schedule": "*/1 * * * *"
+    }
+  ]
+}

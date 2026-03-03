@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { withRetry, formatErrorMessage } from "@/lib/utils";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 export interface LMSRMarket {
   id: string;

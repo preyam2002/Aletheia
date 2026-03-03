@@ -45,7 +45,7 @@ import { useFavoriteMarkets } from "@/hooks/useFavoriteMarkets";
 import { useTransactionError } from "@/contexts/TransactionErrorContext";
 import { MultiOutcomeTradingPanel } from "@/components/MultiOutcomeTradingPanel";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 interface Market {
   id: string;

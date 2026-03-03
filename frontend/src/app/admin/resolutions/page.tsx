@@ -25,7 +25,7 @@ import {
 import { useToast } from "@/hooks/useToast";
 import { useCurrentAccount } from "@mysten/dapp-kit";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 interface OracleOpinion {
   oracleId: string;

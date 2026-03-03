@@ -24,7 +24,7 @@ import { useAdmin } from "@/contexts/AdminContext";
 import { useToast } from "@/hooks/useToast";
 import { Spinner } from "@/components/ui/spinner";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 interface RecommendedMarket {
   marketId: string;

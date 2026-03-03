@@ -1,11 +1,25 @@
 'use client';
 
-import { useWebSocket } from '@/hooks/useWebSocket';
-import { Wifi, WifiOff } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Wifi, WifiOff, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
+
+async function checkHealth() {
+  const res = await fetch(`${API_URL}/api/health`);
+  return res.ok;
+}
+
 export function ConnectionStatus() {
-  const { connected } = useWebSocket();
+  const { data: isConnected, isLoading, refetch } = useQuery({
+    queryKey: ['health'],
+    queryFn: checkHealth,
+    refetchInterval: 10000,
+    retry: 1,
+  });
+
+  const connected = isConnected ?? false;
 
   return (
     <div
@@ -17,7 +31,11 @@ export function ConnectionStatus() {
           : 'bg-gray-500/20 text-gray-400 border border-gray-500/30'
       )}
     >
-      {connected ? (
+      {isLoading ? (
+        <>
+          <RefreshCw className="h-3 w-3 animate-spin" />
+        </>
+      ) : connected ? (
         <>
           <Wifi className="h-3 w-3" />
         </>
