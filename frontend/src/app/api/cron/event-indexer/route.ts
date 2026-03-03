@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import EventCursor from '@/lib/models/EventCursor';
+import { EventIndexer } from '@/lib/services/EventIndexer';
+import { SuiClient, getFullnodeUrl } from '@mysten/sui/client';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60; // Allow longer timeout for indexing
 
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
@@ -16,6 +18,8 @@ export async function GET(request: NextRequest) {
     await connectToDatabase();
     
     const packageId = process.env.PACKAGE_ID;
+    const rpcUrl = process.env.SUI_RPC_URL || getFullnodeUrl('testnet');
+
     if (!packageId) {
       return NextResponse.json({
         status: 'skipped',
@@ -23,11 +27,15 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const cursors = await EventCursor.find({}).sort({ lastProcessed: -1 }).limit(10);
+    const client = new SuiClient({ url: rpcUrl });
+    // Default polling interval ignored since we use processAllEventsOnce
+    const indexer = new EventIndexer(client, packageId);
+
+    const results = await indexer.processAllEventsOnce();
 
     return NextResponse.json({
       status: 'ok',
-      cursorsCount: cursors.length,
+      eventsProcessed: results.length,
       timestamp: Date.now(),
     });
   } catch (error) {

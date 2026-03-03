@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
 import { MarketSuggestion } from '@/lib/models/MarketSuggestion';
+import { generateMarketSuggestions } from '@/lib/services/aiMarketSuggestions';
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,6 +15,22 @@ export async function GET(request: NextRequest) {
     const query: Record<string, unknown> = {};
     if (category) {
       query.category = category;
+    }
+
+    if (process.env.OPENAI_API_KEY) {
+      const generated = await generateMarketSuggestions(count, category || undefined);
+      for (const suggestion of generated) {
+        await MarketSuggestion.updateOne(
+          { statement: suggestion.statement },
+          {
+            $setOnInsert: {
+              ...suggestion,
+              votes: { upvotes: 0, downvotes: 0 },
+            },
+          },
+          { upsert: true }
+        );
+      }
     }
 
     const suggestions = await MarketSuggestion.find(query)
