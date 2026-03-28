@@ -10,12 +10,13 @@ describe('useMarkets', () => {
   });
 
   it('should fetch markets successfully', async () => {
+    const now = Date.now();
     const mockMarkets = [
       {
         marketId: '1',
         statement: 'Test Market 1',
         creator: '0x123',
-        createdAt: Date.now(),
+        createdAt: now + 1000,
         closeTime: Date.now() + 86400000,
         resolveTime: Date.now() + 86400000,
         walrusCid: 'cid1',
@@ -29,7 +30,7 @@ describe('useMarkets', () => {
         marketId: '2',
         statement: 'Test Market 2',
         creator: '0x456',
-        createdAt: Date.now(),
+        createdAt: now,
         closeTime: Date.now() + 86400000,
         resolveTime: Date.now() + 86400000,
         walrusCid: 'cid2',
@@ -162,4 +163,3 @@ describe('useMarkets', () => {
     expect(result.current.loading).toBe(true);
   });
 });
-
